@@ -187,6 +187,52 @@ public sealed class AccountsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task BackOnAnAddServerLoginRestoresTheKeptShell()
+    {
+        var secrets = new InMemorySecretStore();
+        var (_, bob) = await SeedTwoAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        var shell = services.Root.Current;
+        services.Accounts.AddServer();
+        Assert.True(services.Root.CanGoBack);
+
+        Assert.True(services.Root.TryGoBack());
+
+        Assert.Same(shell, services.Root.Current);
+        Assert.Equal(bob.Id, services.Account?.Id);
+    }
+
+    [AvaloniaFact]
+    public void BackOnAFirstStartLoginDoesNothing()
+    {
+        var services = Create(new InMemorySecretStore(), new StubHttpHandler());
+        var login = Assert.IsType<LoginViewModel>(services.Root.Current);
+
+        Assert.False(services.Root.CanGoBack);
+        Assert.False(services.Root.TryGoBack());
+
+        Assert.Same(login, services.Root.Current);
+    }
+
+    [AvaloniaFact]
+    public async Task TheNewShellsServerButtonShowsTheAccountItOpensOn()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, _) = await SeedTwoAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        (string Initials, string ToolTip, string? Checked)? seen = null;
+        services.Root.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(RootViewModel.Current) && services.Root.Current is ShellViewModel { Switcher: { } s })
+                seen = (s.Initials, s.ToolTip, s.Rows.Single(r => r.IsCurrent).Id);
+        };
+
+        await services.Accounts.SwitchToAsync(alex.Id);
+
+        Assert.Equal(("PI", "Pi \u2014 alex", alex.Id), seen);
+    }
+
+    [AvaloniaFact]
     public async Task AddServerSignInAddsAndSwitches()
     {
         var secrets = new InMemorySecretStore();

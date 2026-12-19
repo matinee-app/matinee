@@ -184,6 +184,41 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.All(vm.Accounts, r => Assert.False(r.IsBusy));
     }
 
+    [AvaloniaFact]
+    public void OnlyTheSigningOutRowShowsItIsBusy()
+    {
+        var accounts = new FakeAccounts(Home, Den);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+        var view = new SettingsView { DataContext = vm };
+        var window = new Avalonia.Controls.Window { Width = 800, Height = 1400, Content = view };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        // The rows, in order (the current account first), as (indicator visible, button visible).
+        List<(bool Indicator, bool Button)> Rows() => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view)
+            .OfType<Avalonia.Controls.Button>().Where(b => b.Content is "Sign out")
+            .Select(b => (((Avalonia.Controls.Panel)b.Parent!).Children.OfType<Avalonia.Controls.TextBlock>()
+                .Single(t => t.Tag is "SigningOutIndicator").IsVisible, b.IsVisible)).ToList();
+
+        Assert.Equal([(false, true), (false, true)], Rows());
+
+        accounts.SetBusy(true, "a1");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([(false, true), (true, false)], Rows());
+        window.Close();
+    }
+
+    [Fact]
+    public void TheRowLeadsWithTheServerName()
+    {
+        var vm = Settings(new FakeAccounts(Den), out var f);
+        using var _ = f;
+
+        Assert.Equal(("Den", "Signed in as bob", "http://den/"),
+            (vm.Accounts[0].ServerName, vm.Accounts[0].UserName, vm.Accounts[0].ServerAddress));
+    }
+
     [Fact]
     public void AddServerOpensLogin()
     {

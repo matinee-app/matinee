@@ -323,10 +323,12 @@
               <DataTemplate x:DataType="vm:AccountRowViewModel">
                 <DockPanel>
                   <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Sign out"
-                          Command="{Binding SignOutCommand}" />
+                          Command="{Binding SignOutCommand}" IsVisible="{Binding !IsBusy}" />
+                  <TextBlock DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Text="Signing out…"
+                             Tag="SigningOutIndicator" IsVisible="{Binding IsBusy}" />
                   <StackPanel Spacing="2">
-                    <TextBlock Text="{Binding UserName}" />
-                    <TextBlock Classes="muted" Text="{Binding ServerName}" />
+                    <TextBlock Text="{Binding ServerName}" />
+                    <TextBlock Classes="muted" Text="{Binding UserName}" />
                     <TextBlock Classes="caption" Text="{Binding ServerAddress}" />
                   </StackPanel>
                 </DockPanel>

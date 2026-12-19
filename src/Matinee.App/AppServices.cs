@@ -207,8 +207,11 @@ public sealed class AppServices
             ? new StoredSignIn(last, token)
             : MostRecentSignedIn(snapshot.CurrentProfile, except: last?.Id); // the last one was just tried: not twice
         if (start is not null) OpenSession(start.Account, start.Token);
-        else Root.ShowLogin(new LoginRequest(null, last));
-        _accounts.Refresh();
+        else
+        {
+            Root.ShowLogin(new LoginRequest(null, last));
+            _accounts.Refresh();
+        }
     }
 
     /// <summary>An account and the token stored for it.</summary>
@@ -241,6 +244,7 @@ public sealed class AppServices
     private void OpenSession(ServerAccount account, string token)
     {
         UseSession(account, new JellyfinSession(account.ServerUri, account.UserId, token, account.UserName));
+        _accounts.Refresh(); // before the shell is built, so its server button shows this account from the start
         Root.ShowShell();
     }
 
@@ -291,8 +295,8 @@ public sealed class AppServices
         finally
         {
             _accounts.SetBusy(false);
-            _sessionGate.Release();
             _accounts.Refresh();
+            _sessionGate.Release();
         }
     }
 
@@ -437,6 +441,7 @@ public sealed class AppServices
             }
         }
         UseSession(account, session);
+        _accounts.Refresh();
         Root.ShowShell();
         if (plan is null) return;
         try

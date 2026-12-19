@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Matinee.App.Features.Shell;
+using Matinee.App.Navigation;
 using Matinee.Jellyfin;
 using Matinee.Core.Threading;
 
@@ -15,7 +16,7 @@ public sealed record LoginAttempt(JellyfinAuthenticator Auth, string DeviceId);
 /// Sign-in in three steps: the server address (probed before anything else), then username/password or Quick Connect.
 /// Nothing is stored here; <see cref="SignedIn"/> hands the session to the app, which saves it.
 /// </summary>
-public sealed partial class LoginViewModel : ObservableObject
+public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
 {
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
 
@@ -168,6 +169,17 @@ public sealed partial class LoginViewModel : ObservableObject
 
     /// <summary>Whether there is somewhere to go back to (login opened over a signed-in shell).</summary>
     public bool CanCancel => _cancel is not null;
+
+    // Back (Esc, Alt+Left, the back mouse button) leaves an Add-server login like its Cancel button, from any step; a
+    // first-start or expired login has nowhere to go. _cancel never changes, so CanGoBack never raises PropertyChanged.
+    bool IBackNavigable.CanGoBack => CanCancel;
+
+    bool IBackNavigable.TryGoBack()
+    {
+        if (!CanCancel) return false;
+        Cancel();
+        return true;
+    }
 
     [RelayCommand]
     private void Cancel()

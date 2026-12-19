@@ -176,8 +176,8 @@ public sealed class ProfileStore(string dataDirectory)
         }, ct);
     }
 
-    /// <summary>Writes a migrated account as <see cref="CommitSignInAsync"/> would, synchronously (migration runs at
-    /// startup, before anything else uses the store).</summary>
+    /// <summary>Writes a migrated account like <see cref="CommitSignInAsync"/>, synchronously (migration runs at
+    /// startup, before anything else uses the store), but stamps no <c>lastUsed</c>.</summary>
     internal void CreateMigrated(string profileId, string profileName, ServerAccount account)
     {
         _gate.Wait();
