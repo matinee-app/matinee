@@ -5,13 +5,25 @@ namespace Matinee.Core.Account;
 
 /// <summary>The shape of <c>profiles.json</c>. Profiles are kept as raw elements and parsed one at a time
 /// (<see cref="ProfileFile"/>), so one bad element never fails the file. <see cref="Extra"/> keeps members a newer
-/// build added through this build's rewrite.</summary>
+/// build added through this build's rewrite. <see cref="Version"/> and <see cref="LastProfileId"/> are raw too, so a
+/// value of another shape can't fail the file: an unknown version is written back as read.</summary>
 internal sealed class ProfilesFile
 {
-    public int? Version { get; set; }
-    public string? LastProfileId { get; set; }
+    public JsonElement? Version { get; set; }
+    public JsonElement? LastProfileId { get; set; }
     public List<JsonElement>? Profiles { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+
+    /// <summary>The last profile's id; null when it is missing or not text.</summary>
+    public string? LastProfile() => LastProfileId is { ValueKind: JsonValueKind.String } id ? id.GetString() : null;
+
+    public void SetLastProfile(string id) => LastProfileId = JsonSerializer.SerializeToElement(id, ProfilesJsonContext.Default.String);
+
+    /// <summary>Sets the version to 1 when the file has none; any other version is kept.</summary>
+    public void EnsureVersion()
+    {
+        if (Version is null or { ValueKind: JsonValueKind.Null }) Version = JsonSerializer.SerializeToElement(1, ProfilesJsonContext.Default.Int32);
+    }
 }
 
 /// <summary>One profile element. Accounts are raw elements too, parsed one at a time (<see cref="AccountFile"/>).</summary>
@@ -75,4 +87,6 @@ internal sealed class AccountFile
 [JsonSerializable(typeof(ProfilesFile))]
 [JsonSerializable(typeof(ProfileFile))]
 [JsonSerializable(typeof(AccountFile))]
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(int))]
 internal sealed partial class ProfilesJsonContext : JsonSerializerContext;

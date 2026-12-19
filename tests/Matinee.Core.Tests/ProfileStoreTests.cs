@@ -88,6 +88,26 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task AnUnknownVersionOrLastProfileShapeStillLoadsAndIsWrittenBack()
+    {
+        WriteFile(FileWith(JellyfinAccountJson())
+            .Replace("\"version\": 1", "\"version\": \"2\"")
+            .Replace($"\"lastProfileId\": \"{ProfileId}\"", "\"lastProfileId\": 7"));
+        var store = new ProfileStore(_dir);
+
+        var (profile, account) = store.Load().Current!.Value;
+        Assert.Equal(ProfileId, profile.Id);
+        Assert.Equal(JellyfinId, account.Id);
+        Assert.Null(store.Load().LastProfileId);
+
+        await store.SetServerIdAsync(JellyfinId, "srv1", CancellationToken.None);
+
+        using var doc = JsonDocument.Parse(File.ReadAllText(FilePath));
+        Assert.Equal("2", doc.RootElement.GetProperty("version").GetString());
+        Assert.False(File.Exists(FilePath + ".corrupt"));
+    }
+
+    [Fact]
     public async Task FirstSignInCreatesProfileNamedAfterUser()
     {
         var candidate = Candidate();

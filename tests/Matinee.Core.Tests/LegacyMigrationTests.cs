@@ -176,7 +176,50 @@ public sealed class LegacyMigrationTests : IDisposable
         Assert.False(File.Exists(Path_("profiles.json")));
 
         Assert.True(LegacyMigration.RunIfNeeded(_dir, profiles, secrets));
-        Assert.NotNull(profiles.Load().Current);
+        var account = profiles.Load().Current!.Value.Account;
+        Assert.Equal(account.SignInId, Assert.Single(secrets.Tokens).Key);
+        Assert.Equal("tok", secrets.Tokens[account.SignInId]);
+    }
+
+    [Fact]
+    public void EachFailureIsLogged()
+    {
+        Write("account.json", AccountJson);
+        var locked = new IOException("locked");
+        var logged = new List<Exception>();
+
+        Assert.False(LegacyMigration.RunIfNeeded(_dir, Profiles(), new FakeSecrets { AdoptFailure = locked }, logged.Add));
+
+        Assert.Same(locked, Assert.Single(logged));
+    }
+
+    [Fact]
+    public void ALockedAccountFileIsAFailureNotNothingToMigrate()
+    {
+        Write("account.json", AccountJson);
+        var profiles = Profiles();
+        var logged = new List<Exception>();
+
+        using (new FileStream(Path_("account.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.False(LegacyMigration.RunIfNeeded(_dir, profiles, new FakeSecrets(), logged.Add));
+            Assert.False(File.Exists(Path_("profiles.json")));
+        }
+
+        Assert.IsAssignableFrom<IOException>(Assert.Single(logged));
+        Assert.True(LegacyMigration.RunIfNeeded(_dir, profiles, new FakeSecrets()));
+    }
+
+    [Fact]
+    public void AnAccountWithoutAUserIdMigratesNothingAndAdoptsNoToken()
+    {
+        Write("account.json", """{"ServerUri":"http://jellyfin.local:8096/","ServerName":"Home","UserId":null,"UserName":"alex"}""");
+        var secrets = new FakeSecrets { Legacy = "tok" };
+
+        Assert.False(LegacyMigration.RunIfNeeded(_dir, Profiles(), secrets));
+
+        Assert.Empty(secrets.Tokens);
+        Assert.False(File.Exists(Path_("profiles.json")));
     }
 
     [Fact]

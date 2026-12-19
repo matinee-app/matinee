@@ -35,7 +35,9 @@ public sealed class DpapiSecretStore(string dataDirectory) : ISecretStore
         {
             cipher = File.ReadAllBytes(LegacyPath);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        // Only a missing file is "no token". Anything else (locked, access denied) throws, so the migration retries
+        // instead of committing an account without its token.
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
         {
             return false;
         }

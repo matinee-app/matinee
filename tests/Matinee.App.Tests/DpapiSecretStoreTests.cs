@@ -102,6 +102,18 @@ public sealed class DpapiSecretStoreTests : IDisposable
         Assert.Equal(original, File.ReadAllBytes(TokenFile));
     }
 
+    [WindowsFact("DPAPI")]
+    public void ALockedLegacyTokenThrowsRatherThanReadingAsNone()
+    {
+        WriteLegacyToken("legacy-tok");
+        var store = new DpapiSecretStore(_dir.Path);
+
+        using (new FileStream(TokenFile, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => store.AdoptLegacyToken(IdA));
+
+        Assert.Null(store.ReadToken(IdA));
+    }
+
     [Fact]
     public void AdoptLegacyTokenWithoutOneIsFalse()
     {

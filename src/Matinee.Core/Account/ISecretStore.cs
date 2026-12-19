@@ -11,6 +11,7 @@ public interface ISecretStore
 
     void DeleteToken(string signInId);
 
-    /// <summary>Copies the pre-profiles token (token.bin), if any, to signInId; the old copy stays. False when there's none.</summary>
+    /// <summary>Copies the pre-profiles token (token.bin), if any, to signInId; the old copy stays. False when there's none;
+    /// one that exists but can't be read right now (locked, access denied) throws.</summary>
     bool AdoptLegacyToken(string signInId);
 }

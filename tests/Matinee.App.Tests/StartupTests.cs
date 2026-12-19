@@ -104,6 +104,52 @@ public sealed class StartupTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task AMigrationThatFailedAtStartupRunsAtSignInAndKeepsTheChoices()
+    {
+        SeedLegacyAccount(_dir.Path);
+        const string track = """{"series-1":{"Audio":"jpn","Subtitle":"eng"}}""";
+        File.WriteAllText(Path.Combine(_dir.Path, "track-memory.json"), track);
+        var uiState = Path.Combine(_dir.Path, "ui-state.json");
+        File.WriteAllText(uiState, """{"Window":null,"Queries":{"lib-1":{"Sort":"DateAdded","Descending":true,"UnwatchedOnly":true,"FavoritesOnly":false}}}""");
+        var http = new StubHttpHandler();
+        var secrets = new InMemorySecretStore(); // the session had expired: no token.bin
+        AppServices services;
+        using (new FileStream(uiState, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            services = Create(secrets, http);
+            Assert.False(File.Exists(Path.Combine(_dir.Path, "profiles.json")));
+        }
+
+        await SignInAsync(services, http, "user-1", "alex", "tok-new");
+
+        var account = Assert.Single(Assert.Single(services.Profiles.Load().Profiles).Accounts);
+        Assert.Equal(account.Id, services.Account?.Id);
+        Assert.Equal("tok-new", secrets.ReadToken(account.SignInId));
+        Assert.Equal(track, File.ReadAllText(Path.Combine(services.Profiles.AccountDirectory(account.Id), "track-memory.json")));
+        Assert.Equal(new Core.LibraryQuery(Core.LibrarySort.DateAdded, true, true, false),
+            services.SignedInState!.Grids.QueryFor("lib-1"));
+    }
+
+    [AvaloniaFact]
+    public async Task ASignInWhileTheMigrationStillFailsIsKeptInMemoryOnly()
+    {
+        SeedLegacyAccount(_dir.Path);
+        var uiState = Path.Combine(_dir.Path, "ui-state.json");
+        File.WriteAllText(uiState, """{"Window":null,"Queries":{"lib-1":{"Sort":"DateAdded","Descending":true,"UnwatchedOnly":true,"FavoritesOnly":false}}}""");
+        var http = new StubHttpHandler();
+        using (new FileStream(uiState, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var services = Create(new InMemorySecretStore(), http);
+
+            await SignInAsync(services, http, "user-1", "alex", "tok-new");
+
+            Assert.False(File.Exists(Path.Combine(_dir.Path, "profiles.json")));
+        }
+
+        Assert.True(LegacyMigration.RunIfNeeded(_dir.Path, new ProfileStore(_dir.Path), new InMemorySecretStore()));
+    }
+
+    [AvaloniaFact]
     public async Task SigningInAsAnotherUserCreatesASecondAccount()
     {
         SeedLegacyAccount(_dir.Path);

@@ -60,7 +60,7 @@ public sealed class ProfileStore(string dataDirectory)
             var accounts = (profile.Accounts ?? []).Select(UsableAccount).OfType<ServerAccount>().ToList();
             profiles.Add(new Profile(profile.Id!, profile.Name ?? "", accounts, profile.LastAccountId));
         }
-        return new ProfileSnapshot(profiles, file.LastProfileId);
+        return new ProfileSnapshot(profiles, file.LastProfile());
     }
 
     /// <summary><c>{dataDirectory}/accounts/{accountId}</c>. Throws <see cref="ArgumentException"/> unless the id is a
@@ -187,7 +187,7 @@ public sealed class ProfileStore(string dataDirectory)
         var record = new AccountFile().Set(account);
         if (record.ToAccount() is null) throw new ArgumentException("Not a usable account.", nameof(account));
 
-        file.Version ??= 1;
+        file.EnsureVersion();
         var profiles = file.Profiles ??= [];
         var p = profiles.FindIndex(e => UsableProfile(e)?.Id == profileId);
         var profile = p >= 0
@@ -209,7 +209,7 @@ public sealed class ProfileStore(string dataDirectory)
         var element = Serialize(profile, ProfilesJsonContext.Default.ProfileFile);
         if (p >= 0) profiles[p] = element;
         else profiles.Add(element);
-        file.LastProfileId = profileId;
+        file.SetLastProfile(profileId);
     }
 
     /// <summary>The profile element, or null when it can't be read or has no id.</summary>

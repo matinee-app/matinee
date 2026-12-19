@@ -58,12 +58,20 @@ public sealed record AppEnvironment(
 }
 
 /// <summary>Who is signed in, where: the server account, its session, the server over it with the account's client
-/// info, and the account's own stores. Always set and cleared as one, so nothing signed-in can be half there.</summary>
-public sealed record SignedIn(ServerAccount Account, JellyfinSession Session, JellyfinServer Server, JellyfinClientInfo Client,
-    TrackMemoryStore TrackMemory, GridStateStore Grids)
+/// info, and the account's own stores. Always set and cleared as one, so nothing signed-in can be half there.
+/// A class, not a record: a <c>with</c> would copy <see cref="Images"/> and keep the old account's cache key.</summary>
+public sealed class SignedIn(ServerAccount account, JellyfinSession session, JellyfinServer server, JellyfinClientInfo client,
+    TrackMemoryStore trackMemory, GridStateStore grids)
 {
+    public ServerAccount Account { get; } = account;
+    public JellyfinSession Session { get; } = session;
+    public JellyfinServer Server { get; } = server;
+    public JellyfinClientInfo Client { get; } = client;
+    public TrackMemoryStore TrackMemory { get; } = trackMemory;
+    public GridStateStore Grids { get; } = grids;
+
     /// <summary>The images' server and cache key, made once per session (the key is a hash).</summary>
-    public ImageSource Images { get; } = new(Server, Account.CacheKey);
+    public ImageSource Images { get; } = new(server, account.CacheKey);
 }
 
 /// <summary>
@@ -190,7 +198,7 @@ public sealed class AppServices
     /// the last profile's last account when its token is there, else login.</summary>
     private void Start()
     {
-        LegacyMigration.RunIfNeeded(Environment.DataDirectory, Profiles, Secrets);
+        LegacyMigration.RunIfNeeded(Environment.DataDirectory, Profiles, Secrets, e => Log.Write("profiles", e));
         if (Profiles.Load().Current is { Account: var account } && Secrets.ReadToken(account.SignInId) is { } token)
         {
             UseSession(account, new JellyfinSession(account.ServerUri, account.UserId, token, account.UserName));
@@ -243,17 +251,26 @@ public sealed class AppServices
     /// <summary>
     /// Saves the sign-in to skip login next time, and opens the shell: the account it matches in the current profile
     /// (else a new one), its token, then <c>profiles.json</c>. If <c>profiles.json</c> can't be read right now, the
-    /// session works for this run on an account kept in memory only, and the next start asks to sign in again.
+    /// session works for this run on an account kept in memory only, and the next start asks to sign in again. A
+    /// migration that failed at startup is tried first, so signing in as the migrated user reuses its account and folder;
+    /// if it fails again, the sign-in is kept in memory only too, rather than committing a <c>profiles.json</c> that would
+    /// stop the migration for good.
     /// </summary>
     /// <param name="deviceId">The id the attempt sent, so the account stores the device its token was issued to.</param>
     private async Task SignedInAsync(JellyfinSession session, PublicServerInfo server, string deviceId)
     {
         var candidate = new SignInCandidate(ServerTypes.Jellyfin, server.ServerId, server.ServerName, server.ServerUri,
             session.UserId, session.UserName ?? "", deviceId);
+        var migrationFailed = false;
+        LegacyMigration.RunIfNeeded(Environment.DataDirectory, Profiles, Secrets, e =>
+        {
+            migrationFailed = true;
+            Log.Write("profiles", e);
+        });
         SignInPlan? plan;
         try
         {
-            plan = Profiles.ResolveSignIn(candidate);
+            plan = migrationFailed ? null : Profiles.ResolveSignIn(candidate);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -300,7 +317,6 @@ public sealed class AppServices
             if (id is null || !ReferenceEquals(_signedIn, signedIn)) return;
             await Profiles.SetServerIdAsync(signedIn.Account.Id, id, CancellationToken.None);
             if (!ReferenceEquals(_signedIn, signedIn)) return;
-            // Built through the constructor: a `with` would carry over the images' old cache key.
             _signedIn = new SignedIn(signedIn.Account with { ServerId = id }, signedIn.Session, signedIn.Server, signedIn.Client,
                 signedIn.TrackMemory, signedIn.Grids);
         }
