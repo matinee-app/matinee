@@ -25,10 +25,11 @@ public sealed record ServerAccount(string Id, string ServerType, string? ServerI
     /// <summary>The address up to its path (no query or fragment), without a trailing '/', lower-case.</summary>
     public static string AddressKey(Uri uri) => uri.GetLeftPart(UriPartial.Path).TrimEnd('/').ToLowerInvariant();
 
-    /// <summary>Same user (ordinal) and same server: server ids equal when both are known, else address keys
-    /// equal.</summary>
+    /// <summary>Same server type and user (ordinal), and same server: server ids equal when both are known, else
+    /// address keys equal.</summary>
     public bool IsSameAccount(ServerAccount other) =>
-        string.Equals(UserId, other.UserId, StringComparison.Ordinal)
+        string.Equals(ServerType, other.ServerType, StringComparison.Ordinal)
+        && string.Equals(UserId, other.UserId, StringComparison.Ordinal)
         && (ServerId is not null && other.ServerId is not null
             ? string.Equals(ServerId, other.ServerId, StringComparison.Ordinal)
             : AddressKey(ServerUri) == AddressKey(other.ServerUri));

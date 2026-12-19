@@ -354,6 +354,48 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task CommitKeepsAServerIdFilledInAfterResolve()
+    {
+        var store = new ProfileStore(_dir);
+        var first = (await SignInAsync(store, Candidate(serverId: null))).Account;
+        var plan = store.ResolveSignIn(Candidate(serverId: null));
+        Assert.Equal(first.Id, plan.Account.Id);
+
+        await store.SetServerIdAsync(first.Id, "srv1", CancellationToken.None);
+        await store.CommitSignInAsync(plan, CancellationToken.None);
+
+        Assert.Equal("srv1", Assert.Single(Assert.Single(store.Load().Profiles).Accounts).ServerId);
+    }
+
+    [Fact]
+    public async Task ResolveSignInOnALockedFileThrows()
+    {
+        var store = new ProfileStore(_dir);
+        await SignInAsync(store, Candidate());
+
+        using var _ = new FileStream(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.ThrowsAny<IOException>(() => store.ResolveSignIn(Candidate(userName: "bob", userId: "user-bob")));
+    }
+
+    [Fact]
+    public void ResolveSignInOnACorruptFileStartsANewProfile()
+    {
+        WriteFile("{not json");
+
+        Assert.Equal("alex", new ProfileStore(_dir).ResolveSignIn(Candidate()).NewProfileName);
+    }
+
+    [Fact]
+    public void DifferentServerTypesAreDifferentAccounts()
+    {
+        var uri = new Uri("http://jellyfin.local:8096/");
+        var one = new ServerAccount(JellyfinId, ServerTypes.Jellyfin, "srv1", "Home", uri, "u", "alex", SignIn1, Device);
+
+        Assert.True(one.IsSameAccount(one with { Id = OtherId }));
+        Assert.False(one.IsSameAccount(one with { ServerType = "plex" }));
+    }
+
+    [Fact]
     public void CacheKeyIsSixteenHexAndDiffersByServer()
     {
         var uri = new Uri("http://jellyfin.local:8096/");

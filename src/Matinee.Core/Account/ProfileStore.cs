@@ -48,9 +48,11 @@ public sealed class ProfileStore(string dataDirectory)
 
     private string FilePath => Path.Combine(dataDirectory, "profiles.json");
 
-    public ProfileSnapshot Load()
+    public ProfileSnapshot Load() => ToSnapshot(AtomicJsonFile.Read(FilePath, ProfilesJsonContext.Default.ProfilesFile));
+
+    private static ProfileSnapshot ToSnapshot(ProfilesFile? file)
     {
-        if (AtomicJsonFile.Read(FilePath, ProfilesJsonContext.Default.ProfilesFile) is not { } file) return ProfileSnapshot.Empty;
+        if (file is null) return ProfileSnapshot.Empty;
         var profiles = new List<Profile>();
         foreach (var element in file.Profiles ?? [])
         {
@@ -71,10 +73,13 @@ public sealed class ProfileStore(string dataDirectory)
 
     /// <summary>Where <paramref name="candidate"/> goes, without writing anything: the current profile (a new one only
     /// when there is none), and the account in it that <see cref="ServerAccount.IsSameAccount"/> matches, updated from
-    /// the candidate, else a new account.</summary>
+    /// the candidate, else a new account. A file that exists but can't be read right now throws
+    /// (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>).</summary>
     public SignInPlan ResolveSignIn(SignInCandidate candidate)
     {
-        var profile = Load().CurrentProfile;
+        // Strict: a file that exists but can't be read right now throws, rather than reading as empty and planning a
+        // second profile. A corrupt one still reads as empty.
+        var profile = ToSnapshot(AtomicJsonFile.ReadStrict(FilePath, ProfilesJsonContext.Default.ProfilesFile)).CurrentProfile;
         var signedIn = new ServerAccount("", candidate.ServerType, candidate.ServerId, candidate.ServerName,
             candidate.ServerUri, candidate.UserId, candidate.UserName, "", candidate.DeviceId);
         var existing = profile?.Accounts.FirstOrDefault(a => a.IsSameAccount(signedIn));
@@ -94,7 +99,8 @@ public sealed class ProfileStore(string dataDirectory)
     }
 
     /// <summary>Creates the plan's profile if it's missing, adds or replaces its account (by id), and makes both the
-    /// last used.</summary>
+    /// last used. A server id the record gained since the plan was resolved is kept when the plan's is
+    /// null.</summary>
     public Task CommitSignInAsync(SignInPlan plan, CancellationToken ct) =>
         UpdateAsync(file =>
         {
@@ -190,7 +196,13 @@ public sealed class ProfileStore(string dataDirectory)
 
         var accounts = profile.Accounts ??= [];
         var a = accounts.FindIndex(e => UsableAccount(e)?.Id == account.Id);
-        if (a >= 0) accounts[a] = Serialize(Parse(accounts[a], ProfilesJsonContext.Default.AccountFile)!.Set(account), ProfilesJsonContext.Default.AccountFile);
+        if (a >= 0)
+        {
+            // A server-id fill that landed after the plan was resolved is kept, not undone by the plan's null.
+            var existing = Parse(accounts[a], ProfilesJsonContext.Default.AccountFile)!;
+            accounts[a] = Serialize(existing.Set(account with { ServerId = account.ServerId ?? existing.ServerId }),
+                ProfilesJsonContext.Default.AccountFile);
+        }
         else accounts.Add(Serialize(record, ProfilesJsonContext.Default.AccountFile));
         profile.LastAccountId = account.Id;
 
