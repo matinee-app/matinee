@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.16.0](https://github.com/mtfarkas/matinee/compare/v0.15.0...v0.16.0) (2026-12-19)
+
+
+### Features
+
+* polish the login screen and keep the server on screen while signing in ([#105](https://github.com/mtfarkas/matinee/issues/105)) ([8f42d41](https://github.com/mtfarkas/matinee/commit/8f42d411f1202115f1fb95bb86ed1c1fda4e2566))
+* sign in to several servers and switch between them ([#104](https://github.com/mtfarkas/matinee/issues/104)) ([c5f11b3](https://github.com/mtfarkas/matinee/commit/c5f11b3e8e711decbd39843f2e4a1b453f2753ea))
+* split Settings into categories with a pinned subtitle preview ([#106](https://github.com/mtfarkas/matinee/issues/106)) ([888a181](https://github.com/mtfarkas/matinee/commit/888a1817112fa6c4ac0847d6965ff01efe94d93e))
+
+
+### Bug fixes
+
+* **deps:** update avalonia monorepo to 12.2.2 ([#102](https://github.com/mtfarkas/matinee/issues/102)) ([9cc386a](https://github.com/mtfarkas/matinee/commit/9cc386ac7766157cc0812bd1f0aff1d5a3c1c07a))
+* **deps:** update dotnet runtime ([#97](https://github.com/mtfarkas/matinee/issues/97)) ([da9d3e0](https://github.com/mtfarkas/matinee/commit/da9d3e0d25fcb4bd2bb0d5e00736392e31e8ea07))
+
 ## [0.15.0](https://github.com/mtfarkas/matinee/compare/v0.14.0...v0.15.0) (2026-12-07)
 
 
