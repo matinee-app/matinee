@@ -24,7 +24,7 @@ public class ServerProbeTests
 
         var info = await probe.ProbeAsync("https://media.example.com/jellyfin", CancellationToken.None);
 
-        Assert.Equal(new PublicServerInfo(new Uri("https://media.example.com/jellyfin/"), "Pi", new Version(10, 10, 3), true), info);
+        Assert.Equal(new PublicServerInfo(new Uri("https://media.example.com/jellyfin/"), "Pi", new Version(10, 10, 3), true, "srv"), info);
         Assert.Equal("/jellyfin/System/Info/Public", stub.Requests[0].Path);
         Assert.Equal("/jellyfin/QuickConnect/Enabled", stub.Requests[1].Path);
     }
@@ -135,6 +135,36 @@ public class ServerProbeTests
         stub.EnqueueOk("""{"Version":"10.10.0"}""").EnqueueOk("true");
 
         Assert.Equal("jellyfin.example.com", (await probe.ProbeAsync("jellyfin.example.com:8096", CancellationToken.None)).ServerName);
+    }
+
+    [Fact]
+    public async Task ProbeReturnsTheServerId()
+    {
+        var (probe, stub) = Create();
+        stub.EnqueueOk(Info.Replace("\"Id\":\"srv\"", "\"Id\":\"abc123\"")).EnqueueOk("true");
+
+        Assert.Equal("abc123", (await probe.ProbeAsync("jellyfin.example.com:8096", CancellationToken.None)).ServerId);
+    }
+
+    [Fact]
+    public async Task ProbeWithoutIdLeavesServerIdNull()
+    {
+        var (probe, stub) = Create();
+        stub.EnqueueOk("""{"ServerName":"Pi","Version":"10.10.3"}""").EnqueueOk("true");
+
+        Assert.Null((await probe.ProbeAsync("jellyfin.example.com:8096", CancellationToken.None)).ServerId);
+    }
+
+    [Fact]
+    public async Task GetServerIdReadsOnlyThatAddress()
+    {
+        var (probe, stub) = Create();
+        stub.EnqueueOk("""{"Id":"abc123","Version":"10.10.3"}""");
+
+        var id = await probe.GetServerIdAsync(new Uri("http://h:8096/"), CancellationToken.None);
+
+        Assert.Equal("abc123", id);
+        Assert.Equal(["http://h:8096/System/Info/Public"], stub.Requests.Select(r => r.Message.RequestUri!.ToString()));
     }
 
     [Fact]
