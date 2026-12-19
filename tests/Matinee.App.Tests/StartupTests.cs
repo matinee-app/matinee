@@ -28,7 +28,7 @@ public sealed class StartupTests : IDisposable
         var profiles = new ProfileStore(_dir.Path);
         var plan = profiles.ResolveSignIn(new SignInCandidate(ServerTypes.Jellyfin, "srv-1", "Pi",
             new Uri("http://jellyfin.example.com:8096/"), userId, userName, deviceId));
-        await profiles.CommitSignInAsync(plan, CancellationToken.None);
+        await profiles.CommitSignInAsync(plan, TimeProvider.System.GetUtcNow(), CancellationToken.None);
         secrets.WriteToken(plan.Account.SignInId, token);
         return plan.Account;
     }

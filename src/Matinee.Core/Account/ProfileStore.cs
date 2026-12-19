@@ -5,7 +5,21 @@ using Matinee.Core.Storage;
 namespace Matinee.Core.Account;
 
 /// <summary>A person using Matinee, and the server accounts they have signed in with.</summary>
-public sealed record Profile(string Id, string Name, IReadOnlyList<ServerAccount> Accounts, string? LastAccountId);
+/// <param name="LastUsed">Account id to the time it was last used; only accounts with a readable <c>lastUsed</c>.</param>
+public sealed record Profile(string Id, string Name, IReadOnlyList<ServerAccount> Accounts, string? LastAccountId,
+    IReadOnlyDictionary<string, DateTimeOffset>? LastUsed = null)
+{
+    /// <summary>The accounts, most recently used first: those with a <see cref="LastUsed"/> time (newest first), then the
+    /// <see cref="LastAccountId"/> account when it has none, then the rest in file order.</summary>
+    public IReadOnlyList<ServerAccount> ByRecency()
+    {
+        var used = LastUsed ?? new Dictionary<string, DateTimeOffset>();
+        var ordered = Accounts.Where(a => used.ContainsKey(a.Id)).OrderByDescending(a => used[a.Id]).ToList();
+        if (Accounts.FirstOrDefault(a => a.Id == LastAccountId && !used.ContainsKey(a.Id)) is { } last) ordered.Add(last);
+        ordered.AddRange(Accounts.Where(a => !ordered.Contains(a)));
+        return ordered;
+    }
+}
 
 /// <summary>What <c>profiles.json</c> held when read: only the usable profiles and accounts.</summary>
 public sealed record ProfileSnapshot(IReadOnlyList<Profile> Profiles, string? LastProfileId)
@@ -25,7 +39,7 @@ public sealed record ProfileSnapshot(IReadOnlyList<Profile> Profiles, string? La
     }
 
     /// <summary>The last profile (else the first), whether or not it has a usable account; null when there's none.</summary>
-    internal Profile? CurrentProfile => Profiles.FirstOrDefault(p => p.Id == LastProfileId) ?? (Profiles.Count > 0 ? Profiles[0] : null);
+    public Profile? CurrentProfile => Profiles.FirstOrDefault(p => p.Id == LastProfileId) ?? (Profiles.Count > 0 ? Profiles[0] : null);
 }
 
 /// <summary>What a successful sign-in learned. <see cref="DeviceId"/> is the one the token was issued to.</summary>
@@ -57,8 +71,16 @@ public sealed class ProfileStore(string dataDirectory)
         foreach (var element in file.Profiles ?? [])
         {
             if (UsableProfile(element) is not { } profile) continue;
-            var accounts = (profile.Accounts ?? []).Select(UsableAccount).OfType<ServerAccount>().ToList();
-            profiles.Add(new Profile(profile.Id!, profile.Name ?? "", accounts, profile.LastAccountId));
+            var accounts = new List<ServerAccount>();
+            var lastUsed = new Dictionary<string, DateTimeOffset>();
+            foreach (var accountElement in profile.Accounts ?? [])
+            {
+                var record = Parse(accountElement, ProfilesJsonContext.Default.AccountFile);
+                if (record?.ToAccount() is not { } account) continue;
+                accounts.Add(account);
+                if (record.ParsedLastUsed() is { } usedAt) lastUsed[account.Id] = usedAt;
+            }
+            profiles.Add(new Profile(profile.Id!, profile.Name ?? "", accounts, profile.LastAccountId, lastUsed));
         }
         return new ProfileSnapshot(profiles, file.LastProfile());
     }
@@ -99,13 +121,35 @@ public sealed class ProfileStore(string dataDirectory)
     }
 
     /// <summary>Creates the plan's profile if it's missing, adds or replaces its account (by id), and makes both the
-    /// last used. A server id the record gained since the plan was resolved is kept when the plan's is
-    /// null.</summary>
-    public Task CommitSignInAsync(SignInPlan plan, CancellationToken ct) =>
+    /// last used, stamping the account's <c>lastUsed</c> with <paramref name="usedAt"/>. A server id the record gained
+    /// since the plan was resolved is kept when the plan's is null.</summary>
+    public Task CommitSignInAsync(SignInPlan plan, DateTimeOffset usedAt, CancellationToken ct) =>
         UpdateAsync(file =>
         {
-            Commit(file, plan.ProfileId, plan.NewProfileName, plan.Account);
+            Commit(file, plan.ProfileId, plan.NewProfileName, plan.Account, usedAt);
             return true;
+        }, ct);
+
+    /// <summary>Marks a usable account as used now: its <c>lastUsed</c>, its profile's last account and the last
+    /// profile, in one write. Nothing is written when there's no such account.</summary>
+    public Task MarkUsedAsync(string accountId, DateTimeOffset usedAt, CancellationToken ct) =>
+        UpdateAsync(file =>
+        {
+            var profiles = file.Profiles ?? [];
+            for (var p = 0; p < profiles.Count; p++)
+            {
+                if (UsableProfile(profiles[p]) is not { Accounts: { } accounts } profile) continue;
+                var a = accounts.FindIndex(e => UsableAccount(e)?.Id == accountId);
+                if (a < 0) continue;
+                var account = Parse(accounts[a], ProfilesJsonContext.Default.AccountFile)!;
+                account.SetLastUsed(usedAt);
+                accounts[a] = Serialize(account, ProfilesJsonContext.Default.AccountFile);
+                profile.LastAccountId = accountId;
+                profiles[p] = Serialize(profile, ProfilesJsonContext.Default.ProfileFile);
+                file.SetLastProfile(profile.Id!);
+                return true;
+            }
+            return false;
         }, ct);
 
     /// <summary>Fills in the server id of a usable account; nothing is written when there's no such account or the id
@@ -140,7 +184,7 @@ public sealed class ProfileStore(string dataDirectory)
         try
         {
             var file = ReadForUpdate(out var corrupt);
-            Commit(file, profileId, profileName, account);
+            Commit(file, profileId, profileName, account, null);
             if (corrupt) MoveAside();
             AtomicJsonFile.Write(FilePath, file, ProfilesJsonContext.Default.ProfilesFile);
         }
@@ -182,7 +226,7 @@ public sealed class ProfileStore(string dataDirectory)
     /// replaces it never loses it.</summary>
     private void MoveAside() => File.Move(FilePath, FilePath + ".corrupt", overwrite: true);
 
-    private static void Commit(ProfilesFile file, string profileId, string? newProfileName, ServerAccount account)
+    private static void Commit(ProfilesFile file, string profileId, string? newProfileName, ServerAccount account, DateTimeOffset? usedAt)
     {
         var record = new AccountFile().Set(account);
         if (record.ToAccount() is null) throw new ArgumentException("Not a usable account.", nameof(account));
@@ -200,10 +244,15 @@ public sealed class ProfileStore(string dataDirectory)
         {
             // A server-id fill that landed after the plan was resolved is kept, not undone by the plan's null.
             var existing = Parse(accounts[a], ProfilesJsonContext.Default.AccountFile)!;
-            accounts[a] = Serialize(existing.Set(account with { ServerId = account.ServerId ?? existing.ServerId }),
-                ProfilesJsonContext.Default.AccountFile);
+            var updated = existing.Set(account with { ServerId = account.ServerId ?? existing.ServerId });
+            if (usedAt is { } stamp) updated.SetLastUsed(stamp);
+            accounts[a] = Serialize(updated, ProfilesJsonContext.Default.AccountFile);
         }
-        else accounts.Add(Serialize(record, ProfilesJsonContext.Default.AccountFile));
+        else
+        {
+            if (usedAt is { } stamp) record.SetLastUsed(stamp);
+            accounts.Add(Serialize(record, ProfilesJsonContext.Default.AccountFile));
+        }
         profile.LastAccountId = account.Id;
 
         var element = Serialize(profile, ProfilesJsonContext.Default.ProfileFile);

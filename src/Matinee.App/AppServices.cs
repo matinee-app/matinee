@@ -295,7 +295,7 @@ public sealed class AppServices
         if (plan is null) return;
         try
         {
-            await Profiles.CommitSignInAsync(plan, CancellationToken.None);
+            await Profiles.CommitSignInAsync(plan, Time.GetUtcNow(), CancellationToken.None);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
