@@ -76,6 +76,7 @@ public sealed class AppServices
         Previews = new Playback.PreviewDiskCache(Path.Combine(env.DataDirectory, "trickplay"));
         TrackMemory = new TrackMemoryStore(env.DataDirectory);
         UiState = new UiStateStore(env.DataDirectory);
+        Grids = new GridStateStore(env.DataDirectory);
         Secrets = env.Secrets;
         Api = new HttpClient(env.ApiHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(15) };
         Images = new HttpClient(env.ImageHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
@@ -131,6 +132,7 @@ public sealed class AppServices
     /// </summary>
     public void OnExit(bool sessionEnding, bool closingForSetup)
     {
+        Grids.Flush(TimeSpan.FromSeconds(2)); // a queued grid choice gets a moment to land before the process ends
         if (!sessionEnding && !closingForSetup) Updates?.InstallOnClose();
     }
 
@@ -145,6 +147,9 @@ public sealed class AppServices
     public SettingsStore Settings { get; }
     public TrackMemoryStore TrackMemory { get; }
     public UiStateStore UiState { get; }
+
+    /// <summary>Each library grid's sort and filter (for now over the data directory; later per account).</summary>
+    public GridStateStore Grids { get; }
     public ISecretStore Secrets { get; }
     public HttpClient Api { get; }
     public HttpClient Images { get; }
@@ -332,7 +337,7 @@ public sealed class AppServices
             Root.ShowNotice,
             new Core.UserData.UserDataHub(server),
             new Core.Collections.CollectionIndex(server),
-            UiState,
+            Grids,
             new AccountInfo(account.ServerName, account.UserName, account.ServerUri.ToString()),
             SignOutAsync,
             Previews,
