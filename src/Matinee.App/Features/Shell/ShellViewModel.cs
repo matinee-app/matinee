@@ -186,7 +186,11 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     }
 
     /// <summary>The shell is replaced (sign-out, expiry): stop all page work tied to this session.</summary>
-    public void Close() => Pages.Clear();
+    public void Close()
+    {
+        Switcher?.Close();
+        Pages.Clear();
+    }
 
     /// <summary>After playback: reload the page underneath (resume positions, Next Up and watched marks changed).</summary>
     public void Refresh() => Pages.Current?.RetryCommand.Execute(null);

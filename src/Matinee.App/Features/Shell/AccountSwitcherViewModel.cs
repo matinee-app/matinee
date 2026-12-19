@@ -29,6 +29,9 @@ public sealed partial class AccountSwitcherViewModel : ObservableObject
     [ObservableProperty]
     public partial string ToolTip { get; private set; } = "Servers";
 
+    /// <summary>Stops following the accounts (the service lives for the whole app; this shell does not).</summary>
+    public void Close() => _accounts.PropertyChanged -= OnAccountsChanged;
+
     private bool CanAct => !_accounts.IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanAct))]
