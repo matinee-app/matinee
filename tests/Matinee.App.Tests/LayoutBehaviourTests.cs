@@ -290,6 +290,20 @@ public sealed class LayoutBehaviourTests : IDisposable
         return view;
     }
 
+    /// <summary>The setting rows of every category's page, each page shown in turn (a hidden page isn't laid out).</summary>
+    private static IEnumerable<Grid> EverySettingRow(SettingsView view)
+    {
+        var page = (SettingsViewModel)view.DataContext!;
+        foreach (var category in Enum.GetValues<SettingsCategory>())
+        {
+            page.Category = category;
+            Dispatcher.UIThread.RunJobs();
+            var rows = view.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("settingRow") && g.IsEffectivelyVisible).ToList();
+            if (category is not SettingsCategory.Accounts) Assert.NotEmpty(rows);
+            foreach (var row in rows) yield return row;
+        }
+    }
+
     /// <summary>The right edge of what the user sees of a row's control, in the row's coordinates.</summary>
     private static double VisibleRight(Grid row, Control control)
     {
@@ -306,10 +320,7 @@ public sealed class LayoutBehaviourTests : IDisposable
     public async Task SettingsControlsLineUpOnTheRight(double width)
     {
         var view = await ShowSettings(width);
-        var rows = view.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("settingRow") && g.IsEffectivelyVisible).ToList();
-        Assert.NotEmpty(rows);
-
-        foreach (var row in rows)
+        foreach (var row in EverySettingRow(view))
         {
             var control = row.Children.OfType<Control>().Single(c => Grid.GetColumn(c) == 1);
             Assert.Equal(row.Bounds.Width, VisibleRight(row, control), 0.5);
@@ -318,6 +329,8 @@ public sealed class LayoutBehaviourTests : IDisposable
         }
 
         // In the subtitle style card, sliders start where the dropdowns start.
+        ((SettingsViewModel)view.DataContext!).Category = SettingsCategory.AudioAndSubtitles;
+        Dispatcher.UIThread.RunJobs();
         var style = view.FindControl<Border>("SubtitleStyleCard")!;
         var lefts = style.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("settingRow") && g.IsEffectivelyVisible)
             .Select(r => (Row: r, Control: r.Children.OfType<Control>().Single(c => Grid.GetColumn(c) == 1)))
@@ -333,7 +346,7 @@ public sealed class LayoutBehaviourTests : IDisposable
     public async Task SettingsCaptionsStayLeftAndClearOfTheirControl(double width)
     {
         var view = await ShowSettings(width);
-        foreach (var row in view.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("settingRow") && g.IsEffectivelyVisible))
+        foreach (var row in EverySettingRow(view))
         {
             var label = row.Children.OfType<Control>().Single(c => Grid.GetColumn(c) == 0);
             var control = row.Children.OfType<Control>().Single(c => Grid.GetColumn(c) == 1);

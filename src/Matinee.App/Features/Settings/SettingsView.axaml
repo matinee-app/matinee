@@ -25,6 +25,54 @@
     <Style Selector="Grid.settingRow TextBlock">
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <!-- One category's cards, filling the page's reading-width column (640 between the margins). -->
+    <Style Selector="StackPanel.settingsPage">
+      <Setter Property="Margin" Value="32" />
+      <Setter Property="Spacing" Value="20" />
+    </Style>
+    <!-- The category list: like the rail, an accent bar marks the open one. -->
+    <Style Selector="Button.settingsNav">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+      <Setter Property="Padding" Value="0,9" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.settingsNav:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.settingsNav.selected">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.settingsNav.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.settingsNav Border.navBar">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0,2,2,0" />
+    </Style>
+    <Style Selector="Button.settingsNav.selected Border.navBar">
+      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <!-- The subtitle preview: beside the cards, a card of its own; above them, a band pinned over the list and ruled off
+         from it, so it doesn't read as one more card scrolling by. -->
+    <Style Selector="Border#SubtitlePreviewPane.beside">
+      <Setter Property="Margin" Value="24,32,32,0" />
+      <Setter Property="Padding" Value="16" />
+      <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border#SubtitlePreviewPane.above">
+      <Setter Property="Margin" Value="32,24,32,0" />
+      <Setter Property="Padding" Value="0,0,0,16" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
     <!-- A ToggleSwitch keeps a strip for its on/off text to the right of the switch; there is none here, so let the
          switch itself end where the dropdowns end. -->
     <Style Selector="Grid.settingRow ToggleSwitch">
@@ -32,300 +80,374 @@
     </Style>
   </UserControl.Styles>
 
-  <ScrollViewer>
-    <StackPanel Margin="40,32" Spacing="20" MaxWidth="640" HorizontalAlignment="Left">
-      <StackPanel Spacing="4">
+  <Grid ColumnDefinitions="208,*">
+    <!-- The categories. -->
+    <StackPanel Grid.Column="0" Margin="24,32,0,32" Spacing="2">
+      <StackPanel Spacing="4" Margin="0,0,0,20">
         <TextBlock Classes="display" Text="Settings" />
-        <TextBlock Classes="caption" Text="Changes apply from the next video." />
+        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Changes apply from the next video." />
       </StackPanel>
-
-      <!-- Playback -->
-      <Border Classes="settingsCard">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="title" Text="Playback" />
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Seek step" VerticalAlignment="Center" />
-            <ComboBox Grid.Column="1" Width="140" ItemsSource="{Binding SeekStepChoices}" SelectedItem="{Binding SeekStepSeconds}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} s'}" /></DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Play the next episode automatically" VerticalAlignment="Center" />
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoplayNext}" OnContent="" OffContent="" />
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="Hardware decoding" />
-              <TextBlock Classes="caption" Text="Turn off if video shows glitches." />
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding HardwareDecoding}" OnContent="" OffContent="" />
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="Seek bar previews" />
-              <TextBlock Classes="caption" Text="Thumbnails when you hover the seek bar. Reads a little extra from the server." />
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding SeekBarPreviews}" OnContent="" OffContent="" />
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="Seek-bar preview storage" />
-              <TextBlock Classes="caption" Text="Disk space for the thumbnails Matinee makes, so a rewatch has them at once." />
-              <TextBlock x:Name="PreviewStorageAdvisory" Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
-                         Text="{Binding PreviewStorageAdvisory}"
-                         IsVisible="{Binding PreviewStorageAdvisory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            </StackPanel>
-            <ComboBox x:Name="PreviewStorage" Grid.Column="1" Width="140" ItemsSource="{Binding PreviewStorageChoices}"
-                      SelectedItem="{Binding PreviewStorageMiB}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} MB'}" /></DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-        </StackPanel>
-      </Border>
-
-      <!-- Languages -->
-      <Border Classes="settingsCard">
-        <StackPanel Spacing="12">
-          <StackPanel Spacing="2">
-            <TextBlock Classes="title" Text="Languages" />
-            <TextBlock Classes="caption" Text="Used for movies, and for a show until you pick tracks for it." />
-          </StackPanel>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Audio" VerticalAlignment="Center" />
-            <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding AudioLanguages}" SelectedItem="{Binding AudioLanguage}" />
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Subtitles" VerticalAlignment="Center" />
-            <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding SubtitleModes}" SelectedItem="{Binding SubtitleMode}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="core:SubtitleMode">
-                  <TextBlock Text="{Binding Converter={x:Static fmt:Labels.SubtitleModeLabel}}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Subtitle language" VerticalAlignment="Center" />
-            <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding SubtitleLanguages}" SelectedItem="{Binding SubtitleLanguage}" />
-          </Grid>
-        </StackPanel>
-      </Border>
-
-      <!-- Subtitles -->
-      <Border Classes="settingsCard">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="title" Text="Subtitles" />
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Size" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
-              <Slider Width="180" Minimum="50" Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True"
-                      Value="{Binding SubtitleSizePercent}" VerticalAlignment="Center" />
-              <TextBlock Width="48" TextAlignment="Right" Text="{Binding SubtitleSizePercent, StringFormat='{}{0} %'}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Grid>
-        </StackPanel>
-      </Border>
-
-      <!-- Subtitle style (mpv sub-* options): its own card, with a preview. -->
-      <Border Classes="settingsCard" x:Name="SubtitleStyleCard" DataContext="{Binding SubtitleStyle}">
-        <StackPanel Spacing="12" x:DataType="vm:SubtitleStyleSettings">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Spacing="2">
-              <TextBlock Classes="title" Text="Subtitle style" />
-              <TextBlock Classes="caption" Text="For text subtitles. Picture subtitles (PGS, DVD) keep their look." />
-            </StackPanel>
-            <Button Grid.Column="1" Content="Reset" Command="{Binding ResetCommand}" VerticalAlignment="Top" />
-          </Grid>
-          <vm:SubtitlePreview x:Name="SubtitlePreviewBox" Height="270" Width="480" HorizontalAlignment="Center" ClipToBounds="True"
-                              SubtitleStyle="{Binding Preview}" Scale="{Binding PreviewScale}" />
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Font" VerticalAlignment="Center" />
-            <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding Fonts}" SelectedItem="{Binding Font}" />
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Text colour" VerticalAlignment="Center" />
-            <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding TextColors}" SelectedItem="{Binding TextColor}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:ColorChoice">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Hex}" BorderBrush="#66FFFFFF" BorderThickness="1" />
-                    <TextBlock Text="{Binding Name}" />
-                  </StackPanel>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Outline colour" VerticalAlignment="Center" />
-            <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding OutlineColors}" SelectedItem="{Binding OutlineColor}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:ColorChoice">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Hex}" BorderBrush="#66FFFFFF" BorderThickness="1" />
-                    <TextBlock Text="{Binding Name}" />
-                  </StackPanel>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Outline" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
-              <Slider Width="180" Minimum="0" Maximum="{x:Static settings:SubtitleLimits.MaxOutlineSize}" TickFrequency="0.25" IsSnapToTickEnabled="True"
-                      Value="{Binding OutlineSize}" VerticalAlignment="Center" />
-              <TextBlock Width="48" TextAlignment="Right" Text="{Binding OutlineSize, StringFormat='{}{0:0.##}'}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <TextBlock Text="Shadow" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
-              <Slider Width="180" Minimum="0" Maximum="{x:Static settings:SubtitleLimits.MaxShadowOffset}" TickFrequency="0.25" IsSnapToTickEnabled="True"
-                      Value="{Binding ShadowOffset}" VerticalAlignment="Center" />
-              <TextBlock Width="48" TextAlignment="Right" Text="{Binding ShadowOffset, StringFormat='{}{0:0.##}'}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="Background box" />
-              <TextBlock Classes="caption" Text="A dark box behind the text." />
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding BackgroundBox}" OnContent="" OffContent="" />
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="Vertical position" />
-              <TextBlock Classes="caption" Text="100 is the bottom; lower moves subtitles up, above a letterbox bar." />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
-              <Slider Width="180" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
-                      Value="{Binding Position}" VerticalAlignment="Center" />
-              <TextBlock Width="48" TextAlignment="Right" Text="{Binding Position, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Grid>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="Override styled subtitles" />
-              <TextBlock Classes="caption"
-                         Text="Apply this style to ASS/SSA subtitles too. Off keeps their own fonts, colours and placement (signs, karaoke)." />
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding OverrideEmbedded}" OnContent="" OffContent="" />
-          </Grid>
-        </StackPanel>
-      </Border>
-
-      <!-- Network -->
-      <Border Classes="settingsCard">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="title" Text="Network" />
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="Cache" />
-              <TextBlock Classes="caption" Text="More helps remote playback; uses memory while a video plays." />
-            </StackPanel>
-            <ComboBox Grid.Column="1" Width="140" ItemsSource="{Binding CacheChoices}" SelectedItem="{Binding CacheMiB}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} MB'}" /></DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-        </StackPanel>
-      </Border>
-
-      <!-- Skip intro and credits -->
-      <Border Classes="settingsCard">
-        <StackPanel Spacing="12">
-          <StackPanel Spacing="2">
-            <TextBlock Classes="title" Text="Skip intro and credits" />
-            <TextBlock Classes="caption" TextWrapping="Wrap"
-                       Text="When the server has no intro markers, chapters with these names get a skip button. Separate names with commas." />
-          </StackPanel>
-          <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="Skip automatically" />
-              <TextBlock Classes="caption" Text="Skips without the button, with an undo for a few seconds." />
-            </StackPanel>
-            <ComboBox x:Name="AutoSkipBox" Grid.Column="1" Width="240" ItemsSource="{Binding AutoSkipModes}" SelectedItem="{Binding AutoSkip}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="settings:AutoSkipMode">
-                  <TextBlock Text="{Binding Converter={x:Static fmt:Labels.AutoSkipModeLabel}}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-          <StackPanel Spacing="4">
-            <TextBlock Text="Intro chapters" />
-            <TextBox x:Name="IntroBox" Text="{Binding IntroKeywordsText}">
-              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CommitKeywordsCommand}" /></TextBox.KeyBindings>
-            </TextBox>
-          </StackPanel>
-          <StackPanel Spacing="4">
-            <TextBlock Text="Credits chapters" />
-            <TextBox x:Name="OutroBox" Text="{Binding OutroKeywordsText}">
-              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CommitKeywordsCommand}" /></TextBox.KeyBindings>
-            </TextBox>
-          </StackPanel>
-          <Button HorizontalAlignment="Left" Content="Reset to defaults" Command="{Binding ResetKeywordsCommand}" />
-        </StackPanel>
-      </Border>
-
-      <!-- Account -->
-      <Border Classes="settingsCard">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="title" Text="Account" />
-          <ItemsControl ItemsSource="{Binding Accounts}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:AccountRowViewModel">
-                <DockPanel>
-                  <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Sign out"
-                          Command="{Binding SignOutCommand}" IsVisible="{Binding !IsBusy}" />
-                  <TextBlock DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Text="Signing out…"
-                             Tag="SigningOutIndicator" IsVisible="{Binding IsBusy}" />
-                  <StackPanel Spacing="2">
-                    <TextBlock Text="{Binding ServerName}" />
-                    <TextBlock Classes="muted" Text="{Binding UserName}" />
-                    <TextBlock Classes="caption" Text="{Binding ServerAddress}" />
-                  </StackPanel>
-                </DockPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Button HorizontalAlignment="Left" Content="Add a server" Command="{Binding AddServerCommand}" />
-        </StackPanel>
-      </Border>
-
-      <!-- About -->
-      <Border Classes="settingsCard">
-        <DockPanel>
-          <Image DockPanel.Dock="Left" Source="{StaticResource TicketMark}" Width="72"
-                 VerticalAlignment="Top" Margin="0,2,20,0" />
-          <StackPanel Spacing="4">
-            <TextBlock Classes="title" Text="About" />
-            <TextBlock Text="{Binding VersionLabel}" />
-            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,4" IsVisible="{Binding CanCheckForUpdates}">
-              <Button x:Name="CheckForUpdatesButton" Content="Check for updates" Command="{Binding CheckForUpdatesCommand}" />
-              <TextBlock Classes="muted" Text="{Binding UpdateResult}" VerticalAlignment="Center" />
-            </StackPanel>
-            <Grid Classes="settingRow" ColumnDefinitions="*,Auto" IsVisible="{Binding CanCheckForUpdates}">
-              <StackPanel VerticalAlignment="Center" Spacing="2">
-                <TextBlock Text="Check for updates automatically" />
-                <TextBlock Classes="caption" TextWrapping="Wrap"
-                           Text="Asks GitHub for the latest version soon after Matinee starts, then once a day." />
-              </StackPanel>
-              <ToggleSwitch x:Name="AutomaticUpdateChecksSwitch" Grid.Column="1" IsChecked="{Binding AutomaticUpdateChecks}"
-                            OnContent="" OffContent="" />
-            </Grid>
-            <TextBlock Classes="caption" TextWrapping="Wrap"
-                       Text="Plays video through libmpv (GPL). See THIRD-PARTY-NOTICES.md next to the app." />
-          </StackPanel>
-        </DockPanel>
-      </Border>
+      <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="2" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SettingsCategoryItem">
+            <Button Classes="settingsNav" Classes.selected="{Binding IsSelected}"
+                    Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).SelectCategoryCommand}"
+                    CommandParameter="{Binding}">
+              <Grid ColumnDefinitions="3,*">
+                <Border Classes="navBar" Margin="0,2" />
+                <TextBlock Grid.Column="1" Margin="13,0,12,0" Text="{Binding Label}" />
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </StackPanel>
-  </ScrollViewer>
+
+    <!-- The pages: one shows at a time, each keeping its own scroll position. -->
+    <Panel Grid.Column="1">
+      <ScrollViewer x:Name="PlaybackPage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Playback}}">
+        <Grid>
+          <!-- Reading width, every card as wide. -->
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="704" /></Grid.ColumnDefinitions>
+          <StackPanel Classes="settingsPage">
+            <!-- Playback -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Playback" />
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Seek step" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" Width="140" ItemsSource="{Binding SeekStepChoices}" SelectedItem="{Binding SeekStepSeconds}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} s'}" /></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Play the next episode automatically" VerticalAlignment="Center" />
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoplayNext}" OnContent="" OffContent="" />
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Hardware decoding" />
+                    <TextBlock Classes="caption" Text="Turn off if video shows glitches." />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding HardwareDecoding}" OnContent="" OffContent="" />
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Seek bar previews" />
+                    <TextBlock Classes="caption" Text="Thumbnails when you hover the seek bar. Reads a little extra from the server." />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding SeekBarPreviews}" OnContent="" OffContent="" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Skip intro and credits -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="title" Text="Skip intro and credits" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap"
+                             Text="When the server has no intro markers, chapters with these names get a skip button. Separate names with commas." />
+                </StackPanel>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Skip automatically" />
+                    <TextBlock Classes="caption" Text="Skips without the button, with an undo for a few seconds." />
+                  </StackPanel>
+                  <ComboBox x:Name="AutoSkipBox" Grid.Column="1" Width="240" ItemsSource="{Binding AutoSkipModes}" SelectedItem="{Binding AutoSkip}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="settings:AutoSkipMode">
+                        <TextBlock Text="{Binding Converter={x:Static fmt:Labels.AutoSkipModeLabel}}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Intro chapters" />
+                  <TextBox x:Name="IntroBox" Text="{Binding IntroKeywordsText}">
+                    <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CommitKeywordsCommand}" /></TextBox.KeyBindings>
+                  </TextBox>
+                </StackPanel>
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Credits chapters" />
+                  <TextBox x:Name="OutroBox" Text="{Binding OutroKeywordsText}">
+                    <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CommitKeywordsCommand}" /></TextBox.KeyBindings>
+                  </TextBox>
+                </StackPanel>
+                <Button HorizontalAlignment="Left" Content="Reset to defaults" Command="{Binding ResetKeywordsCommand}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
+      <!-- Audio & subtitles: the subtitle preview stays in view while the controls scroll, beside them on a wide window and
+           above them on a narrow one (SettingsView.axaml.cs). -->
+      <Grid x:Name="SubtitlesPage" RowDefinitions="Auto,*"
+            IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.AudioAndSubtitles}}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MaxWidth="704" /><!-- the cards, at reading width as on the other pages -->
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Border x:Name="SubtitlePreviewPane" VerticalAlignment="Top">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="caption" Text="Preview" />
+            <!-- Sized in code to the room the page has, at 16:9. -->
+            <vm:SubtitlePreview x:Name="SubtitlePreviewBox" HorizontalAlignment="Left" ClipToBounds="True"
+                                SubtitleStyle="{Binding SubtitleStyle.Preview}" Scale="{Binding SubtitleStyle.PreviewScale}" />
+          </StackPanel>
+        </Border>
+        <ScrollViewer x:Name="SubtitlesScroller">
+          <StackPanel Classes="settingsPage">
+            <!-- Languages -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="title" Text="Languages" />
+                  <TextBlock Classes="caption" Text="Used for movies, and for a show until you pick tracks for it." />
+                </StackPanel>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Audio" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding AudioLanguages}" SelectedItem="{Binding AudioLanguage}" />
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Subtitles" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding SubtitleModes}" SelectedItem="{Binding SubtitleMode}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="core:SubtitleMode">
+                        <TextBlock Text="{Binding Converter={x:Static fmt:Labels.SubtitleModeLabel}}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Subtitle language" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding SubtitleLanguages}" SelectedItem="{Binding SubtitleLanguage}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Subtitle style (mpv sub-* options); the preview is pinned beside or above the page. -->
+            <Border Classes="settingsCard" x:Name="SubtitleStyleCard" DataContext="{Binding SubtitleStyle}">
+              <StackPanel Spacing="12" x:DataType="vm:SubtitleStyleSettings">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="title" Text="Subtitle style" />
+                    <TextBlock Classes="caption" Text="For text subtitles. Picture subtitles (PGS, DVD) keep their look." />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="Reset" Command="{Binding ResetCommand}" VerticalAlignment="Top" />
+                </Grid>
+                <!-- The size is the page's setting (the Reset above leaves it), not the style's. -->
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto" x:DataType="vm:SettingsViewModel"
+                      DataContext="{Binding $parent[UserControl].DataContext}">
+                  <TextBlock Text="Size" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                    <Slider Width="180" Minimum="50" Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True"
+                            Value="{Binding SubtitleSizePercent}" VerticalAlignment="Center" />
+                    <TextBlock Width="48" TextAlignment="Right" Text="{Binding SubtitleSizePercent, StringFormat='{}{0} %'}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Font" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding Fonts}" SelectedItem="{Binding Font}" />
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Text colour" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding TextColors}" SelectedItem="{Binding TextColor}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ColorChoice">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Hex}" BorderBrush="#66FFFFFF" BorderThickness="1" />
+                          <TextBlock Text="{Binding Name}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Outline colour" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" Width="240" ItemsSource="{Binding OutlineColors}" SelectedItem="{Binding OutlineColor}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ColorChoice">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Hex}" BorderBrush="#66FFFFFF" BorderThickness="1" />
+                          <TextBlock Text="{Binding Name}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Outline" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                    <Slider Width="180" Minimum="0" Maximum="{x:Static settings:SubtitleLimits.MaxOutlineSize}" TickFrequency="0.25" IsSnapToTickEnabled="True"
+                            Value="{Binding OutlineSize}" VerticalAlignment="Center" />
+                    <TextBlock Width="48" TextAlignment="Right" Text="{Binding OutlineSize, StringFormat='{}{0:0.##}'}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Shadow" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                    <Slider Width="180" Minimum="0" Maximum="{x:Static settings:SubtitleLimits.MaxShadowOffset}" TickFrequency="0.25" IsSnapToTickEnabled="True"
+                            Value="{Binding ShadowOffset}" VerticalAlignment="Center" />
+                    <TextBlock Width="48" TextAlignment="Right" Text="{Binding ShadowOffset, StringFormat='{}{0:0.##}'}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Background box" />
+                    <TextBlock Classes="caption" Text="A dark box behind the text." />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding BackgroundBox}" OnContent="" OffContent="" />
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Vertical position" />
+                    <TextBlock Classes="caption" Text="100 is the bottom; lower moves subtitles up, above a letterbox bar." />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                    <Slider Width="180" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                            Value="{Binding Position}" VerticalAlignment="Center" />
+                    <TextBlock Width="48" TextAlignment="Right" Text="{Binding Position, StringFormat='{}{0:0}'}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Override styled subtitles" />
+                    <TextBlock Classes="caption"
+                               Text="Apply this style to ASS/SSA subtitles too. Off keeps their own fonts, colours and placement (signs, karaoke)." />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding OverrideEmbedded}" OnContent="" OffContent="" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+      <ScrollViewer x:Name="NetworkPage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.NetworkAndStorage}}">
+        <Grid>
+          <!-- Reading width, every card as wide. -->
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="704" /></Grid.ColumnDefinitions>
+          <StackPanel Classes="settingsPage">
+            <!-- Network -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Network" />
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Cache" />
+                    <TextBlock Classes="caption" Text="More helps remote playback; uses memory while a video plays." />
+                  </StackPanel>
+                  <ComboBox Grid.Column="1" Width="140" ItemsSource="{Binding CacheChoices}" SelectedItem="{Binding CacheMiB}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} MB'}" /></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Storage -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Storage" />
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Seek-bar preview storage" />
+                    <TextBlock Classes="caption" Text="Disk space for the thumbnails Matinee makes, so a rewatch has them at once." />
+                    <TextBlock x:Name="PreviewStorageAdvisory" Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                               Text="{Binding PreviewStorageAdvisory}"
+                               IsVisible="{Binding PreviewStorageAdvisory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <ComboBox x:Name="PreviewStorage" Grid.Column="1" Width="140" ItemsSource="{Binding PreviewStorageChoices}"
+                            SelectedItem="{Binding PreviewStorageMiB}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate><TextBlock Text="{Binding StringFormat='{}{0} MB'}" /></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
+      <ScrollViewer x:Name="AccountsPage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Accounts}}">
+        <Grid>
+          <!-- Reading width, every card as wide. -->
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="704" /></Grid.ColumnDefinitions>
+          <StackPanel Classes="settingsPage">
+            <!-- Accounts -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Accounts" />
+                <ItemsControl ItemsSource="{Binding Accounts}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AccountRowViewModel">
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Sign out"
+                                Command="{Binding SignOutCommand}" IsVisible="{Binding !IsBusy}" />
+                        <TextBlock DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Text="Signing out…"
+                                   Tag="SigningOutIndicator" IsVisible="{Binding IsBusy}" />
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="{Binding ServerName}" />
+                          <TextBlock Classes="muted" Text="{Binding UserName}" />
+                          <TextBlock Classes="caption" Text="{Binding ServerAddress}" />
+                        </StackPanel>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button HorizontalAlignment="Left" Content="Add a server" Command="{Binding AddServerCommand}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
+      <ScrollViewer x:Name="AboutPage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.About}}">
+        <Grid>
+          <!-- Reading width, every card as wide. -->
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="704" /></Grid.ColumnDefinitions>
+          <StackPanel Classes="settingsPage">
+            <!-- About -->
+            <Border Classes="settingsCard">
+              <DockPanel>
+                <Image DockPanel.Dock="Left" Source="{StaticResource TicketMark}" Width="72"
+                       VerticalAlignment="Top" Margin="0,2,20,0" />
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="title" Text="About" />
+                  <TextBlock Text="{Binding VersionLabel}" />
+                  <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,4" IsVisible="{Binding CanCheckForUpdates}">
+                    <Button x:Name="CheckForUpdatesButton" Content="Check for updates" Command="{Binding CheckForUpdatesCommand}" />
+                    <TextBlock Classes="muted" Text="{Binding UpdateResult}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <Grid Classes="settingRow" ColumnDefinitions="*,Auto" IsVisible="{Binding CanCheckForUpdates}">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Text="Check for updates automatically" />
+                      <TextBlock Classes="caption" TextWrapping="Wrap"
+                                 Text="Asks GitHub for the latest version soon after Matinee starts, then once a day." />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="AutomaticUpdateChecksSwitch" Grid.Column="1" IsChecked="{Binding AutomaticUpdateChecks}"
+                                  OnContent="" OffContent="" />
+                  </Grid>
+                  <TextBlock Classes="caption" TextWrapping="Wrap"
+                             Text="Plays video through libmpv (GPL). See THIRD-PARTY-NOTICES.md next to the app." />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+    </Panel>
+  </Grid>
 </UserControl>

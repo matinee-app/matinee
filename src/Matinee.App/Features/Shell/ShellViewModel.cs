@@ -52,13 +52,14 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     internal ShellContext Context => _context;
     private Task<IReadOnlyList<MediaLibrary>>? _libraries;
     private bool _started;
+    private readonly SettingsMemory _settingsMemory = new();
 
     public ShellViewModel(ShellContext context)
     {
         _context = context;
         Home = new RailItem("Home", "IconHome", () => new HomeViewModel(_context, this));
         Search = new RailItem("Search", "IconSearch", () => new SearchViewModel(_context, this));
-        SettingsItem = new RailItem("Settings", "IconSettings", () => new SettingsViewModel(_context));
+        SettingsItem = new RailItem("Settings", "IconSettings", () => new SettingsViewModel(_context, _settingsMemory));
         Rail = [Home, Search];
         if (context.Accounts is { } accounts) Switcher = new AccountSwitcherViewModel(accounts);
         Pages.PropertyChanged += (_, e) =>

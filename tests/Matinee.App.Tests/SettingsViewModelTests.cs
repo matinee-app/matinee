@@ -190,6 +190,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var accounts = new FakeAccounts(Home, Den);
         var vm = Settings(accounts, out var f);
         using var _ = f;
+        vm.Category = SettingsCategory.Accounts;
         var view = new SettingsView { DataContext = vm };
         var window = new Avalonia.Controls.Window { Width = 800, Height = 1400, Content = view };
         window.Show();
