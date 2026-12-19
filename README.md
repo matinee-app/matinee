@@ -17,7 +17,7 @@ to feel like a good native app: quick to open, light on resources, out of the wa
 |---|---|
 | ![A movie library's poster grid, with sort, filters and the A–Z jump bar](docs/screenshots/collection.png) | ![A show's page with its seasons](docs/screenshots/series.png) |
 | ![The player, playing Sol Levante](docs/screenshots/player.png) | ![The player's controls, with a seek-bar preview](docs/screenshots/seek-preview.png) |
-| ![Settings](docs/screenshots/settings.png) | |
+| ![Settings, with its categories beside the page](docs/screenshots/settings-1.png) | ![Subtitle style settings, with the preview beside them](docs/screenshots/settings-2.png) |
 
 <sub>Video frame from *Sol Levante* © Netflix, CC BY 4.0. Posters and artwork belong to their owners and come from TMDB
 through Jellyfin.</sub>
@@ -64,10 +64,10 @@ through Jellyfin.</sub>
   - **Windows media controls**: the media flyout and the lock screen show the title, the show and episode, and its
     picture, with play/pause, next episode and stop (Bluetooth headset buttons work through them too); the taskbar
     thumbnail has play/pause and next-episode buttons.
-- **Settings**: seek step, autoplay, hardware decoding, preview storage, default audio and subtitle languages,
-  subtitle size and style (font, colours, outline, shadow, background box, position, with a preview; styled ASS
-  subtitles keep their own look unless you choose otherwise), network cache, automatic skipping, the chapter names
-  that count as intros and credits.
+- **Settings**, in categories: seek step, autoplay, hardware decoding, preview storage, default audio and subtitle
+  languages, subtitle size and style (font, colours, outline, shadow, background box, position, with a preview that
+  stays in view as you change them; styled ASS subtitles keep their own look unless you choose otherwise), network
+  cache, automatic skipping, the chapter names that count as intros and credits.
 - **Light on the server**: images are requested resized, cached, and downloaded a few at a time.
 - **Fast**: an interactive Home in under a second on a fast PC, using about 70 MB of memory while browsing.
 
