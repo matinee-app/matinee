@@ -58,7 +58,7 @@ public sealed class SubtitlePreviewTests : IDisposable
     [AvaloniaFact]
     public async Task SettingsCardShowsThePreviewAndFollowsChanges()
     {
-        var page = new SettingsViewModel(_f.Context);
+        var page = new SettingsViewModel(_f.Context) { Category = SettingsCategory.AudioAndSubtitles };
         await page.OnNavigatedToAsync(CancellationToken.None);
         var window = new Window { Width = 1280, Height = 2400, Content = new SettingsView { DataContext = page } };
         window.Show();

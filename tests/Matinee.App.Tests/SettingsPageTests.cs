@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Controls;
 using Matinee.App.Features.Settings;
 using Matinee.App.Formatting;
 using Matinee.Core;
@@ -218,6 +220,11 @@ public sealed class SettingsPageTests : IDisposable
         var window = new Avalonia.Controls.Window { Width = 800, Height = 1400, Content = new SettingsView { DataContext = page } };
         window.Show();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        foreach (var category in Enum.GetValues<SettingsCategory>()) // each page's controls attach as it shows
+        {
+            page.Category = category;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
         window.Content = null;
         window.Close();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -293,6 +300,7 @@ public sealed class SettingsPageTests : IDisposable
     public async Task SettingsPageShowsTheStorageChoice()
     {
         var page = await Loaded();
+        page.Category = SettingsCategory.NetworkAndStorage;
         var view = new SettingsView { DataContext = page };
         var window = new Avalonia.Controls.Window { Width = 800, Height = 1400, Content = view };
         window.Show();
@@ -329,6 +337,92 @@ public sealed class SettingsPageTests : IDisposable
 
         Assert.True(returned, "the setting waited for the deletes");
         Assert.True(cache.TotalBytes() <= 50L * 1024 * 1024);
+    }
+
+    [Fact]
+    public void OpensOnPlaybackWithItSelected()
+    {
+        var page = new SettingsViewModel(_f.Context);
+
+        Assert.Equal(SettingsCategory.Playback, page.Category);
+        Assert.Equal(Enum.GetValues<SettingsCategory>(), page.Categories.Select(c => c.Category));
+        Assert.Equal([SettingsCategory.Playback], page.Categories.Where(c => c.IsSelected).Select(c => c.Category));
+    }
+
+    [Fact]
+    public void PickingACategoryShowsItAndIsRememberedForTheNextVisit()
+    {
+        var memory = new SettingsMemory();
+        var page = new SettingsViewModel(_f.Context, memory);
+
+        page.SelectCategoryCommand.Execute(page.Categories.Single(c => c.Category == SettingsCategory.Accounts));
+
+        Assert.Equal(SettingsCategory.Accounts, page.Category);
+        Assert.Equal([SettingsCategory.Accounts], page.Categories.Where(c => c.IsSelected).Select(c => c.Category));
+        var next = new SettingsViewModel(_f.Context, memory);
+        Assert.Equal(SettingsCategory.Accounts, next.Category);
+        Assert.Equal([SettingsCategory.Accounts], next.Categories.Where(c => c.IsSelected).Select(c => c.Category));
+    }
+
+    [Fact]
+    public void TheShellReopensSettingsOnTheLastCategory()
+    {
+        var shell = new Features.Shell.ShellViewModel(_f.Context);
+        var first = (SettingsViewModel)shell.SettingsItem.Create();
+        first.Category = SettingsCategory.About;
+
+        Assert.Equal(SettingsCategory.About, ((SettingsViewModel)shell.SettingsItem.Create()).Category);
+    }
+
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void OnlyThePickedCategoryShows()
+    {
+        var page = new SettingsViewModel(_f.Context);
+        var view = new SettingsView { DataContext = page };
+        var window = new Avalonia.Controls.Window { Width = 1280, Height = 800, Content = view };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        string[] Titles() => [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<Avalonia.Controls.TextBlock>()
+            .Where(t => t.Classes.Contains("title") && t.IsEffectivelyVisible).Select(t => t.Text!)];
+
+        Assert.Equal(["Playback", "Skip intro and credits"], Titles());
+
+        page.Category = SettingsCategory.AudioAndSubtitles;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Languages", "Subtitle style"], Titles());
+
+        page.Category = SettingsCategory.NetworkAndStorage;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Network", "Storage"], Titles());
+        window.Close();
+    }
+
+    [Avalonia.Headless.XUnit.AvaloniaTheory]
+    [InlineData(2000, 1000, true, 800)]  // wide: as large as it gets, with room to spare
+    [InlineData(1280, 800, true, 464)]   // the default window: the cards narrow to give it room
+    [InlineData(800, 800, false, 426)]   // narrow: above the cards, a third of the height at most
+    [InlineData(800, 1400, false, 528)]  // narrow and tall: as wide as the cards
+    public void TheSubtitlePreviewStaysInViewAsLargeAsThePageAllows(double width, double height, bool beside, double previewWidth)
+    {
+        var page = new SettingsViewModel(_f.Context) { Category = SettingsCategory.AudioAndSubtitles };
+        var view = new SettingsView { DataContext = page };
+        var window = new Avalonia.Controls.Window { Width = width, Height = height, Content = view };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var preview = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<SubtitlePreview>().Single();
+        var scroller = view.FindControl<ScrollViewer>("SubtitlesScroller")!;
+        var at = preview.TranslatePoint(default, view)!.Value;
+        var cards = scroller.TranslatePoint(default, view)!.Value;
+
+        Assert.Equal(beside, view.PreviewBeside);
+        Assert.Equal(previewWidth, preview.Bounds.Width);
+        Assert.Equal(Math.Floor(previewWidth * 9 / 16), preview.Bounds.Height);
+        // Outside the scrolling part, so it stays put as the controls scroll, and clear of them.
+        Assert.DoesNotContain(scroller, Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(preview));
+        if (beside) Assert.True(at.X >= cards.X + scroller.Bounds.Width + 24, $"preview at {at}, cards end at {cards.X + scroller.Bounds.Width}");
+        else Assert.True(at.Y + preview.Bounds.Height <= cards.Y, $"preview at {at}, cards start at {cards.Y}");
+        Assert.True(at.X + preview.Bounds.Width <= view.Bounds.Width, "the preview runs off the page");
+        window.Close();
     }
 
     [Fact]

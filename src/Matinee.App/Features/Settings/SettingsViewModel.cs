@@ -13,8 +13,8 @@ using Matinee.Update;
 namespace Matinee.App.Features.Settings;
 
 /// <summary>
-/// Settings: playback, default languages, subtitles, network cache, skip-intro chapter names, the account, About.
-/// Each change is saved at once and only that setting is written (<see cref="SettingsStore.UpdateAsync"/>), so a
+/// Settings, in categories picked from a list beside the page (<see cref="SettingsCategory"/>): playback and skipping
+/// intros, audio and subtitles, network and storage, accounts, About. Each change is saved at once and only that setting is written (<see cref="SettingsStore.UpdateAsync"/>), so a
 /// value the player saved meanwhile (the volume) survives. The player reads settings when a video starts.
 /// </summary>
 public sealed partial class SettingsViewModel : PageViewModel
@@ -29,14 +29,42 @@ public sealed partial class SettingsViewModel : PageViewModel
     private static readonly LanguageOption FileDefault = new(null, "File default");
     private static readonly LanguageOption NoLanguage = new(null, "None");
 
-    public SettingsViewModel(ShellContext context)
+    public SettingsViewModel(ShellContext context, SettingsMemory? memory = null)
     {
         this.context = context;
+        _memory = memory;
+        Categories =
+        [
+            new(SettingsCategory.Playback, "Playback"),
+            new(SettingsCategory.AudioAndSubtitles, "Audio & subtitles"),
+            new(SettingsCategory.NetworkAndStorage, "Network & storage"),
+            new(SettingsCategory.Accounts, "Accounts"),
+            new(SettingsCategory.About, "About"),
+        ];
+        Category = memory?.Category ?? SettingsCategory.Playback;
+        Categories.Single(c => c.Category == Category).IsSelected = true;
         if (context.Accounts is not { } accounts) return;
         _accounts = accounts;
         accounts.PropertyChanged += OnAccountsChanged;
         Refresh();
     }
+
+    private readonly SettingsMemory? _memory;
+
+    /// <summary>The list beside the page, in order.</summary>
+    public IReadOnlyList<SettingsCategoryItem> Categories { get; }
+
+    /// <summary>The category on show; the next Settings page opens on it too.</summary>
+    [ObservableProperty] public partial SettingsCategory Category { get; set; }
+
+    partial void OnCategoryChanged(SettingsCategory value)
+    {
+        foreach (var item in Categories) item.IsSelected = item.Category == value;
+        if (_memory is not null) _memory.Category = value;
+    }
+
+    [RelayCommand]
+    private void SelectCategory(SettingsCategoryItem item) => Category = item.Category;
 
     private bool _loading;
     // The keyword lists last loaded or saved, so committing unchanged text writes nothing.
@@ -284,6 +312,23 @@ public sealed partial class SettingsViewModel : PageViewModel
         if (_accounts is not { } accounts) return;
         Accounts = [.. accounts.SignedIn.OrderBy(a => !a.IsCurrent).Select(a => new AccountRowViewModel(a, accounts))];
     }
+}
+
+/// <summary>The groups of settings, each its own page.</summary>
+public enum SettingsCategory { Playback, AudioAndSubtitles, NetworkAndStorage, Accounts, About }
+
+/// <summary>One entry in the category list.</summary>
+public sealed partial class SettingsCategoryItem(SettingsCategory category, string label) : ObservableObject
+{
+    public SettingsCategory Category { get; } = category;
+    public string Label { get; } = label;
+    [ObservableProperty] public partial bool IsSelected { get; set; }
+}
+
+/// <summary>What Settings remembers between visits while the app runs: the category last open. Not saved to disk.</summary>
+public sealed class SettingsMemory
+{
+    public SettingsCategory Category { get; set; } = SettingsCategory.Playback;
 }
 
 /// <summary>One signed-in account in Settings, with its own Sign out button. Signing out asks first.</summary>
