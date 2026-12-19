@@ -5,6 +5,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Matinee.Core.Tests" />
+    <InternalsVisibleTo Include="Matinee.App.Tests" />
   </ItemGroup>
 
 </Project>

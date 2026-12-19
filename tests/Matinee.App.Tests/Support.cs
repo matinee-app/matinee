@@ -89,3 +89,23 @@ public sealed class RootProbe
         },
         TimeProvider.System);
 }
+
+/// <summary>An <see cref="Features.Shell.IAccounts"/> that lists <paramref name="signedIn"/> and records what it's asked.</summary>
+public sealed class FakeAccounts(params Features.Shell.AccountEntry[] signedIn) : ObservableObject, Features.Shell.IAccounts
+{
+    public List<string> SignedOut { get; } = [];
+    public IReadOnlyList<Features.Shell.AccountEntry> SignedIn { get; } = signedIn;
+    public Features.Shell.AccountEntry? Current => SignedIn.FirstOrDefault(a => a.IsCurrent);
+    public bool IsBusy => false;
+    public string? SigningOutId => null;
+    public Task SwitchToAsync(string accountId) => Task.CompletedTask;
+    public void AddServer() { }
+
+    public Task SignOutAsync(string accountId)
+    {
+        SignedOut.Add(accountId);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) => Task.FromResult(false);
+}

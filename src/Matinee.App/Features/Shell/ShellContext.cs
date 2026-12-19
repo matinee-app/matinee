@@ -24,14 +24,10 @@ public sealed record ShellContext(
     UserDataHub UserData,
     CollectionIndex Collections,
     GridStateStore Grids,
-    AccountInfo? Account = null,
-    Func<Task>? SignOutAsync = null,
+    IAccounts? Accounts = null,
     PreviewDiskCache? Previews = null,
     Updates.UpdateService? Updates = null,
     Func<Uri, bool>? OpenUrl = null);
-
-/// <summary>Who's signed in where, for the account page.</summary>
-public sealed record AccountInfo(string ServerName, string UserName, string ServerAddress);
 
 /// <summary>A page that talks to the server: 401s go through the session guard, and network failures read
 /// "Can't reach {server}." above Retry.</summary>

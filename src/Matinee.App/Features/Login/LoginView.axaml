@@ -55,9 +55,6 @@
         <TextBlock Classes="caption" HorizontalAlignment="Center" Text="Waiting for approval…" />
         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                 Content="Cancel" Command="{Binding CancelQuickConnectCommand}" />
-        <Button Classes="bare" HorizontalAlignment="Center" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}">
-          <TextBlock Classes="caption" Text="Cancel" />
-        </Button>
       </StackPanel>
     </StackPanel>
   </Border>

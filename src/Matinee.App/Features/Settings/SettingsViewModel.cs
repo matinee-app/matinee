@@ -66,9 +66,9 @@ public sealed partial class SettingsViewModel(ShellContext context) : PageViewMo
     public SubtitleStyleSettings SubtitleStyle =>
         _subtitleStyle ??= new SubtitleStyleSettings(change => Save(s => s with { SubtitleStyle = change(s.SubtitleStyle) }));
 
-    public string ServerName => context.Account?.ServerName ?? context.ServerName;
-    public string UserName => context.Account?.UserName ?? "";
-    public string ServerAddress => context.Account?.ServerAddress ?? "";
+    public string ServerName => context.Accounts?.Current?.ServerName ?? context.ServerName;
+    public string UserName => context.Accounts?.Current?.UserName ?? "";
+    public string ServerAddress => context.Accounts?.Current?.ServerAddress ?? "";
 
     public string VersionLabel { get; } = "Matinee " + (typeof(SettingsViewModel).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "");
@@ -246,5 +246,6 @@ public sealed partial class SettingsViewModel(ShellContext context) : PageViewMo
 
     /// <summary>Revokes the token on the server (best effort), forgets the account and token, back to login.</summary>
     [RelayCommand]
-    private Task SignOutAsync() => context.SignOutAsync?.Invoke() ?? Task.CompletedTask;
+    private Task SignOutAsync() =>
+        context.Accounts is { Current: { } current } accounts ? accounts.SignOutAsync(current.Id) : Task.CompletedTask;
 }
