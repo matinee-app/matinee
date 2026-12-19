@@ -4,21 +4,49 @@ using Matinee.Core.Account;
 
 namespace Matinee.App.Tests;
 
-/// <summary>An <see cref="ISecretStore"/> in memory.</summary>
-public sealed class InMemorySecretStore(string? token = null) : ISecretStore
+/// <summary>An <see cref="ISecretStore"/> in memory. The parameterless members work on the pre-profiles token.</summary>
+public sealed class InMemorySecretStore(string? legacyToken = null) : ISecretStore
 {
-    public string? Token { get; private set; } = token;
-    public string? ReadToken() => Token;
-    public void WriteToken(string token) => Token = token;
-    public void DeleteToken() => Token = null;
+    private readonly Dictionary<string, string> _tokens = [];
+
+    public string? LegacyToken { get; private set; } = legacyToken;
+    public IReadOnlyDictionary<string, string> Tokens => _tokens;
+
+    public string? ReadToken() => LegacyToken;
+    public void WriteToken(string token) => LegacyToken = token;
+    public void DeleteToken() => LegacyToken = null;
+
+    public string? ReadToken(string signInId) => _tokens.GetValueOrDefault(signInId);
+    public void WriteToken(string signInId, string token) => _tokens[signInId] = token;
+    public void DeleteToken(string signInId) => _tokens.Remove(signInId);
+
+    public bool AdoptLegacyToken(string signInId)
+    {
+        if (LegacyToken is not { } token) return false;
+        _tokens[signInId] = token;
+        return true;
+    }
 }
 
-/// <summary>An <see cref="ISecretStore"/> whose writes and deletes fail (DPAPI or disk trouble).</summary>
-public sealed class FailingSecretStore(string? token = null) : ISecretStore
+/// <summary>An <see cref="ISecretStore"/> whose writes and deletes fail (DPAPI or disk trouble); reads and adopting work.</summary>
+public sealed class FailingSecretStore(string? legacyToken = null) : ISecretStore
 {
-    public string? ReadToken() => token;
+    private readonly Dictionary<string, string> _tokens = [];
+
+    public string? ReadToken() => legacyToken;
     public void WriteToken(string token) => throw new System.Security.Cryptography.CryptographicException("DPAPI failed");
     public void DeleteToken() => throw new IOException("token.bin is locked");
+
+    public string? ReadToken(string signInId) => _tokens.GetValueOrDefault(signInId);
+    public void WriteToken(string signInId, string token) => throw new System.Security.Cryptography.CryptographicException("DPAPI failed");
+    public void DeleteToken(string signInId) => throw new IOException("the token file is locked");
+
+    public bool AdoptLegacyToken(string signInId)
+    {
+        if (legacyToken is not { } token) return false;
+        _tokens[signInId] = token;
+        return true;
+    }
 }
 
 /// <summary>A temp data directory, deleted on dispose.</summary>

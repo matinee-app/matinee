@@ -38,7 +38,7 @@ public sealed class ImageLoaderTests : IDisposable
     {
         var http = new PngServer();
         var disk = new DiskImageCache(_dir.Path, new HttpClient(http));
-        var loader = new ImageLoader(() => new FakeMediaServer(), disk,
+        var loader = new ImageLoader(() => new ImageSource(new FakeMediaServer(), "k1"), disk,
             new DisplayTrackedCache<string, Bitmap>(10_000_000, b => b.PixelSize.Width * b.PixelSize.Height * 4L));
         var image = new ImageRef("i1", ImageKind.Primary, "t1");
 
@@ -70,7 +70,7 @@ public sealed class ImageLoaderTests : IDisposable
             deleted = true;
             File.Delete(path);
         };
-        var loader = new ImageLoader(() => new FakeMediaServer(), disk,
+        var loader = new ImageLoader(() => new ImageSource(new FakeMediaServer(), "k1"), disk,
             new DisplayTrackedCache<string, Bitmap>(10_000_000, b => b.PixelSize.Width * b.PixelSize.Height * 4L));
 
         var bitmap = await loader.AcquireAsync(new ImageRef("i1", ImageKind.Primary, "t1"), 160, CancellationToken.None);
@@ -96,7 +96,7 @@ public sealed class ImageLoaderTests : IDisposable
             held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             File.Delete(path);
         };
-        var loader = new ImageLoader(() => new FakeMediaServer(), disk,
+        var loader = new ImageLoader(() => new ImageSource(new FakeMediaServer(), "k1"), disk,
             new DisplayTrackedCache<string, Bitmap>(10_000_000, b => b.PixelSize.Width * b.PixelSize.Height * 4L));
 
         try
@@ -110,5 +110,16 @@ public sealed class ImageLoaderTests : IDisposable
         {
             held?.Dispose();
         }
+    }
+
+    [Fact]
+    public void ImageKeysDifferByServer()
+    {
+        var image = new ImageRef("i1", ImageKind.Primary, "t1");
+        var one = new ImageSource(new FakeMediaServer(), "aaaaaaaaaaaaaaaa");
+        var two = new ImageSource(new FakeMediaServer(), "bbbbbbbbbbbbbbbb");
+
+        Assert.NotEqual(ImageLoader.KeyFor(one.CacheKey, image, 480), ImageLoader.KeyFor(two.CacheKey, image, 480));
+        Assert.Equal("aaaaaaaaaaaaaaaa_i1_Primary_t1_480", ImageLoader.KeyFor(one.CacheKey, image, 480));
     }
 }

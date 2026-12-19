@@ -47,7 +47,7 @@ public static class ServerKeys
 }
 
 /// <summary>Ids Matinee generates: GUIDs in "N" format, so an id read from a file is safe to use as a file name.</summary>
-internal static class StorageIds
+public static class StorageIds
 {
     public static string New() => Guid.NewGuid().ToString("N");
 

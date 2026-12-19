@@ -55,7 +55,7 @@ public sealed class StartupTests : IDisposable
         await login.SignInCommand.ExecuteAsync(null);
 
         Assert.Equal(RootScreen.Shell, services.Root.Screen);
-        Assert.Equal("tok-abc", secrets.Token);
+        Assert.Equal("tok-abc", secrets.LegacyToken);
         Assert.Equal(new SavedAccount(new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"), new AccountStore(_dir.Path).Load());
         Assert.NotNull(services.Server);
     }

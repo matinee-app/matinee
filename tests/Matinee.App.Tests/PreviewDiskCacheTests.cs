@@ -10,7 +10,7 @@ public sealed class PreviewDiskCacheTests : IDisposable
     public void Dispose() => _dir.Dispose();
 
     private static PreviewCacheKey Key(string item, long? bitrate = 8_000_000) =>
-        new(item, "ms-" + item, TimeSpan.FromMinutes(24), bitrate);
+        new("srv", item, "ms-" + item, TimeSpan.FromMinutes(24), bitrate);
 
     /// <summary>Bytes that pass for a whole JPEG.</summary>
     private static byte[] Jpeg(int size, byte fill = 7)
@@ -25,6 +25,15 @@ public sealed class PreviewDiskCacheTests : IDisposable
 
     private void Age(PreviewCacheKey key, int minutesAgo) =>
         Directory.SetLastWriteTimeUtc(Folder(key), DateTime.UtcNow - TimeSpan.FromMinutes(minutesAgo));
+
+    [Fact]
+    public void PreviewFoldersDifferByServer()
+    {
+        var one = new PreviewCacheKey("srv1", "v", "ms", TimeSpan.FromMinutes(24), null);
+        var two = new PreviewCacheKey("srv2", "v", "ms", TimeSpan.FromMinutes(24), null);
+
+        Assert.NotEqual(one.FolderName, two.FolderName);
+    }
 
     [Fact]
     public void SavedSlotsLoadBack()

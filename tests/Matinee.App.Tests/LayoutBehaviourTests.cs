@@ -242,7 +242,7 @@ public sealed class LayoutBehaviourTests : IDisposable
     {
         var http = new Matinee.Jellyfin.Tests.StubHttpHandler();
         for (var i = 0; i < 4; i++) http.Enqueue(System.Net.HttpStatusCode.NotFound);
-        var loader = new Matinee.App.Images.ImageLoader(() => _f.Server,
+        var loader = new Matinee.App.Images.ImageLoader(() => new Matinee.App.Images.ImageSource(_f.Server, "k1"),
             new Matinee.App.Images.DiskImageCache(Path.Combine(_f.DataDirectory, "images"), new HttpClient(http)),
             new Matinee.App.Images.DisplayTrackedCache<string, Avalonia.Media.Imaging.Bitmap>(1 << 20, _ => 1));
         var previous = Matinee.App.Images.RemoteImage.Loader;

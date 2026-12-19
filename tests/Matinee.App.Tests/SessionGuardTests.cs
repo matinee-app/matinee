@@ -14,7 +14,7 @@ public class SessionGuardTests
 
         await guard.RunAsync(() => throw new AuthExpiredException());
 
-        Assert.Null(secrets.Token);
+        Assert.Null(secrets.LegacyToken);
         Assert.Equal(1, probe.LoginShown);
         Assert.Equal("Your session expired. Sign in again.", probe.LastLoginMessage);
     }
@@ -61,7 +61,7 @@ public class SessionGuardTests
         await guard.RunAsync(() => throw new AuthExpiredException());
 
         Assert.Equal(0, probe.LoginShown);
-        Assert.Equal("tok-new", secrets.Token);
+        Assert.Equal("tok-new", secrets.LegacyToken);
     }
 
     [Fact]

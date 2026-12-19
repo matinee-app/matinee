@@ -52,4 +52,54 @@ public sealed class DpapiSecretStoreTests : IDisposable
 
         Assert.Null(store.ReadToken());
     }
+
+    private const string IdA = "0123456789abcdef0123456789abcdef";
+    private const string IdB = "fedcba9876543210fedcba9876543210";
+
+    [WindowsFact("DPAPI")]
+    public void KeyedTokensDoNotOverwriteEachOther()
+    {
+        var store = new DpapiSecretStore(_dir.Path);
+        store.WriteToken(IdA, "tok-a");
+        store.WriteToken(IdB, "tok-b");
+
+        Assert.Equal("tok-a", store.ReadToken(IdA));
+        Assert.Equal("tok-b", store.ReadToken(IdB));
+        store.DeleteToken(IdA);
+        Assert.Null(store.ReadToken(IdA));
+        Assert.Equal("tok-b", store.ReadToken(IdB));
+    }
+
+    [WindowsFact("DPAPI")]
+    public void RejectsSignInIdsThatAreNotGuids()
+    {
+        var store = new DpapiSecretStore(_dir.Path);
+
+        Assert.Throws<ArgumentException>(() => store.WriteToken("..\\x", "t"));
+        Assert.Throws<ArgumentException>(() => store.ReadToken("..\\x"));
+        Assert.Throws<ArgumentException>(() => store.DeleteToken("..\\x"));
+        Assert.Throws<ArgumentException>(() => store.AdoptLegacyToken("..\\x"));
+    }
+
+    [WindowsFact("DPAPI")]
+    public void AdoptLegacyTokenCopiesAndKeepsTheOriginal()
+    {
+        var store = new DpapiSecretStore(_dir.Path);
+        store.WriteToken("legacy-tok");
+
+        Assert.True(store.AdoptLegacyToken(IdA));
+
+        Assert.Equal("legacy-tok", store.ReadToken(IdA));
+        Assert.True(File.Exists(TokenFile));
+        Assert.Equal("legacy-tok", store.ReadToken());
+    }
+
+    [Fact]
+    public void AdoptLegacyTokenWithoutOneIsFalse()
+    {
+        var store = new DpapiSecretStore(_dir.Path);
+
+        Assert.False(store.AdoptLegacyToken(IdA));
+        Assert.Null(store.ReadToken(IdA));
+    }
 }

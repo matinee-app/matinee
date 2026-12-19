@@ -84,7 +84,7 @@ public sealed class AppServices
         Root = new RootViewModel(CreateLogin, CreateShell, env.Time);
         Guard = new SessionGuard(Root, Secrets);
         Launcher = new PlayerLauncher(Root, CreatePlayer);
-        ImageLoader = new ImageLoader(() => Server, new DiskImageCache(Path.Combine(env.DataDirectory, "images"), Images),
+        ImageLoader = new ImageLoader(() => _signedIn is { } s ? new ImageSource(s.Server, CacheKeyOf(s.Account)) : null, new DiskImageCache(Path.Combine(env.DataDirectory, "images"), Images),
             new DisplayTrackedCache<string, Bitmap>(48L * 1024 * 1024, b => (long)b.PixelSize.Width * b.PixelSize.Height * 4));
         Updates = env.CreateUpdates?.Invoke(Log.Write);
         if (Updates is not null)
@@ -165,6 +165,9 @@ public sealed class AppServices
     internal SignedIn? SignedInState => _signedIn;
 
     /// <summary>The signed-in server; null while signed out.</summary>
+    /// <summary>Until profiles replace the saved account: the server's cache key from its address alone.</summary>
+    private static string CacheKeyOf(SavedAccount account) => ServerKeys.CacheKeyFor(null, account.ServerUri);
+
     public JellyfinServer? Server => _signedIn?.Server;
 
     public JellyfinSession? Session => _signedIn?.Session;
@@ -246,7 +249,9 @@ public sealed class AppServices
     /// settings; the view supplies the video window mpv draws into.</summary>
     private PlayerViewModel CreatePlayer(PlayRequest request)
     {
-        var server = (_signedIn ?? throw new InvalidOperationException("Playback needs a signed-in session.")).Server;
+        var signedIn = _signedIn ?? throw new InvalidOperationException("Playback needs a signed-in session.");
+        var server = signedIn.Server;
+        var serverKey = CacheKeyOf(signedIn.Account);
         var planner = new PlaybackPlanner(server, TrackMemory, () => Settings.Load().DefaultTracks);
         var player = new PlayerViewModel(request,
             p => new PlaybackSession(p, server, planner, TrackMemory, Settings.Load, Time),
@@ -255,7 +260,7 @@ public sealed class AppServices
             PlayerFactory = CreateMpvPlayer,
             ShowsBackButton = Root.UseSystemTitleBar,
             KeepAwake = _keepAwake,
-            TrickplayFactory = (r, p) => CreatePreviews(server, r, p),
+            TrickplayFactory = (r, p) => CreatePreviews(server, serverKey, r, p),
         };
         player.Failed += message => Log.Write("playback", message);
         if (MediaControls is { } controls)
@@ -276,7 +281,7 @@ public sealed class AppServices
     /// <summary>The server's trickplay tiles when it has them (no hidden mpv, no disk, no background fill: only the
     /// hovered slot and its neighbours on the same sheet are fetched). Otherwise a hidden mpv makes the thumbnails,
     /// filled in from the start of playback and kept on disk within the storage setting.</summary>
-    private Playback.TrickplayService? CreatePreviews(IMediaServer server, PlayRequest request, IPlayer player)
+    private Playback.TrickplayService? CreatePreviews(IMediaServer server, string serverKey, PlayRequest request, IPlayer player)
     {
         var source = request.Source;
         Playback.IFrameSource frames;
@@ -294,7 +299,7 @@ public sealed class AppServices
         double? cacheSeconds = source.Bitrate is > 0 and var bitrate ? Settings.Load().CacheMiB * 8.0 * 1024 * 1024 / bitrate : null;
         var slots = SlotsFor(source);
         var store = source.Trickplay is null
-            ? Previews.Open(new Playback.PreviewCacheKey(source.ItemId, source.MediaSourceId, source.Duration, source.Bitrate),
+            ? Previews.Open(new Playback.PreviewCacheKey(serverKey, source.ItemId, source.MediaSourceId, source.Duration, source.Bitrate),
                 Settings.Load().PreviewStorageMiB * 1024L * 1024)
             : null;
         return new Playback.TrickplayService(frames, slots, player, action => Dispatcher.UIThread.Post(action), store,

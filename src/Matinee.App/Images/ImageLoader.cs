@@ -3,23 +3,32 @@ using Matinee.Core;
 
 namespace Matinee.App.Images;
 
+/// <summary>The server to download images from, and the key (<c>ServerKeys.CacheKeyFor</c>) that keeps its cached
+/// images apart from every other server's.</summary>
+public sealed record ImageSource(IMediaServer Server, string CacheKey);
+
 /// <summary>Resolves an <see cref="ImageRef"/> at a width bucket to a decoded bitmap: memory cache, then disk cache
 /// (downloading if needed), then decode-to-width off the UI thread. Every bitmap handed out is counted as displayed
 /// until <see cref="Release"/>, so evicted bitmaps are disposed as soon as nothing shows them.</summary>
-public sealed class ImageLoader(Func<IMediaServer?> server, DiskImageCache disk, DisplayTrackedCache<string, Bitmap> memory)
+public sealed class ImageLoader(Func<ImageSource?> source, DiskImageCache disk, DisplayTrackedCache<string, Bitmap> memory)
 {
-    public static string KeyFor(ImageRef image, int bucket) => $"{image.ItemId}_{image.Kind}_{image.Tag}_{bucket}";
+    public static string KeyFor(string cacheKey, ImageRef image, int bucket) => $"{cacheKey}_{image.ItemId}_{image.Kind}_{image.Tag}_{bucket}";
 
-    public bool TryAcquireCached(ImageRef image, int bucket, out Bitmap bitmap) => memory.TryAcquire(KeyFor(image, bucket), out bitmap);
+    public bool TryAcquireCached(ImageRef image, int bucket, out Bitmap bitmap)
+    {
+        if (source() is { } current) return memory.TryAcquire(KeyFor(current.CacheKey, image, bucket), out bitmap);
+        bitmap = null!;
+        return false;
+    }
 
     /// <returns>A bitmap the caller now displays (and must <see cref="Release"/>), or null.</returns>
     public async Task<Bitmap?> AcquireAsync(ImageRef image, int bucket, CancellationToken ct)
     {
-        var key = KeyFor(image, bucket);
+        if (source() is not { } current) return null;
+        var key = KeyFor(current.CacheKey, image, bucket);
         if (memory.TryAcquire(key, out var cached)) return cached;
-        if (server() is not { } mediaServer) return null;
 
-        var uri = mediaServer.GetImageUri(image, bucket);
+        var uri = current.Server.GetImageUri(image, bucket);
         var path = await disk.GetFileAsync(uri, key, ct).ConfigureAwait(false);
         if (path is null) return null;
 
@@ -52,9 +61,9 @@ public sealed class ImageLoader(Func<IMediaServer?> server, DiskImageCache disk,
     /// decode it themselves). Null when there's no server or the download failed.</summary>
     public async Task<byte[]?> GetBytesAsync(ImageRef image, int bucket, CancellationToken ct)
     {
-        if (server() is not { } mediaServer) return null;
-        var key = KeyFor(image, bucket);
-        var uri = mediaServer.GetImageUri(image, bucket);
+        if (source() is not { } current) return null;
+        var key = KeyFor(current.CacheKey, image, bucket);
+        var uri = current.Server.GetImageUri(image, bucket);
         for (var attempt = 0; attempt < 2; attempt++)
         {
             var path = await disk.GetFileAsync(uri, key, ct).ConfigureAwait(false);

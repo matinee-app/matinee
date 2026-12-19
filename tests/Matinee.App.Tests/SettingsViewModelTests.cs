@@ -49,7 +49,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var logout = Assert.Single(_http.Requests);
         Assert.Equal("/Sessions/Logout", logout.Path);
         Assert.Contains("Token=\"tok-abc\"", logout.Authorization);
-        Assert.Null(_secrets.Token);
+        Assert.Null(_secrets.LegacyToken);
         Assert.Null(new AccountStore(_dir.Path).Load());
         Assert.Equal(deviceId, new AccountStore(_dir.Path).DeviceId);
         Assert.Equal(RootScreen.Login, services.Root.Screen);
@@ -80,7 +80,7 @@ public sealed class SettingsViewModelTests : IDisposable
         // A slow request from the old shell finally comes back 401.
         await oldShell.Context.Guard.RunAsync(() => throw new Jellyfin.AuthExpiredException());
 
-        Assert.Equal("tok-new", _secrets.Token);
+        Assert.Equal("tok-new", _secrets.LegacyToken);
         Assert.Equal(RootScreen.Shell, services.Root.Screen);
     }
 
@@ -92,7 +92,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await account.SignOutCommand.ExecuteAsync(null);
 
-        Assert.Null(_secrets.Token);
+        Assert.Null(_secrets.LegacyToken);
         Assert.Equal(RootScreen.Login, services.Root.Screen);
     }
 

@@ -5,20 +5,55 @@ using Matinee.Core.Account;
 
 namespace Matinee.App.Platform.Windows;
 
-/// <summary>The access token in <c>token.bin</c>, encrypted with DPAPI for the current Windows user. A file that can't
-/// be read or decrypted (corrupt, copied from another user or machine) reads as signed out.</summary>
+/// <summary>Access tokens, encrypted with DPAPI for the current Windows user: one file per sign-in under
+/// <c>secrets\</c>, plus the pre-profiles <c>token.bin</c>. A file that can't be read or decrypted (corrupt, copied from
+/// another user or machine) reads as signed out.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class DpapiSecretStore(string dataDirectory) : ISecretStore
 {
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Matinee.v1");
 
-    private string FilePath => Path.Combine(dataDirectory, "token.bin");
+    private string LegacyPath => Path.Combine(dataDirectory, "token.bin");
 
-    public string? ReadToken()
+    private string PathFor(string signInId)
+    {
+        if (!StorageIds.IsValid(signInId)) throw new ArgumentException("Not a sign-in id.", nameof(signInId));
+        return Path.Combine(dataDirectory, "secrets", signInId + ".bin");
+    }
+
+    public string? ReadToken() => Read(LegacyPath);
+
+    public void WriteToken(string token) => Write(LegacyPath, token);
+
+    public void DeleteToken() => Delete(LegacyPath);
+
+    public string? ReadToken(string signInId) => Read(PathFor(signInId));
+
+    public void WriteToken(string signInId, string token) => Write(PathFor(signInId), token);
+
+    public void DeleteToken(string signInId) => Delete(PathFor(signInId));
+
+    public bool AdoptLegacyToken(string signInId)
+    {
+        var target = PathFor(signInId);
+        byte[] cipher;
+        try
+        {
+            cipher = File.ReadAllBytes(LegacyPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+        WriteBytes(target, cipher);
+        return true;
+    }
+
+    private static string? Read(string path)
     {
         try
         {
-            var plain = ProtectedData.Unprotect(File.ReadAllBytes(FilePath), Entropy, DataProtectionScope.CurrentUser);
+            var plain = ProtectedData.Unprotect(File.ReadAllBytes(path), Entropy, DataProtectionScope.CurrentUser);
             return plain.Length > 0 ? Encoding.UTF8.GetString(plain) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
@@ -27,20 +62,22 @@ public sealed class DpapiSecretStore(string dataDirectory) : ISecretStore
         }
     }
 
-    public void WriteToken(string token)
+    private static void Write(string path, string token) =>
+        WriteBytes(path, ProtectedData.Protect(Encoding.UTF8.GetBytes(token), Entropy, DataProtectionScope.CurrentUser));
+
+    private static void WriteBytes(string path, byte[] cipher)
     {
-        Directory.CreateDirectory(dataDirectory);
-        var cipher = ProtectedData.Protect(Encoding.UTF8.GetBytes(token), Entropy, DataProtectionScope.CurrentUser);
-        var tmp = FilePath + ".tmp";
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
         File.WriteAllBytes(tmp, cipher);
-        File.Move(tmp, FilePath, overwrite: true);
+        File.Move(tmp, path, overwrite: true);
     }
 
-    public void DeleteToken()
+    private static void Delete(string path)
     {
         try
         {
-            File.Delete(FilePath);
+            File.Delete(path);
         }
         catch (DirectoryNotFoundException)
         {
