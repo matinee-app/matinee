@@ -32,9 +32,6 @@ public sealed class LegacyMigrationTests : IDisposable
         public Dictionary<string, string> Tokens { get; } = [];
         public Exception? AdoptFailure { get; set; }
 
-        public string? ReadToken() => Legacy;
-        public void WriteToken(string token) => Legacy = token;
-        public void DeleteToken() => Legacy = null;
         public string? ReadToken(string signInId) => Tokens.GetValueOrDefault(signInId);
         public void WriteToken(string signInId, string token) => Tokens[signInId] = token;
         public void DeleteToken(string signInId) => Tokens.Remove(signInId);

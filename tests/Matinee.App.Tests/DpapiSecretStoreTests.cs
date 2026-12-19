@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using System.Text;
 using Matinee.App.Platform.Windows;
 
@@ -12,31 +13,40 @@ public sealed class DpapiSecretStoreTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
+    private const string IdA = "0123456789abcdef0123456789abcdef";
+    private const string IdB = "fedcba9876543210fedcba9876543210";
+    private string KeyedFile => Path.Combine(_dir.Path, "secrets", IdA + ".bin");
+
+    /// <summary>A token.bin as the pre-profiles version wrote it: same entropy and scope.</summary>
+    private void WriteLegacyToken(string token) => File.WriteAllBytes(TokenFile,
+        ProtectedData.Protect(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes("Matinee.v1"), DataProtectionScope.CurrentUser));
+
     [WindowsFact("DPAPI")]
     public void DpapiRoundTrip()
     {
-        new DpapiSecretStore(_dir.Path).WriteToken("tok-abc-123");
+        new DpapiSecretStore(_dir.Path).WriteToken(IdA, "tok-abc-123");
 
-        Assert.Equal("tok-abc-123", new DpapiSecretStore(_dir.Path).ReadToken());
+        Assert.Equal("tok-abc-123", new DpapiSecretStore(_dir.Path).ReadToken(IdA));
     }
 
     [WindowsFact("DPAPI")]
-    public void MissingTokenReadsAsNull() => Assert.Null(new DpapiSecretStore(_dir.Path).ReadToken());
+    public void MissingTokenReadsAsNull() => Assert.Null(new DpapiSecretStore(_dir.Path).ReadToken(IdA));
 
     [WindowsFact("DPAPI")]
     public void DpapiCorruptFileReadsAsNull()
     {
-        File.WriteAllBytes(TokenFile, [1, 2, 3, 4]);
+        Directory.CreateDirectory(Path.GetDirectoryName(KeyedFile)!);
+        File.WriteAllBytes(KeyedFile, [1, 2, 3, 4]);
 
-        Assert.Null(new DpapiSecretStore(_dir.Path).ReadToken());
+        Assert.Null(new DpapiSecretStore(_dir.Path).ReadToken(IdA));
     }
 
     [WindowsFact("DPAPI")]
     public void DpapiFileIsNotPlaintext()
     {
-        new DpapiSecretStore(_dir.Path).WriteToken("tok-abc-123");
+        new DpapiSecretStore(_dir.Path).WriteToken(IdA, "tok-abc-123");
 
-        var bytes = File.ReadAllBytes(TokenFile);
+        var bytes = File.ReadAllBytes(KeyedFile);
         Assert.DoesNotContain("tok-abc-123", Encoding.UTF8.GetString(bytes));
         Assert.DoesNotContain("tok-abc-123", Encoding.Unicode.GetString(bytes));
     }
@@ -45,16 +55,14 @@ public sealed class DpapiSecretStoreTests : IDisposable
     public void DeleteRemovesToken()
     {
         var store = new DpapiSecretStore(_dir.Path);
-        store.WriteToken("tok");
+        store.WriteToken(IdA, "tok");
 
-        store.DeleteToken();
-        store.DeleteToken(); // idempotent
+        store.DeleteToken(IdA);
+        store.DeleteToken(IdA); // idempotent
 
-        Assert.Null(store.ReadToken());
+        Assert.Null(store.ReadToken(IdA));
     }
 
-    private const string IdA = "0123456789abcdef0123456789abcdef";
-    private const string IdB = "fedcba9876543210fedcba9876543210";
 
     [WindowsFact("DPAPI")]
     public void KeyedTokensDoNotOverwriteEachOther()
@@ -84,14 +92,14 @@ public sealed class DpapiSecretStoreTests : IDisposable
     [WindowsFact("DPAPI")]
     public void AdoptLegacyTokenCopiesAndKeepsTheOriginal()
     {
+        WriteLegacyToken("legacy-tok");
+        var original = File.ReadAllBytes(TokenFile);
         var store = new DpapiSecretStore(_dir.Path);
-        store.WriteToken("legacy-tok");
 
         Assert.True(store.AdoptLegacyToken(IdA));
 
         Assert.Equal("legacy-tok", store.ReadToken(IdA));
-        Assert.True(File.Exists(TokenFile));
-        Assert.Equal("legacy-tok", store.ReadToken());
+        Assert.Equal(original, File.ReadAllBytes(TokenFile));
     }
 
     [Fact]

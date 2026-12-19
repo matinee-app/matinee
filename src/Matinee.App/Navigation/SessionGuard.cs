@@ -4,13 +4,14 @@ using Matinee.Jellyfin;
 namespace Matinee.App.Navigation;
 
 /// <summary>
-/// Wraps server calls. An expired or revoked token (401, <see cref="AuthExpiredException"/>) deletes the stored token
-/// and sends the user to login exactly once, however many calls fail together. Other exceptions pass through.
-/// The (non-secret) account file stays, so login can offer the same server again.
+/// Wraps server calls. An expired or revoked token (401, <see cref="AuthExpiredException"/>) deletes the token stored
+/// for <paramref name="signInId"/>, and only that one, and sends the user to login exactly once, however many calls
+/// fail together. Other exceptions pass through. The account stays in <c>profiles.json</c>, so login can offer the
+/// same server again.
 /// One guard per session: once the session ends it is <see cref="Retire"/>d, so a late 401 from a request of the old
 /// session can never sign out the next one.
 /// </summary>
-public sealed class SessionGuard(RootViewModel root, ISecretStore secrets)
+public sealed class SessionGuard(RootViewModel root, ISecretStore secrets, string signInId)
 {
     public const string ExpiredMessage = "Your session expired. Sign in again.";
     private int _expired;
@@ -27,7 +28,7 @@ public sealed class SessionGuard(RootViewModel root, ISecretStore secrets)
             if (_retired || Interlocked.Exchange(ref _expired, 1) == 1) return;
             try
             {
-                secrets.DeleteToken();
+                secrets.DeleteToken(signInId);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

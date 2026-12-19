@@ -7,7 +7,6 @@ using Microsoft.Extensions.Time.Testing;
 using Matinee.App.Features.Settings;
 using Matinee.App.Features.Shell;
 using Matinee.App.Navigation;
-using Matinee.Core.Account;
 using Matinee.Jellyfin.Tests;
 
 namespace Matinee.App.Tests;
@@ -20,19 +19,18 @@ public sealed class SettingsViewModelTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
-    private async Task<(AppServices Services, SettingsViewModel Account)> SignedIn()
+    private (AppServices Services, SettingsViewModel Account) SignedIn()
     {
-        await new AccountStore(_dir.Path).SaveAsync(
-            new SavedAccount(new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"), CancellationToken.None);
+        LegacySeed.SeedLegacyAccount(_dir.Path);
         var services = AppServices.Create(new AppEnvironment(_dir.Path, _secrets, _http, _http, TimeProvider.System));
         var shell = Assert.IsType<ShellViewModel>(services.Root.Current);
         return (services, Assert.IsType<SettingsViewModel>(shell.SettingsItem.Create()));
     }
 
     [AvaloniaFact]
-    public async Task ShowsServerAndUser()
+    public void ShowsServerAndUser()
     {
-        var (_, account) = await SignedIn();
+        var (_, account) = SignedIn();
 
         Assert.Equal(("Pi", "alex", "http://jellyfin.example.com:8096/"), (account.ServerName, account.UserName, account.ServerAddress));
     }
@@ -40,8 +38,8 @@ public sealed class SettingsViewModelTests : IDisposable
     [AvaloniaFact]
     public async Task SignOutRevokesClearsAndShowsLogin()
     {
-        var (services, account) = await SignedIn();
-        var deviceId = services.Accounts.DeviceId;
+        var (services, account) = SignedIn();
+        var signedIn = services.Account!;
         _http.Enqueue(System.Net.HttpStatusCode.NoContent);
 
         await account.SignOutCommand.ExecuteAsync(null);
@@ -49,9 +47,9 @@ public sealed class SettingsViewModelTests : IDisposable
         var logout = Assert.Single(_http.Requests);
         Assert.Equal("/Sessions/Logout", logout.Path);
         Assert.Contains("Token=\"tok-abc\"", logout.Authorization);
-        Assert.Null(_secrets.LegacyToken);
-        Assert.Null(new AccountStore(_dir.Path).Load());
-        Assert.Equal(deviceId, new AccountStore(_dir.Path).DeviceId);
+        Assert.Contains($"DeviceId=\"{signedIn.DeviceId}\"", logout.Authorization);
+        Assert.Empty(_secrets.Tokens);
+        Assert.Equal(signedIn, services.Profiles.Load().Current?.Account); // the account and its device id are kept
         Assert.Equal(RootScreen.Login, services.Root.Screen);
         Assert.Null(services.Server);
     }
@@ -59,7 +57,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [AvaloniaFact]
     public async Task LateAuthExpiryFromOldSessionDoesNotSignOutNewOne()
     {
-        var (services, account) = await SignedIn();
+        var (services, account) = SignedIn();
         var oldShell = Assert.IsType<ShellViewModel>(services.Root.Current);
         oldShell.Selected = oldShell.Search; // a page with work tied to the old session
         var oldPage = oldShell.Pages.Current!;
@@ -76,23 +74,24 @@ public sealed class SettingsViewModelTests : IDisposable
         login.Username = "alex";
         await login.SignInCommand.ExecuteAsync(null);
         Assert.Equal(RootScreen.Shell, services.Root.Screen);
+        await services.SignInSettled();
 
         // A slow request from the old shell finally comes back 401.
         await oldShell.Context.Guard.RunAsync(() => throw new Jellyfin.AuthExpiredException());
 
-        Assert.Equal("tok-new", _secrets.LegacyToken);
+        Assert.Equal("tok-new", _secrets.Tokens.Values.Single());
         Assert.Equal(RootScreen.Shell, services.Root.Screen);
     }
 
     [AvaloniaFact]
     public async Task SignOutStillSignsOutWhenServerUnreachable()
     {
-        var (services, account) = await SignedIn();
+        var (services, account) = SignedIn();
         _http.EnqueueException(new HttpRequestException("No route to host"));
 
         await account.SignOutCommand.ExecuteAsync(null);
 
-        Assert.Null(_secrets.LegacyToken);
+        Assert.Empty(_secrets.Tokens);
         Assert.Equal(RootScreen.Login, services.Root.Screen);
     }
 

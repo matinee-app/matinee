@@ -6,8 +6,8 @@ using Matinee.Core.Account;
 namespace Matinee.App.Platform.Windows;
 
 /// <summary>Access tokens, encrypted with DPAPI for the current Windows user: one file per sign-in under
-/// <c>secrets\</c>, plus the pre-profiles <c>token.bin</c>. A file that can't be read or decrypted (corrupt, copied from
-/// another user or machine) reads as signed out.</summary>
+/// <c>secrets\</c>. The pre-profiles <c>token.bin</c> is only copied from (<see cref="AdoptLegacyToken"/>). A file
+/// that can't be read or decrypted (corrupt, copied from another user or machine) reads as signed out.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class DpapiSecretStore(string dataDirectory) : ISecretStore
 {
@@ -20,12 +20,6 @@ public sealed class DpapiSecretStore(string dataDirectory) : ISecretStore
         if (!StorageIds.IsValid(signInId)) throw new ArgumentException("Not a sign-in id.", nameof(signInId));
         return Path.Combine(dataDirectory, "secrets", signInId + ".bin");
     }
-
-    public string? ReadToken() => Read(LegacyPath);
-
-    public void WriteToken(string token) => Write(LegacyPath, token);
-
-    public void DeleteToken() => Delete(LegacyPath);
 
     public string? ReadToken(string signInId) => Read(PathFor(signInId));
 

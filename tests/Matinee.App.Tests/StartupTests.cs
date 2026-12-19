@@ -4,7 +4,9 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Matinee.App.Navigation;
 using Matinee.Core.Account;
+using Matinee.Jellyfin;
 using Matinee.Jellyfin.Tests;
+using static Matinee.App.Tests.LegacySeed;
 
 namespace Matinee.App.Tests;
 
@@ -16,6 +18,141 @@ public sealed class StartupTests : IDisposable
 
     private AppServices Create(ISecretStore secrets, StubHttpHandler http) =>
         AppServices.Create(new AppEnvironment(_dir.Path, secrets, http, http, TimeProvider.System));
+
+    private const string DeviceA = "0123456789abcdef0123456789abcdef";
+
+    /// <summary>Commits a sign-in into the new layout, as an earlier run of this version would have, with its token.</summary>
+    private async Task<ServerAccount> SeedAccountAsync(InMemorySecretStore secrets, string userId, string userName, string token,
+        string deviceId = DeviceA)
+    {
+        var profiles = new ProfileStore(_dir.Path);
+        var plan = profiles.ResolveSignIn(new SignInCandidate(ServerTypes.Jellyfin, "srv-1", "Pi",
+            new Uri("http://jellyfin.example.com:8096/"), userId, userName, deviceId));
+        await profiles.CommitSignInAsync(plan, CancellationToken.None);
+        secrets.WriteToken(plan.Account.SignInId, token);
+        return plan.Account;
+    }
+
+    /// <summary>Probe, then password sign-in as <paramref name="userName"/> on the login screen showing now.</summary>
+    private static async Task SignInAsync(AppServices services, StubHttpHandler http, string userId, string userName, string token)
+    {
+        var login = Assert.IsType<Features.Login.LoginViewModel>(services.Root.Current);
+        http.EnqueueOk("""{"ServerName":"Pi","Version":"10.10.3"}""").EnqueueOk("false")
+            .EnqueueOk($$"""{"User":{"Id":"{{userId}}","Name":"{{userName}}"},"AccessToken":"{{token}}"}""");
+        login.ServerAddress = "jellyfin.example.com:8096";
+        await login.ConnectCommand.ExecuteAsync(null);
+        login.Username = userName;
+        await login.SignInCommand.ExecuteAsync(null);
+        Assert.Equal(RootScreen.Shell, services.Root.Screen);
+        await services.SignInSettled();
+    }
+
+    private static Dictionary<string, string> Snapshot(string folder) =>
+        Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(f => f, File.ReadAllText);
+
+    [AvaloniaFact]
+    public async Task SignedInStartFromNewLayoutShowsShell()
+    {
+        var secrets = new InMemorySecretStore();
+        var account = await SeedAccountAsync(secrets, "user-1", "alex", "tok-abc");
+
+        var services = Create(secrets, new StubHttpHandler());
+
+        Assert.Equal(RootScreen.Shell, services.Root.Screen);
+        Assert.Equal(account, services.Account);
+        Assert.Equal("tok-abc", services.Session?.AccessToken);
+    }
+
+    [AvaloniaFact]
+    public async Task SignOutKeepsTheAccountAndItsFolder()
+    {
+        SeedLegacyAccount(_dir.Path);
+        File.WriteAllText(Path.Combine(_dir.Path, "track-memory.json"), """{"series-1":{"Audio":"jpn","Subtitle":"eng"}}""");
+        var secrets = new InMemorySecretStore("tok-abc");
+        var services = Create(secrets, new StubHttpHandler().Enqueue(System.Net.HttpStatusCode.NoContent));
+        var account = services.Account!;
+
+        await services.SignOutAsync();
+
+        Assert.Equal(account, services.Profiles.Load().Current?.Account);
+        Assert.Null(secrets.ReadToken(account.SignInId));
+        var login = Assert.IsType<Features.Login.LoginViewModel>(services.Root.Current);
+        Assert.Equal("http://jellyfin.example.com:8096/", login.ServerAddress);
+        Assert.True(File.Exists(Path.Combine(services.Profiles.AccountDirectory(account.Id), "track-memory.json")));
+    }
+
+    [AvaloniaFact]
+    public async Task MigratedAccountWithoutTokenPrefillsAndReusesOnSignIn()
+    {
+        SeedLegacyAccount(_dir.Path);
+        File.WriteAllText(Path.Combine(_dir.Path, "device.json"), $$"""{"DeviceId":"{{DeviceA}}"}""");
+        var http = new StubHttpHandler();
+        var secrets = new InMemorySecretStore(); // the session had expired: no token.bin
+        var services = Create(secrets, http);
+        var migrated = services.Profiles.Load().Current!.Value.Account;
+        var login = Assert.IsType<Features.Login.LoginViewModel>(services.Root.Current);
+        Assert.Equal("http://jellyfin.example.com:8096/", login.ServerAddress);
+
+        await SignInAsync(services, http, "user-1", "alex", "tok-new");
+
+        var auth = http.Requests.Single(r => r.Path.EndsWith("/Users/AuthenticateByName", StringComparison.Ordinal));
+        Assert.Contains($"DeviceId=\"{DeviceA}\"", auth.Authorization);
+        Assert.Equal(migrated.Id, services.Account?.Id);
+        Assert.Equal(DeviceA, services.Account?.DeviceId);
+        Assert.Equal("tok-new", secrets.ReadToken(migrated.SignInId));
+        Assert.Equal(migrated.Id, Assert.Single(Assert.Single(services.Profiles.Load().Profiles).Accounts).Id);
+    }
+
+    [AvaloniaFact]
+    public async Task SigningInAsAnotherUserCreatesASecondAccount()
+    {
+        SeedLegacyAccount(_dir.Path);
+        File.WriteAllText(Path.Combine(_dir.Path, "track-memory.json"), """{"series-1":{"Audio":"jpn","Subtitle":"eng"}}""");
+        var http = new StubHttpHandler().Enqueue(System.Net.HttpStatusCode.NoContent);
+        var secrets = new InMemorySecretStore("tok-abc");
+        var services = Create(secrets, http);
+        var alex = services.Account!;
+        var alexFolder = services.Profiles.AccountDirectory(alex.Id);
+        var before = Snapshot(alexFolder);
+        await services.SignOutAsync();
+
+        await SignInAsync(services, http, "user-2", "bob", "tok-bob");
+
+        Assert.Equal("bob", services.Profiles.Load().Current?.Account.UserName);
+        var accounts = Assert.Single(services.Profiles.Load().Profiles).Accounts;
+        Assert.Equal(["alex", "bob"], accounts.Select(a => a.UserName));
+        Assert.NotEqual(alex.Id, services.Account!.Id);
+        Assert.Equal(before, Snapshot(alexFolder));
+    }
+
+    [AvaloniaFact]
+    public async Task ExpiryDeletesOnlyThatAccountsToken()
+    {
+        var secrets = new InMemorySecretStore();
+        var alex = await SeedAccountAsync(secrets, "user-1", "alex", "tok-alex");
+        var bob = await SeedAccountAsync(secrets, "user-2", "bob", "tok-bob", deviceId: "fedcba9876543210fedcba9876543210");
+        var services = Create(secrets, new StubHttpHandler());
+        Assert.Equal(bob.Id, services.Account?.Id);
+
+        await services.Guard.RunAsync(() => throw new AuthExpiredException());
+
+        Assert.Equal(RootScreen.Login, services.Root.Screen);
+        Assert.Null(secrets.ReadToken(bob.SignInId));
+        Assert.Equal("tok-alex", secrets.ReadToken(alex.SignInId));
+    }
+
+    [AvaloniaFact]
+    public async Task RequestsCarryTheAccountsDeviceId()
+    {
+        var secrets = new InMemorySecretStore();
+        await SeedAccountAsync(secrets, "user-1", "alex", "tok-abc");
+        var http = new StubHttpHandler(); // nothing queued: the request is recorded, then fails
+        var services = Create(secrets, http);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => services.Server!.GetLibrariesAsync(CancellationToken.None));
+
+        Assert.Contains($"DeviceId=\"{DeviceA}\"", http.Requests[0].Authorization);
+    }
 
     [AvaloniaFact]
     public void StartupWithoutAccountShowsLogin()
@@ -55,8 +192,12 @@ public sealed class StartupTests : IDisposable
         await login.SignInCommand.ExecuteAsync(null);
 
         Assert.Equal(RootScreen.Shell, services.Root.Screen);
-        Assert.Equal("tok-abc", secrets.LegacyToken);
-        Assert.Equal(new SavedAccount(new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"), new AccountStore(_dir.Path).Load());
+        Assert.Equal("tok-abc", secrets.Tokens.Values.Single());
+        await services.SignInSettled();
+        var account = services.Profiles.Load().Current!.Value.Account;
+        Assert.Equal((new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"),
+            (account.ServerUri, account.ServerName, account.UserId, account.UserName));
+        Assert.Equal(account.SignInId, secrets.Tokens.Keys.Single());
         Assert.NotNull(services.Server);
     }
 
@@ -76,13 +217,43 @@ public sealed class StartupTests : IDisposable
 
         Assert.Equal(RootScreen.Shell, services.Root.Screen);
         Assert.NotNull(services.Server); // works for this run; next start asks to sign in again
+        await services.SignInSettled();
+    }
+
+    [AvaloniaFact]
+    public async Task SignInStillWorksWhenProfilesCannotBeRead()
+    {
+        var http = new StubHttpHandler();
+        var secrets = new InMemorySecretStore();
+        var services = Create(secrets, http);
+        File.WriteAllText(Path.Combine(_dir.Path, "profiles.json"), "{}");
+
+        using (new FileStream(Path.Combine(_dir.Path, "profiles.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            await SignInAsync(services, http, "user-1", "alex", "tok-abc");
+
+        Assert.Equal("alex", services.Account?.UserName); // works for this run; next start asks to sign in again
+        Assert.Empty(secrets.Tokens);
+        Assert.Equal("{}", File.ReadAllText(Path.Combine(_dir.Path, "profiles.json")));
+        Assert.Contains("[profiles]", File.ReadAllText(services.Log.FilePath));
+    }
+
+    [AvaloniaFact]
+    public async Task ExitWritesTheSignedInAccountsQueuedGridChoice()
+    {
+        var secrets = new InMemorySecretStore();
+        var account = await SeedAccountAsync(secrets, "user-1", "alex", "tok-abc");
+        var services = Create(secrets, new StubHttpHandler());
+
+        _ = services.SignedInState!.Grids.SaveQuery("lib-1", Core.LibraryQuery.Default with { Descending = true });
+        services.OnExit(sessionEnding: false, closingForSetup: true);
+
+        Assert.True(File.Exists(Path.Combine(services.Profiles.AccountDirectory(account.Id), "grid-state.json")));
     }
 
     [AvaloniaFact]
     public async Task SignOutStillSignsOutWhenTokenDeleteFails()
     {
-        await new AccountStore(_dir.Path).SaveAsync(
-            new SavedAccount(new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"), CancellationToken.None);
+        SeedLegacyAccount(_dir.Path);
         var http = new StubHttpHandler().Enqueue(System.Net.HttpStatusCode.NoContent);
         var services = Create(new FailingSecretStore("tok-abc"), http);
 
@@ -106,8 +277,7 @@ public sealed class StartupTests : IDisposable
     [AvaloniaFact]
     public async Task ExpiredSessionPrefillsLastServer()
     {
-        await new AccountStore(_dir.Path).SaveAsync(
-            new SavedAccount(new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"), CancellationToken.None);
+        SeedLegacyAccount(_dir.Path);
         var services = Create(new InMemorySecretStore(), new StubHttpHandler()); // account kept, token gone
 
         var login = Assert.IsType<Features.Login.LoginViewModel>(services.Root.Current);
@@ -117,8 +287,7 @@ public sealed class StartupTests : IDisposable
     [AvaloniaFact]
     public async Task TitleBarBackButtonAppearsOnPushedPages()
     {
-        await new AccountStore(_dir.Path).SaveAsync(
-            new SavedAccount(new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"), CancellationToken.None);
+        SeedLegacyAccount(_dir.Path);
         var services = Create(new InMemorySecretStore("tok-abc"), new StubHttpHandler());
         var window = new MainWindow { DataContext = services.Root };
         window.Show();
@@ -171,8 +340,7 @@ public sealed class StartupTests : IDisposable
     [AvaloniaFact]
     public async Task StartupDefersNetworkUntilAfterTheFirstRenderPass()
     {
-        await new AccountStore(_dir.Path).SaveAsync(
-            new SavedAccount(new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"), CancellationToken.None);
+        SeedLegacyAccount(_dir.Path);
         var http = new StubHttpHandler(); // no queued responses: every request is recorded
 
         var services = Create(new InMemorySecretStore("tok-abc"), http);
@@ -195,8 +363,7 @@ public sealed class StartupTests : IDisposable
     [AvaloniaFact]
     public async Task ShellShowsTheSavedServerName()
     {
-        await new AccountStore(_dir.Path).SaveAsync(
-            new SavedAccount(new Uri("http://jellyfin.example.com:8096/"), "Living room", "user-1", "alex"), CancellationToken.None);
+        SeedLegacyAccount(_dir.Path, serverName: "Living room");
 
         var services = Create(new InMemorySecretStore("tok-abc"), new StubHttpHandler());
 
@@ -208,8 +375,7 @@ public sealed class StartupTests : IDisposable
     [AvaloniaFact]
     public async Task PlaybackFailureIsLogged()
     {
-        await new AccountStore(_dir.Path).SaveAsync(
-            new SavedAccount(new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"), CancellationToken.None);
+        SeedLegacyAccount(_dir.Path);
         var services = Create(new InMemorySecretStore("tok-abc"), new StubHttpHandler());
         var request = new Core.Playback.PlayRequest(ShellFixture.Item("movie-1"), ShellFixture.Source("movie-1"),
             new Core.TrackSelection(1, null), TimeSpan.Zero);

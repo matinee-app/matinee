@@ -3,7 +3,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Matinee.App.Diagnostics;
 using Matinee.Core;
-using Matinee.Core.Account;
 
 namespace Matinee.App.Tests;
 
@@ -37,8 +36,7 @@ public sealed class PerfProbeTests : IDisposable
     public async Task ProbeGivesUpWhenHomeNeverLoads()
     {
         StartupTrace.Reset(); // not left "already raised" by another test, which would hide a Home marked despite failing
-        await new AccountStore(_dir.Path).SaveAsync(
-            new SavedAccount(new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"), CancellationToken.None);
+        LegacySeed.SeedLegacyAccount(_dir.Path);
         var http = new DownServer();
         var services = AppServices.Create(new AppEnvironment(_dir.Path, new InMemorySecretStore("tok-abc"), http, http, TimeProvider.System));
         var window = new MainWindow { DataContext = services.Root };

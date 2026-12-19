@@ -19,7 +19,7 @@ public class LoginViewModelTests
     private LoginViewModel Create(string? message = null, string? lastServer = null, HttpMessageHandler? handler = null)
     {
         var client = new HttpClient(handler ?? _http);
-        var vm = new LoginViewModel(new ServerProbe(client, Client), new JellyfinAuthenticator(client, Client), _time, message, lastServer);
+        var vm = new LoginViewModel(new ServerProbe(client, Client), uri => new JellyfinAuthenticator(client, Client), _time, message, lastServer);
         vm.SignedIn += (session, server) => _signedIn.Add((session, server));
         return vm;
     }

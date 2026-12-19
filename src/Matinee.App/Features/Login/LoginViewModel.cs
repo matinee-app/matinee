@@ -17,16 +17,18 @@ public sealed partial class LoginViewModel : ObservableObject
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
 
     private readonly ServerProbe _probe;
-    private readonly JellyfinAuthenticator _auth;
+    private readonly Func<Uri, JellyfinAuthenticator> _authenticatorFor;
     private readonly TimeProvider _time;
     private readonly UiContext _ui = UiContext.Capture();
     private PublicServerInfo? _server;
     private QuickConnectSession? _quickConnect;
 
-    public LoginViewModel(ServerProbe probe, JellyfinAuthenticator auth, TimeProvider time, string? message, string? lastServer)
+    /// <param name="authenticatorFor">The authenticator for one attempt (a password sign-in, or one Quick Connect
+    /// session) at the probed server's address.</param>
+    public LoginViewModel(ServerProbe probe, Func<Uri, JellyfinAuthenticator> authenticatorFor, TimeProvider time, string? message, string? lastServer)
     {
         _probe = probe;
-        _auth = auth;
+        _authenticatorFor = authenticatorFor;
         _time = time;
         ErrorMessage = message;
         ServerAddress = lastServer ?? "";
@@ -107,7 +109,7 @@ public sealed partial class LoginViewModel : ObservableObject
         }
         try
         {
-            var session = await _auth.LoginAsync(_server.ServerUri, Username.Trim(), Password, CancellationToken.None);
+            var session = await _authenticatorFor(_server.ServerUri).LoginAsync(_server.ServerUri, Username.Trim(), Password, CancellationToken.None);
             Complete(session);
         }
         catch (AuthExpiredException)
@@ -130,10 +132,11 @@ public sealed partial class LoginViewModel : ObservableObject
         if (_server is null) return;
         try
         {
-            var code = await _auth.InitiateQuickConnectAsync(_server.ServerUri, CancellationToken.None);
+            var auth = _authenticatorFor(_server.ServerUri);
+            var code = await auth.InitiateQuickConnectAsync(_server.ServerUri, CancellationToken.None);
             QuickConnectCode = code.Code;
             Step = LoginStep.QuickConnect;
-            _quickConnect = new QuickConnectSession(this, _server.ServerUri, code.Secret);
+            _quickConnect = new QuickConnectSession(this, auth, _server.ServerUri, code.Secret);
         }
         catch (QuickConnectUnavailableException)
         {
@@ -203,14 +206,16 @@ public sealed partial class LoginViewModel : ObservableObject
     private sealed class QuickConnectSession : IDisposable
     {
         private readonly LoginViewModel _owner;
+        private readonly JellyfinAuthenticator _auth;
         private readonly Uri _server;
         private readonly string _secret;
         private readonly CancellationTokenSource _cts = new();
         private readonly ITimer _timer;
 
-        public QuickConnectSession(LoginViewModel owner, Uri server, string secret)
+        public QuickConnectSession(LoginViewModel owner, JellyfinAuthenticator auth, Uri server, string secret)
         {
             _owner = owner;
+            _auth = auth;
             _server = server;
             _secret = secret;
             _timer = owner._time.CreateTimer(_ => owner.OnUi(() => InFlight = PollAsync()), null, PollInterval, Timeout.InfiniteTimeSpan);
@@ -231,9 +236,9 @@ public sealed partial class LoginViewModel : ObservableObject
             var ct = _cts.Token; // taken once: the source may be disposed while this poll is in flight
             try
             {
-                if (await _owner._auth.IsQuickConnectApprovedAsync(_server, _secret, ct))
+                if (await _auth.IsQuickConnectApprovedAsync(_server, _secret, ct))
                 {
-                    var session = await _owner._auth.CompleteQuickConnectAsync(_server, _secret, ct);
+                    var session = await _auth.CompleteQuickConnectAsync(_server, _secret, ct);
                     if (!_cts.IsCancellationRequested) _owner.Complete(session);
                     return;
                 }
