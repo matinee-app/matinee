@@ -32,17 +32,18 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         var (_, account) = SignedIn();
 
-        Assert.Equal(("Pi", "alex", "http://jellyfin.example.com:8096/"), (account.ServerName, account.UserName, account.ServerAddress));
+        var row = Assert.Single(account.Accounts);
+        Assert.Equal(("Pi", "Signed in as alex", "http://jellyfin.example.com:8096/"), (row.ServerName, row.UserName, row.ServerAddress));
     }
 
     [AvaloniaFact]
     public async Task SignOutRevokesClearsAndShowsLogin()
     {
-        var (services, account) = SignedIn();
+        var (services, _) = SignedIn();
         var signedIn = services.Account!;
         _http.Enqueue(System.Net.HttpStatusCode.NoContent);
 
-        await account.SignOutCommand.ExecuteAsync(null);
+        await services.Accounts.SignOutAsync(services.Accounts.Current!.Id);
 
         var logout = Assert.Single(_http.Requests);
         Assert.Equal("/Sessions/Logout", logout.Path);
@@ -63,7 +64,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var oldPage = oldShell.Pages.Current!;
         _http.Enqueue(System.Net.HttpStatusCode.NoContent); // logout
 
-        await account.SignOutCommand.ExecuteAsync(null);
+        await services.Accounts.SignOutAsync(services.Accounts.Current!.Id);
         Assert.True(oldPage.IsClosed); // the old shell's pages were closed
 
         var login = Assert.IsType<Features.Login.LoginViewModel>(services.Root.Current);
@@ -86,13 +87,178 @@ public sealed class SettingsViewModelTests : IDisposable
     [AvaloniaFact]
     public async Task SignOutStillSignsOutWhenServerUnreachable()
     {
-        var (services, account) = SignedIn();
+        var (services, _) = SignedIn();
         _http.EnqueueException(new HttpRequestException("No route to host"));
 
-        await account.SignOutCommand.ExecuteAsync(null);
+        await services.Accounts.SignOutAsync(services.Accounts.Current!.Id);
 
         Assert.Empty(_secrets.Tokens);
         Assert.Equal(RootScreen.Login, services.Root.Screen);
+    }
+
+    private static readonly AccountEntry Home = new("a1", "Home Jellyfin", "mate", "http://home/", false);
+    private static readonly AccountEntry Den = new("b1", "Den", "bob", "http://den/", true);
+
+    private static SettingsViewModel Settings(FakeAccounts accounts, out ShellFixture f)
+    {
+        f = new ShellFixture();
+        return new SettingsViewModel(f.Context with { Accounts = accounts });
+    }
+
+    [Fact]
+    public async Task SignOutAsksFirstWithTheServerAndUserName()
+    {
+        var accounts = new FakeAccounts(Home, Den);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+
+        await vm.Accounts.Single(r => r.ServerName == "Home Jellyfin").SignOutCommand.ExecuteAsync(null);
+
+        Assert.Equal(("Sign out of Home Jellyfin?", "You'll need your password to sign in as mate again.", "Sign out"),
+            Assert.Single(accounts.Asked));
+    }
+
+    [Fact]
+    public async Task CancelledSignOutDoesNothing()
+    {
+        var accounts = new FakeAccounts(Home, Den) { Answer = false };
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+
+        await vm.Accounts[0].SignOutCommand.ExecuteAsync(null);
+
+        Assert.Empty(accounts.SignedOut);
+    }
+
+    [Fact]
+    public async Task ConfirmedSignOutSignsOutThatAccount()
+    {
+        var accounts = new FakeAccounts(Home, Den) { Answer = true };
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+
+        await vm.Accounts.Single(r => r.ServerName == "Home Jellyfin").SignOutCommand.ExecuteAsync(null);
+
+        Assert.Equal(["a1"], accounts.SignedOut);
+    }
+
+    [Fact]
+    public void TheCurrentAccountIsFirst()
+    {
+        var vm = Settings(new FakeAccounts(Home, Den), out var f);
+        using var _ = f;
+
+        Assert.Equal(["Den", "Home Jellyfin"], vm.Accounts.Select(r => r.ServerName));
+    }
+
+    [Fact]
+    public void TheListFollowsTheAccounts()
+    {
+        var accounts = new FakeAccounts(Home, Den);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+
+        accounts.Set(Den);
+
+        Assert.Equal(["Den"], vm.Accounts.Select(r => r.ServerName));
+    }
+
+    [Fact]
+    public void ButtonsAreDisabledWhileBusyAndTheSigningOutRowShowsIt()
+    {
+        var accounts = new FakeAccounts(Home, Den);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+        Assert.True(vm.AddServerCommand.CanExecute(null));
+        Assert.All(vm.Accounts, r => Assert.True(r.SignOutCommand.CanExecute(null)));
+
+        accounts.SetBusy(true, "a1");
+
+        Assert.False(vm.AddServerCommand.CanExecute(null));
+        Assert.All(vm.Accounts, r => Assert.False(r.SignOutCommand.CanExecute(null)));
+        Assert.Equal([false, true], vm.Accounts.Select(r => r.IsBusy));
+
+        accounts.SetBusy(false);
+
+        Assert.True(vm.AddServerCommand.CanExecute(null));
+        Assert.All(vm.Accounts, r => Assert.False(r.IsBusy));
+    }
+
+    [AvaloniaFact]
+    public void OnlyTheSigningOutRowShowsItIsBusy()
+    {
+        var accounts = new FakeAccounts(Home, Den);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+        var view = new SettingsView { DataContext = vm };
+        var window = new Avalonia.Controls.Window { Width = 800, Height = 1400, Content = view };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        // The rows, in order (the current account first), as (indicator visible, button visible).
+        List<(bool Indicator, bool Button)> Rows() => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view)
+            .OfType<Avalonia.Controls.Button>().Where(b => b.Content is "Sign out")
+            .Select(b => (((Avalonia.Controls.Panel)b.Parent!).Children.OfType<Avalonia.Controls.TextBlock>()
+                .Single(t => t.Tag is "SigningOutIndicator").IsVisible, b.IsVisible)).ToList();
+
+        Assert.Equal([(false, true), (false, true)], Rows());
+
+        accounts.SetBusy(true, "a1");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([(false, true), (true, false)], Rows());
+        window.Close();
+    }
+
+    [Fact]
+    public void TheRowLeadsWithTheServerName()
+    {
+        var vm = Settings(new FakeAccounts(Den), out var f);
+        using var _ = f;
+
+        Assert.Equal(("Den", "Signed in as bob", "http://den/"),
+            (vm.Accounts[0].ServerName, vm.Accounts[0].UserName, vm.Accounts[0].ServerAddress));
+    }
+
+    [Fact]
+    public void AddServerOpensLogin()
+    {
+        var accounts = new FakeAccounts(Den);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+
+        vm.AddServerCommand.Execute(null);
+
+        Assert.Equal(1, accounts.Added);
+    }
+
+    [Fact]
+    public void ClosingTheShellStopsTheSwitcherAndSettingsFollowingTheAccounts()
+    {
+        var accounts = new FakeAccounts(Home, Den);
+        using var f = new ShellFixture();
+        var shell = new ShellViewModel(f.Context with { Accounts = accounts });
+        var settings = Assert.IsType<SettingsViewModel>(shell.SettingsItem.Create());
+        shell.Pages.Push(settings);
+        var switcher = shell.Switcher!;
+
+        shell.Close();
+        accounts.Set(Den);
+
+        Assert.Equal(2, switcher.Rows.Count);
+        Assert.Equal(2, settings.Accounts.Count);
+    }
+
+    [Fact]
+    public void LeavingTheSettingsPageStopsItFollowingTheAccounts()
+    {
+        var accounts = new FakeAccounts(Home, Den);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+
+        vm.Close();
+        accounts.Set(Den);
+
+        Assert.Equal(2, vm.Accounts.Count);
     }
 
     [Fact]

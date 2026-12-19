@@ -21,9 +21,11 @@ public sealed class ProfileStoreTests : IDisposable
     private static async Task<SignInPlan> SignInAsync(ProfileStore store, SignInCandidate candidate)
     {
         var plan = store.ResolveSignIn(candidate);
-        await store.CommitSignInAsync(plan, CancellationToken.None);
+        await store.CommitSignInAsync(plan, T0, CancellationToken.None);
         return plan;
     }
+
+    private static readonly DateTimeOffset T0 = new(2026, 12, 19, 10, 0, 0, TimeSpan.Zero);
 
     private void WriteFile(string json)
     {
@@ -73,6 +75,95 @@ public sealed class ProfileStoreTests : IDisposable
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(FilePath));
         return doc.RootElement.GetProperty("profiles")[0].GetProperty("accounts").Clone();
+    }
+
+    private static readonly string IdA = Guid.NewGuid().ToString("N");
+    private static readonly string IdB = Guid.NewGuid().ToString("N");
+    private static readonly string IdC = Guid.NewGuid().ToString("N");
+
+    private static string AccountJson(string id, string? lastUsed) => $$"""
+        {
+          "id": "{{id}}", "serverType": "jellyfin", "serverId": null, "serverName": "Home",
+          "serverUri": "http://jellyfin.local:8096/", "userId": "u-{{id}}", "userName": "n-{{id}}",
+          "signInId": "{{SignIn1}}", "deviceId": "{{Device}}"{{(lastUsed is null ? "" : $", \"lastUsed\": \"{lastUsed}\"")}}
+        }
+        """;
+
+    private static string ThreeAccountFile(string lastAccountId, string? usedA = null, string? usedB = null, string? usedC = null) => $$"""
+        {
+          "version": 1,
+          "lastProfileId": "{{ProfileId}}",
+          "profiles": [ { "id": "{{ProfileId}}", "name": "Mate", "lastAccountId": "{{lastAccountId}}",
+            "accounts": [ {{AccountJson(IdA, usedA)}}, {{AccountJson(IdB, usedB)}}, {{AccountJson(IdC, usedC)}} ] } ]
+        }
+        """;
+
+    private static string Stamp(DateTimeOffset t) => t.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string[] Order(ProfileStore store) =>
+        [.. store.Load().Profiles[0].ByRecency().Select(a => a.Id)];
+
+    [Fact]
+    public void ByRecencyPutsNewestFirstThenLastAccountThenFileOrder()
+    {
+        WriteFile(ThreeAccountFile(IdA, usedB: Stamp(T0.AddMinutes(2)), usedC: Stamp(T0.AddMinutes(1))));
+        Assert.Equal([IdB, IdC, IdA], Order(new ProfileStore(_dir)));
+
+        WriteFile(ThreeAccountFile(IdC));
+        Assert.Equal([IdC, IdA, IdB], Order(new ProfileStore(_dir)));
+    }
+
+    [Fact]
+    public async Task MarkUsedWritesLastUsedAndLastAccountInOneWrite()
+    {
+        var store = new ProfileStore(_dir);
+        var a = (await SignInAsync(store, Candidate(userId: "u-a", userName: "a"))).Account;
+        await SignInAsync(store, Candidate(userId: "u-b", userName: "b"));
+        var usedAt = T0.AddHours(1);
+
+        await store.MarkUsedAsync(a.Id, usedAt, CancellationToken.None);
+
+        using var doc = JsonDocument.Parse(File.ReadAllText(FilePath));
+        var profile = doc.RootElement.GetProperty("profiles")[0];
+        Assert.Equal(a.Id, profile.GetProperty("lastAccountId").GetString());
+        Assert.Equal(profile.GetProperty("id").GetString(), doc.RootElement.GetProperty("lastProfileId").GetString());
+        Assert.Equal(Stamp(usedAt), profile.GetProperty("accounts")[0].GetProperty("lastUsed").GetString());
+        Assert.Equal(a.Id, store.Load().Current!.Value.Account.Id);
+    }
+
+    [Fact]
+    public async Task MarkUsedOfAnUnknownAccountWritesNothing()
+    {
+        var store = new ProfileStore(_dir);
+        await SignInAsync(store, Candidate());
+        var before = File.ReadAllBytes(FilePath);
+
+        await store.MarkUsedAsync(OtherId, T0.AddHours(1), CancellationToken.None);
+
+        Assert.Equal(before, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public async Task CommitSignInStampsLastUsed()
+    {
+        var store = new ProfileStore(_dir);
+        var plan = store.ResolveSignIn(Candidate());
+        await store.CommitSignInAsync(plan, T0, CancellationToken.None);
+
+        Assert.Equal(T0, store.Load().Profiles[0].LastUsed![plan.Account.Id]);
+    }
+
+    [Fact]
+    public async Task AnUnparseableLastUsedIsIgnoredAndKept()
+    {
+        WriteFile(ThreeAccountFile(IdA, usedA: "yesterday", usedC: Stamp(T0)));
+        var store = new ProfileStore(_dir);
+        Assert.Equal([IdC, IdA, IdB], Order(store));
+
+        await store.MarkUsedAsync(IdC, T0.AddMinutes(5), CancellationToken.None);
+
+        Assert.Equal("yesterday", Accounts()[0].GetProperty("lastUsed").GetString());
+        Assert.Equal([IdC, IdA, IdB], Order(store));
     }
 
     [Fact]
@@ -332,7 +423,7 @@ public sealed class ProfileStoreTests : IDisposable
 
         using (new FileStream(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            await Assert.ThrowsAnyAsync<IOException>(() => store.CommitSignInAsync(plan, CancellationToken.None));
+            await Assert.ThrowsAnyAsync<IOException>(() => store.CommitSignInAsync(plan, T0, CancellationToken.None));
         }
 
         Assert.Equal(before, File.ReadAllText(FilePath));
@@ -347,7 +438,7 @@ public sealed class ProfileStoreTests : IDisposable
         var planB = store.ResolveSignIn(Candidate(userName: "bob", userId: "user-bob", serverId: null));
 
         await Task.WhenAll(
-            Task.Run(() => store.CommitSignInAsync(planB, CancellationToken.None)),
+            Task.Run(() => store.CommitSignInAsync(planB, T0, CancellationToken.None)),
             Task.Run(() => store.SetServerIdAsync(a.Id, "srvX", CancellationToken.None)));
 
         var snapshot = new ProfileStore(_dir).Load();
@@ -382,7 +473,7 @@ public sealed class ProfileStoreTests : IDisposable
         Assert.Equal(first.Id, plan.Account.Id);
 
         await store.SetServerIdAsync(first.Id, "srv1", CancellationToken.None);
-        await store.CommitSignInAsync(plan, CancellationToken.None);
+        await store.CommitSignInAsync(plan, T0, CancellationToken.None);
 
         Assert.Equal("srv1", Assert.Single(Assert.Single(store.Load().Profiles).Accounts).ServerId);
     }

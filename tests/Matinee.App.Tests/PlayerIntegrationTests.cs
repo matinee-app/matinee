@@ -173,7 +173,7 @@ public sealed class PlayerIntegrationTests : IDisposable
         await _f.OpenDetailsAsync();
         await _f.PlayAsync();
 
-        _f.Root.ShowLogin("Your session expired. Sign in again.");
+        _f.Root.ShowLogin(new Matinee.App.Features.Login.LoginRequest("Your session expired. Sign in again.", null));
 
         Assert.Null(_f.Root.Player);
         Assert.Equal(1, _f.Player.DisposeCount);

@@ -76,10 +76,10 @@ public sealed class RootProbe
     public RootViewModel Root { get; }
 
     public RootProbe() => Root = new RootViewModel(
-        message =>
+        request =>
         {
             Interlocked.Increment(ref LoginShown);
-            LastLoginMessage = message;
+            LastLoginMessage = request.Message;
             return new Screen();
         },
         () =>
@@ -88,4 +88,52 @@ public sealed class RootProbe
             return new Screen();
         },
         TimeProvider.System);
+}
+
+/// <summary>An <see cref="Features.Shell.IAccounts"/> that lists <paramref name="signedIn"/> and records what it's asked.</summary>
+public sealed class FakeAccounts(params Features.Shell.AccountEntry[] signedIn) : ObservableObject, Features.Shell.IAccounts
+{
+    public List<string> SignedOut { get; } = [];
+    public List<(string Title, string Message, string ConfirmLabel)> Asked { get; } = [];
+    public bool Answer { get; set; }
+    public int Added { get; private set; }
+    public IReadOnlyList<Features.Shell.AccountEntry> SignedIn { get; private set; } = signedIn;
+    public Features.Shell.AccountEntry? Current => SignedIn.FirstOrDefault(a => a.IsCurrent);
+    public bool IsBusy { get; private set; }
+    public string? SigningOutId { get; private set; }
+    public List<string> Switched { get; } = [];
+    public Task SwitchToAsync(string accountId)
+    {
+        Switched.Add(accountId);
+        return Task.CompletedTask;
+    }
+    public void AddServer() => Added++;
+
+    public Task SignOutAsync(string accountId)
+    {
+        SignedOut.Add(accountId);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> ConfirmAsync(string title, string message, string confirmLabel)
+    {
+        Asked.Add((title, message, confirmLabel));
+        return Task.FromResult(Answer);
+    }
+
+    /// <summary>Replaces the list and raises PropertyChanged, as the real service does when its snapshot changes.</summary>
+    public void Set(params Features.Shell.AccountEntry[] entries)
+    {
+        SignedIn = entries;
+        OnPropertyChanged(nameof(SignedIn));
+        OnPropertyChanged(nameof(Current));
+    }
+
+    public void SetBusy(bool busy, string? signingOutId = null)
+    {
+        IsBusy = busy;
+        SigningOutId = signingOutId;
+        OnPropertyChanged(nameof(SigningOutId));
+        OnPropertyChanged(nameof(IsBusy));
+    }
 }

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Matinee.App.Features.Shell;
+using Matinee.App.Features.Login;
 using Matinee.App.Navigation;
 
 namespace Matinee.App.Tests;
@@ -11,6 +12,12 @@ public sealed class RootViewModelTests : IDisposable
     public void Dispose() => _f.Dispose();
 
     private sealed class Login : ObservableObject;
+
+    private sealed class ClosableShell : ObservableObject, IClosable
+    {
+        public int Closed;
+        public void Close() => Closed++;
+    }
 
     [Fact]
     public async Task SystemTitleBarShowsRailBackButtonInsteadOfTheCustomBar()
@@ -72,7 +79,7 @@ public sealed class RootViewModelTests : IDisposable
         await shell!.StartAsync();
         shell.Open(ShellFixture.Item("movie-1"));
 
-        root.ShowLogin(null);
+        root.ShowLogin(new LoginRequest(null, null));
 
         Assert.False(root.CanGoBack);
         shell.Open(ShellFixture.Item("movie-2")); // the old shell no longer drives the root
@@ -112,10 +119,67 @@ public sealed class RootViewModelTests : IDisposable
             return new Login();
         }, () => new Login(), TimeProvider.System);
 
-        await Task.Run(() => root.ShowLogin("x"));
+        await Task.Run(() => root.ShowLogin(new LoginRequest("x", null)));
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         Assert.True(builtOnUi);
         Assert.Equal(RootScreen.Login, root.Screen);
+    }
+
+    [Fact]
+    public void RestoreShellBringsBackTheSameShellWithItsPage()
+    {
+        var shell = new ClosableShell();
+        var root = new RootViewModel(_ => new Login(), () => shell, TimeProvider.System);
+        root.ShowShell();
+
+        root.ShowLoginOverShell(new LoginRequest(null, null));
+        Assert.IsType<Login>(root.Current);
+        Assert.Equal(RootScreen.Login, root.Screen);
+        root.RestoreShell();
+
+        Assert.Same(shell, root.Current);
+        Assert.Equal(RootScreen.Shell, root.Screen);
+        Assert.Equal(0, shell.Closed);
+    }
+
+    [Fact]
+    public void ShowShellAfterLoginOverShellClosesTheHeldShell()
+    {
+        var shells = new List<ClosableShell>();
+        var root = new RootViewModel(_ => new Login(), () => { var s = new ClosableShell(); shells.Add(s); return s; }, TimeProvider.System);
+        root.ShowShell();
+        root.ShowLoginOverShell(new LoginRequest(null, null));
+        Assert.Equal(0, shells[0].Closed);
+
+        root.ShowShell();
+
+        Assert.Equal(1, shells[0].Closed);
+        Assert.Same(shells[1], root.Current);
+    }
+
+    [Fact]
+    public void ShowLoginAfterLoginOverShellClosesTheHeldShell()
+    {
+        var shell = new ClosableShell();
+        var root = new RootViewModel(_ => new Login(), () => shell, TimeProvider.System);
+        root.ShowShell();
+        root.ShowLoginOverShell(new LoginRequest(null, null));
+
+        root.ShowLogin(new LoginRequest(null, null));
+
+        Assert.Equal(1, shell.Closed);
+    }
+
+    [Fact]
+    public void LoginOverShellWithoutAShellActsLikeShowLogin()
+    {
+        var root = new RootViewModel(_ => new Login(), () => new ClosableShell(), TimeProvider.System);
+
+        root.ShowLoginOverShell(new LoginRequest(null, null));
+
+        Assert.IsType<Login>(root.Current);
+        root.RestoreShell(); // nothing held: no change
+        Assert.IsType<Login>(root.Current);
     }
 }

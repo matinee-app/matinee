@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -16,14 +17,26 @@ namespace Matinee.App.Features.Settings;
 /// Each change is saved at once and only that setting is written (<see cref="SettingsStore.UpdateAsync"/>), so a
 /// value the player saved meanwhile (the volume) survives. The player reads settings when a video starts.
 /// </summary>
-public sealed partial class SettingsViewModel(ShellContext context) : PageViewModel
+public sealed partial class SettingsViewModel : PageViewModel
 {
+    private readonly ShellContext context;
+    private readonly IAccounts? _accounts;
+
     private static readonly int[] SeekSteps = [5, 10, 15, 30, 60];
     private static readonly int[] CacheSizes = [150, 300, 500, 1000];
     private static readonly int[] PreviewStorageSizes = [50, 100, 200, 500, 1000, 2000];
     private const int PreviewStorageAdvised = 100;
     private static readonly LanguageOption FileDefault = new(null, "File default");
     private static readonly LanguageOption NoLanguage = new(null, "None");
+
+    public SettingsViewModel(ShellContext context)
+    {
+        this.context = context;
+        if (context.Accounts is not { } accounts) return;
+        _accounts = accounts;
+        accounts.PropertyChanged += OnAccountsChanged;
+        Refresh();
+    }
 
     private bool _loading;
     // The keyword lists last loaded or saved, so committing unchanged text writes nothing.
@@ -66,9 +79,8 @@ public sealed partial class SettingsViewModel(ShellContext context) : PageViewMo
     public SubtitleStyleSettings SubtitleStyle =>
         _subtitleStyle ??= new SubtitleStyleSettings(change => Save(s => s with { SubtitleStyle = change(s.SubtitleStyle) }));
 
-    public string ServerName => context.Account?.ServerName ?? context.ServerName;
-    public string UserName => context.Account?.UserName ?? "";
-    public string ServerAddress => context.Account?.ServerAddress ?? "";
+    /// <summary>The Account card: the current account first, then the others in the order they were added.</summary>
+    [ObservableProperty] public partial IReadOnlyList<AccountRowViewModel> Accounts { get; private set; } = [];
 
     public string VersionLabel { get; } = "Matinee " + (typeof(SettingsViewModel).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "");
@@ -209,7 +221,11 @@ public sealed partial class SettingsViewModel(ShellContext context) : PageViewMo
     }
 
     /// <summary>Typed keywords that were never committed (Ctrl+F, a rail switch, closing the window) are kept.</summary>
-    protected override void OnClosed() => CommitKeywords();
+    protected override void OnClosed()
+    {
+        if (_accounts is not null) _accounts.PropertyChanged -= OnAccountsChanged;
+        CommitKeywords();
+    }
 
     [RelayCommand]
     private void ResetKeywords()
@@ -244,7 +260,65 @@ public sealed partial class SettingsViewModel(ShellContext context) : PageViewMo
         }
     }
 
-    /// <summary>Revokes the token on the server (best effort), forgets the account and token, back to login.</summary>
-    [RelayCommand]
-    private Task SignOutAsync() => context.SignOutAsync?.Invoke() ?? Task.CompletedTask;
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private void AddServer() => _accounts?.AddServer();
+
+    private bool CanAct => _accounts is { IsBusy: false };
+
+    private void OnAccountsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(IAccounts.SignedIn) or nameof(IAccounts.Current):
+                Refresh();
+                break;
+            case nameof(IAccounts.IsBusy) or nameof(IAccounts.SigningOutId):
+                AddServerCommand.NotifyCanExecuteChanged();
+                foreach (var row in Accounts) row.Refresh();
+                break;
+        }
+    }
+
+    private void Refresh()
+    {
+        if (_accounts is not { } accounts) return;
+        Accounts = [.. accounts.SignedIn.OrderBy(a => !a.IsCurrent).Select(a => new AccountRowViewModel(a, accounts))];
+    }
+}
+
+/// <summary>One signed-in account in Settings, with its own Sign out button. Signing out asks first.</summary>
+public sealed partial class AccountRowViewModel : ObservableObject
+{
+    private readonly AccountEntry _entry;
+    private readonly IAccounts _accounts;
+
+    internal AccountRowViewModel(AccountEntry entry, IAccounts accounts)
+    {
+        _entry = entry;
+        _accounts = accounts;
+        IsBusy = accounts.SigningOutId == entry.Id;
+    }
+
+    public string ServerName => _entry.ServerName;
+    public string UserName => $"Signed in as {_entry.UserName}";
+    public string ServerAddress => _entry.ServerAddress;
+
+    /// <summary>This row's account is being signed out.</summary>
+    [ObservableProperty] public partial bool IsBusy { get; private set; }
+
+    private bool CanAct => !_accounts.IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private async Task SignOutAsync()
+    {
+        var confirmed = await _accounts.ConfirmAsync($"Sign out of {_entry.ServerName}?",
+            $"You'll need your password to sign in as {_entry.UserName} again.", "Sign out");
+        if (confirmed) await _accounts.SignOutAsync(_entry.Id);
+    }
+
+    internal void Refresh()
+    {
+        IsBusy = _accounts.SigningOutId == _entry.Id;
+        SignOutCommand.NotifyCanExecuteChanged();
+    }
 }

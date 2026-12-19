@@ -1,3 +1,4 @@
+using Matinee.App.Features.Login;
 using Matinee.App.Navigation;
 using Matinee.Jellyfin;
 
@@ -21,7 +22,7 @@ public class SessionGuardTests
         var probe = new RootProbe();
         var secrets = Secrets("tok-abc");
         secrets.WriteToken(OtherSignIn, "tok-other");
-        var guard = new SessionGuard(probe.Root, secrets, SignIn);
+        var guard = new SessionGuard(() => probe.Root.ShowLogin(new LoginRequest(SessionGuard.ExpiredMessage, null)), secrets, SignIn);
 
         await guard.RunAsync(() => throw new AuthExpiredException());
 
@@ -35,7 +36,7 @@ public class SessionGuardTests
     public async Task ExpiryStillShowsLoginWhenTheTokenCantBeDeleted()
     {
         var probe = new RootProbe();
-        var guard = new SessionGuard(probe.Root, new FailingSecretStore(), SignIn);
+        var guard = new SessionGuard(() => probe.Root.ShowLogin(new LoginRequest(SessionGuard.ExpiredMessage, null)), new FailingSecretStore(), SignIn);
 
         await guard.RunAsync(() => throw new AuthExpiredException());
         await guard.RunAsync(() => throw new AuthExpiredException());
@@ -48,7 +49,7 @@ public class SessionGuardTests
     public async Task ConcurrentAuthExpiredNavigatesToLoginOnce()
     {
         var probe = new RootProbe();
-        var guard = new SessionGuard(probe.Root, Secrets("tok-abc"), SignIn);
+        var guard = new SessionGuard(() => probe.Root.ShowLogin(new LoginRequest(SessionGuard.ExpiredMessage, null)), Secrets("tok-abc"), SignIn);
         var gate = new TaskCompletionSource();
 
         var calls = Enumerable.Range(0, 10).Select(_ => Task.Run(() => guard.RunAsync(async () =>
@@ -67,7 +68,7 @@ public class SessionGuardTests
     {
         var probe = new RootProbe();
         var secrets = Secrets("tok-new");
-        var guard = new SessionGuard(probe.Root, secrets, SignIn);
+        var guard = new SessionGuard(() => probe.Root.ShowLogin(new LoginRequest(SessionGuard.ExpiredMessage, null)), secrets, SignIn);
 
         guard.Retire();
         await guard.RunAsync(() => throw new AuthExpiredException());
@@ -79,7 +80,7 @@ public class SessionGuardTests
     [Fact]
     public async Task OtherErrorsPassThrough()
     {
-        var guard = new SessionGuard(new RootProbe().Root, Secrets("tok"), SignIn);
+        var guard = new SessionGuard(() => { }, Secrets("tok"), SignIn);
 
         await Assert.ThrowsAsync<HttpRequestException>(() => guard.RunAsync(() => throw new HttpRequestException("down")));
     }

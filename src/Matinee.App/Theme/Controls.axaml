@@ -214,6 +214,40 @@
   <Style Selector="Button.rail.selected Path.icon">
     <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
   </Style>
+  <!-- The rail's server button: a round badge with the server's initials that lights up under the pointer. -->
+  <Style Selector="Border.serverBadge">
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Button.rail:pointerover Border.serverBadge">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+
+  <!-- Menu item: a full-width row in a flyout (the server list) that highlights under the pointer. -->
+  <Style Selector="Button.menuItem">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.menuItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+  </Style>
+
+  <!-- Text action: a quiet text button ("Change server", "Cancel" on login) whose text brightens under the pointer. -->
+  <Style Selector="Button.textAction">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.textAction:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.textAction:pointerover TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
 
   <!-- Cards: on hover the artwork grows slightly and gets an accent bar along its bottom edge; landscape cards also
        reveal a play button. -->

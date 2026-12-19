@@ -92,7 +92,8 @@ public sealed class AppServices
         Api = new HttpClient(env.ApiHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(15) };
         Images = new HttpClient(env.ImageHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
         Root = new RootViewModel(CreateLogin, CreateShell, env.Time);
-        Guard = new SessionGuard(Root, Secrets, signInId: "");
+        _accounts = new AppAccounts(this);
+        Guard = new SessionGuard(() => { }, Secrets, signInId: "");
         Guard.Retire(); // nobody has signed in yet: nothing to guard
         Launcher = new PlayerLauncher(Root, CreatePlayer);
         ImageLoader = new ImageLoader(() => _signedIn?.Images, new DiskImageCache(Path.Combine(env.DataDirectory, "images"), Images),
@@ -195,31 +196,175 @@ public sealed class AppServices
     }
 
     /// <summary>Migrates the single-account files if this is the first start since profiles, then opens the shell for
-    /// the last profile's last account when its token is there, else login.</summary>
+    /// the last profile's last account when its token is there, else for its most recently used account with a token,
+    /// else login. Only local files are read.</summary>
     private void Start()
     {
         LegacyMigration.RunIfNeeded(Environment.DataDirectory, Profiles, Secrets, e => Log.Write("profiles", e));
-        if (Profiles.Load().Current is { Account: var account } && Secrets.ReadToken(account.SignInId) is { } token)
-        {
-            UseSession(account, new JellyfinSession(account.ServerUri, account.UserId, token, account.UserName));
-            Root.ShowShell();
-        }
+        var snapshot = Profiles.Load();
+        var last = snapshot.Current?.Account;
+        var start = last is not null && ReadTokenOf(last) is { } token
+            ? new StoredSignIn(last, token)
+            : MostRecentSignedIn(snapshot.CurrentProfile, except: last?.Id); // the last one was just tried: not twice
+        if (start is not null) OpenSession(start.Account, start.Token);
         else
         {
-            Root.ShowLogin(null);
+            Root.ShowLogin(new LoginRequest(null, last));
+            _accounts.Refresh();
         }
     }
 
-    /// <summary>Signs <paramref name="account"/> in for this run: its client info (its own device id), the server, and
-    /// its stores in its folder.</summary>
+    /// <summary>An account and the token stored for it.</summary>
+    private sealed record StoredSignIn(ServerAccount Account, string Token);
+
+    /// <summary>The account's stored token; null when there is none, or when it can't be read right now (a locked or
+    /// unreadable file counts as signed out, and is logged).</summary>
+    private string? ReadTokenOf(ServerAccount account)
+    {
+        try
+        {
+            return Secrets.ReadToken(account.SignInId);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            Log.Write("profiles", e);
+            return null;
+        }
+    }
+
+    /// <summary>The profile's most recently used account with a token, other than <paramref name="except"/>.</summary>
+    private StoredSignIn? MostRecentSignedIn(Profile? profile, string? except)
+    {
+        foreach (var account in profile?.ByRecency() ?? [])
+            if (account.Id != except && ReadTokenOf(account) is { } token) return new StoredSignIn(account, token);
+        return null;
+    }
+
+    /// <summary>Starts a session from a stored token and shows its shell: start-up and every switch.</summary>
+    private void OpenSession(ServerAccount account, string token)
+    {
+        UseSession(account, new JellyfinSession(account.ServerUri, account.UserId, token, account.UserName));
+        _accounts.Refresh(); // before the shell is built, so its server button shows this account from the start
+        Root.ShowShell();
+    }
+
+    /// <summary>The one place a session starts. Ends the one before it (<see cref="EndSession"/>), then signs
+    /// <paramref name="account"/> in for this run: its client info (its own device id), the server, its stores in its
+    /// folder, and a new guard.</summary>
     private void UseSession(ServerAccount account, JellyfinSession session)
     {
+        EndSession();
         var client = ClientFor(account.DeviceId);
         var folder = Profiles.AccountDirectory(account.Id);
         _signedIn = new SignedIn(account, session, new JellyfinServer(Api, session, client), client,
             new TrackMemoryStore(folder), new GridStateStore(folder));
+        // A 401 can surface on a pool thread (a page fetch resumed there); the expiry runs on the UI thread, like every
+        // other change of session, so it can't race a switch or the UI's reads of the session.
+        Guard = new SessionGuard(() => _ui.Run(() => SessionExpiredAsync(session).Forget()), Secrets, account.SignInId);
+    }
+
+    private static readonly TimeSpan GridFlushTimeout = TimeSpan.FromSeconds(2);
+
+    /// <summary>Ends the current session, if any: its guard is retired (its late 401s do nothing) and its queued grid
+    /// choice gets a moment to land before its stores are dropped.</summary>
+    private void EndSession()
+    {
         Guard.Retire();
-        Guard = new SessionGuard(Root, Secrets, account.SignInId);
+        _signedIn?.Grids.Flush(GridFlushTimeout);
+        _signedIn = null;
+    }
+
+    // One change of session at a time: a switch, a sign-in's save, a sign-out or an expiry. One that arrives while
+    // another runs waits for it, then checks again against the session now current.
+    private readonly SemaphoreSlim _sessionGate = new(1, 1);
+    // Where AppServices was created: the UI thread in the app (none in plain unit tests, where work runs inline).
+    private readonly Matinee.Core.Threading.UiContext _ui = Matinee.Core.Threading.UiContext.Capture();
+    private readonly AppAccounts _accounts;
+
+    /// <summary>The signed-in accounts and the changes between them (the shell's server button and Settings).</summary>
+    public IAccounts Accounts => _accounts;
+
+    private async Task GatedAsync(Func<Task> change)
+    {
+        await _sessionGate.WaitAsync();
+        _accounts.SetBusy(true);
+        try
+        {
+            await change();
+        }
+        finally
+        {
+            _accounts.SetBusy(false);
+            _accounts.Refresh();
+            _sessionGate.Release();
+        }
+    }
+
+    /// <summary>The current profile's accounts with a token, in file order, the current one marked. The current
+    /// account is always listed (its session holds its token), at the end when it's kept in memory only.</summary>
+    internal IReadOnlyList<AccountEntry> ListSignedIn()
+    {
+        var current = _signedIn?.Account;
+        var accounts = Profiles.Load().CurrentProfile?.Accounts ?? [];
+        var list = new List<AccountEntry>();
+        foreach (var account in accounts)
+        {
+            if (account.Id == current?.Id) list.Add(EntryFor(current, isCurrent: true));
+            else if (ReadTokenOf(account) is not null) list.Add(EntryFor(account, isCurrent: false));
+        }
+        if (current is not null && !accounts.Any(a => a.Id == current.Id)) list.Add(EntryFor(current, isCurrent: true));
+        return list;
+    }
+
+    internal AccountEntry? CurrentEntry => _signedIn?.Account is { } account ? EntryFor(account, isCurrent: true) : null;
+
+    private static AccountEntry EntryFor(ServerAccount account, bool isCurrent) =>
+        new(account.Id, account.ServerName, account.UserName, account.ServerUri.ToString(), isCurrent);
+
+    /// <summary>Switches to the account (nothing for the current one). When its token is gone, it's the session-expired
+    /// login for it.</summary>
+    internal Task SwitchToAsync(string accountId) => GatedAsync(async () =>
+    {
+        if (_signedIn?.Account.Id == accountId) return;
+        if (Profiles.Load().CurrentProfile?.Accounts.FirstOrDefault(a => a.Id == accountId) is not { } account) return;
+        if (ReadTokenOf(account) is { } token) await OpenAndRememberAsync(account, token);
+        else ShowExpired(account);
+    });
+
+    /// <summary><see cref="OpenSession"/>, then the account is the one the next start opens on.</summary>
+    private async Task OpenAndRememberAsync(ServerAccount account, string token)
+    {
+        OpenSession(account, token);
+        try
+        {
+            await Profiles.MarkUsedAsync(account.Id, Time.GetUtcNow(), CancellationToken.None);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("profiles", e); // switched for this run; the next start opens on the previous account
+        }
+    }
+
+    /// <summary>Login over the kept shell, empty, with Cancel back to it.</summary>
+    internal void AddServer() => Root.ShowLoginOverShell(new LoginRequest(null, null, Root.RestoreShell));
+
+    /// <summary>The guard of <paramref name="session"/> saw a 401 (and deleted its token). Once any change running now
+    /// is done, the session-expired login shows, unless that session has already ended.</summary>
+    private Task SessionExpiredAsync(JellyfinSession session) => GatedAsync(() =>
+    {
+        if (_signedIn is { } signedIn && ReferenceEquals(signedIn.Session, session)) ShowExpired(signedIn.Account);
+        return Task.CompletedTask;
+    });
+
+    /// <summary>Ends the session and shows login for <paramref name="account"/> with the expiry message; its Cancel
+    /// switches to the most recently used other account still signed in, and there's none when there's no such account.</summary>
+    private void ShowExpired(ServerAccount account)
+    {
+        EndSession();
+        Action? cancel = MostRecentSignedIn(Profiles.Load().CurrentProfile, except: account.Id) is { } next
+            ? () => SwitchToAsync(next.Account.Id).Forget()
+            : null;
+        Root.ShowLogin(new LoginRequest(SessionGuard.ExpiredMessage, account, cancel));
     }
 
     private static JellyfinClientInfo ClientFor(string deviceId) =>
@@ -231,18 +376,23 @@ public sealed class AppServices
 
     /// <summary>Login, prefilled with the current account's address. Every attempt on this screen sends the device id
     /// <see cref="LoginDevice"/> picks for its address and user, and the account keeps the id that was sent.</summary>
-    private ObservableObject CreateLogin(string? message)
+    private ObservableObject CreateLogin(LoginRequest request)
     {
-        var prefilled = Profiles.Load().Current?.Account;
-        var device = new LoginDevice(prefilled);
+        var prefilled = request.Prefill;
+        var device = new LoginDevice(prefilled, Profiles.Load().CurrentProfile?.Accounts ?? []);
         // The probe is unauthenticated: any id will do.
         var probe = new ServerProbe(Api, ClientFor(device.DeviceIdFor(prefilled?.ServerUri ?? AnyServer, null)));
         var login = new LoginViewModel(probe, (uri, userName) =>
             {
                 var deviceId = device.DeviceIdFor(uri, userName);
                 return new LoginAttempt(new JellyfinAuthenticator(Api, ClientFor(deviceId)), deviceId);
-            }, Time, message, prefilled?.ServerUri.ToString());
-        login.SignedIn += (session, server, deviceId) => (_signingIn = SignedInAsync(session, server, deviceId)).Forget();
+            }, Time, request);
+        login.SignedIn += (session, server, deviceId) =>
+        {
+            // Cancelled while the sign-in was in flight: the screen it was for is gone.
+            if (!ReferenceEquals(Root.Current, login)) return;
+            (_signingIn = GatedAsync(() => SignedInAsync(session, server, deviceId))).Forget();
+        };
         return login;
     }
 
@@ -291,11 +441,12 @@ public sealed class AppServices
             }
         }
         UseSession(account, session);
+        _accounts.Refresh();
         Root.ShowShell();
         if (plan is null) return;
         try
         {
-            await Profiles.CommitSignInAsync(plan, CancellationToken.None);
+            await Profiles.CommitSignInAsync(plan, Time.GetUtcNow(), CancellationToken.None);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -429,8 +580,7 @@ public sealed class AppServices
             new Core.UserData.UserDataHub(server),
             new Core.Collections.CollectionIndex(server),
             signedIn.Grids,
-            new AccountInfo(account.ServerName, account.UserName, account.ServerUri.ToString()),
-            SignOutAsync,
+            Accounts,
             Previews,
             Updates,
             Platform.Windows.BrowserLink.Open));
@@ -446,33 +596,116 @@ public sealed class AppServices
         Root.ShowNotice("Something went wrong.");
     }
 
-    /// <summary>Revokes the token on the server (best effort, at most a few seconds), forgets the account's token, and
-    /// returns to login. Works offline. The account, its folder and its device id are kept, so login offers the same
-    /// server and signing back in as the same user keeps their choices.</summary>
-    public async Task SignOutAsync()
+    /// <summary>Signs the current account out (<see cref="IAccounts.SignOutAsync"/>); nothing happens while signed out.</summary>
+    public Task SignOutAsync() => _signedIn is { } signedIn ? SignOutAsync(signedIn.Account.Id) : Task.CompletedTask;
+
+    private static readonly TimeSpan RevokeTimeout = TimeSpan.FromSeconds(3);
+
+    /// <summary>Revokes the account's token on its server (best effort, at most a few seconds; skipped when there's no
+    /// token) and forgets it locally. Works offline. The account, its folder and its device id are kept, so login offers
+    /// the same server and signing back in as the same user keeps their choices. Signing out of the current account
+    /// ends its session and switches to the most recently used other account still signed in, else shows login
+    /// prefilled with this one; any other account's sign-out leaves the session alone.</summary>
+    internal Task SignOutAsync(string accountId) => GatedAsync(async () =>
     {
-        if (_signedIn is { } signedIn)
+        var current = _signedIn;
+        var isCurrent = current?.Account.Id == accountId;
+        var account = isCurrent
+            ? current!.Account
+            : Profiles.Load().CurrentProfile?.Accounts.FirstOrDefault(a => a.Id == accountId);
+        if (account is null) return;
+        _accounts.SetSigningOut(accountId);
+        try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var session = isCurrent
+                ? current!.Session
+                : ReadTokenOf(account) is { } token
+                    ? new JellyfinSession(account.ServerUri, account.UserId, token, account.UserName)
+                    : null;
+            if (session is not null) await RevokeAsync(account, session);
             try
             {
-                await new JellyfinAuthenticator(Api, signedIn.Client).LogoutAsync(signedIn.Session, timeout.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                // The server didn't answer in time; the token is forgotten locally anyway.
-            }
-            try
-            {
-                Secrets.DeleteToken(signedIn.Account.SignInId);
+                Secrets.DeleteToken(account.SignInId);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Signed out for this run regardless; a leftover file is tried again next sign-out.
             }
+            if (!isCurrent) return;
+            EndSession();
+            if (MostRecentSignedIn(Profiles.Load().CurrentProfile, except: account.Id) is { } next)
+                await OpenAndRememberAsync(next.Account, next.Token);
+            else
+                Root.ShowLogin(new LoginRequest(null, account));
         }
-        Guard.Retire();
-        _signedIn = null;
-        Root.ShowLogin(null);
+        finally
+        {
+            _accounts.SetSigningOut(null);
+        }
+    });
+
+    private async Task RevokeAsync(ServerAccount account, JellyfinSession session)
+    {
+        using var timeout = new CancellationTokenSource(RevokeTimeout);
+        try
+        {
+            await new JellyfinAuthenticator(Api, ClientFor(account.DeviceId)).LogoutAsync(session, timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The server didn't answer in time; the token is forgotten locally anyway.
+        }
     }
+}
+
+/// <summary>The <see cref="IAccounts"/> the shell uses: list and state here, the changes themselves in
+/// <see cref="AppServices"/>. Change notifications are raised on the UI thread it was created on.</summary>
+internal sealed class AppAccounts(AppServices services) : IAccounts
+{
+    private readonly Matinee.Core.Threading.UiContext _ui = Matinee.Core.Threading.UiContext.Capture();
+    private volatile bool _isBusy;
+    private volatile string? _signingOutId;
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    // A snapshot, recomputed by Refresh at the end of start-up and of every gated change: the getters (bound by the UI)
+    // do no IO, where listing reads profiles.json and every token file.
+    private volatile IReadOnlyList<AccountEntry> _signedIn = [];
+    private volatile AccountEntry? _current;
+
+    public IReadOnlyList<AccountEntry> SignedIn => _signedIn;
+    public AccountEntry? Current => _current;
+    public bool IsBusy => _isBusy;
+    public string? SigningOutId => _signingOutId;
+
+    public Task SwitchToAsync(string accountId) => services.SwitchToAsync(accountId);
+    public void AddServer() => services.AddServer();
+    public Task SignOutAsync(string accountId) => services.SignOutAsync(accountId);
+    public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) =>
+        services.Root.ConfirmAsync(title, message, confirmLabel);
+
+    internal void SetBusy(bool busy)
+    {
+        _isBusy = busy;
+        Raise(nameof(IsBusy));
+    }
+
+    internal void SetSigningOut(string? accountId)
+    {
+        _signingOutId = accountId;
+        Raise(nameof(SigningOutId));
+    }
+
+    /// <summary>Re-reads who is signed in and which one is current, then tells listeners. Called after start-up and
+    /// after any change.</summary>
+    internal void Refresh()
+    {
+        _signedIn = services.ListSignedIn();
+        _current = services.CurrentEntry;
+        Raise(nameof(SignedIn));
+        Raise(nameof(Current));
+    }
+
+    private void Raise(string name) =>
+        _ui.Run(() => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(name)));
 }

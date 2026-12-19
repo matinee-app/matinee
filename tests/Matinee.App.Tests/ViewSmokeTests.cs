@@ -74,7 +74,7 @@ public sealed class ViewSmokeTests : IDisposable
         var search = new SearchViewModel(_f.Context, shell);
         Render(search);
 
-        Render(new SettingsViewModel(_f.Context with { Account = new AccountInfo("Pi", "alex", "http://jellyfin.example.com:8096/") }));
+        Render(new SettingsViewModel(_f.Context with { Accounts = new FakeAccounts(new AccountEntry("a1", "Pi", "alex", "http://jellyfin.example.com:8096/", true)) }));
 
         shellWindow.Close();
 }
@@ -181,6 +181,136 @@ public sealed class ViewSmokeTests : IDisposable
         var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RefreshButton");
         Assert.Same(shell.ReloadAllCommand, button.Command);
         Assert.Contains(view.KeyBindings, k => k.Gesture.Key == Avalonia.Input.Key.F5 && k.Command == shell.ReloadAllCommand);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task TheServerButtonOpensAFlyoutWithTheAccountsAndAddAServer()
+    {
+        var accounts = new FakeAccounts(new AccountEntry("a1", "Pi", "alex", "http://a/", false),
+            new AccountEntry("b1", "Den", "bob", "http://b/", true));
+        var shell = new ShellViewModel(_f.Context with { Accounts = accounts });
+        var view = new ShellView { DataContext = shell };
+        var window = new Window { Width = 1200, Height = 800, Content = view };
+        window.Show();
+        await shell.StartAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ServerButton");
+        Assert.Equal("Den \u2014 bob", ToolTip.GetTip(button));
+        Assert.Contains(button.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "DE");
+
+        button.Flyout!.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+        var content = (Control)((Flyout)button.Flyout).Content!;
+        var texts = content.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("Pi", texts);
+        Assert.Contains("Den", texts);
+        Assert.Contains("alex", texts);
+        Assert.Contains("Add a server\u2026", texts);
+        window.Close();
+    }
+
+    /// <summary>Opens the server button's flyout over <paramref name="accounts"/> and clicks the flyout button whose text
+    /// is <paramref name="text"/>, the way a mouse click does (the click handler closes the flyout).</summary>
+    private async Task<Window> ClickInServerFlyoutAsync(FakeAccounts accounts, string text)
+    {
+        var shell = new ShellViewModel(_f.Context with { Accounts = accounts });
+        var view = new ShellView { DataContext = shell };
+        var window = new Window { Width = 1200, Height = 800, Content = view };
+        window.Show();
+        await shell.StartAsync();
+        Dispatcher.UIThread.RunJobs();
+        var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ServerButton");
+        button.Flyout!.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+        var content = (Control)((Flyout)button.Flyout).Content!;
+        var target = content.GetVisualDescendants().OfType<Button>()
+            .First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text));
+
+        ((Avalonia.Automation.Provider.IInvokeProvider)Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(target)).Invoke();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(button.Flyout.IsOpen);
+        return window;
+    }
+
+    private static void Hover(Control control, bool on)
+    {
+        ((Avalonia.Controls.IPseudoClasses)control.Classes).Set(":pointerover", on);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public async Task TheServerButtonAndItsFlyoutRowsLightUpUnderThePointer()
+    {
+        var accounts = new FakeAccounts(new AccountEntry("b1", "Den", "bob", "http://b/", true));
+        var shell = new ShellViewModel(_f.Context with { Accounts = accounts });
+        var view = new ShellView { DataContext = shell };
+        var window = new Window { Width = 1200, Height = 800, Content = view };
+        window.Show();
+        await shell.StartAsync();
+        Dispatcher.UIThread.RunJobs();
+        var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ServerButton");
+        var badge = button.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("serverBadge"));
+
+        var idle = (badge.Background, badge.BorderBrush);
+        Hover(button, true);
+        Assert.NotEqual(idle, (badge.Background, badge.BorderBrush));
+
+        button.Flyout!.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+        var content = (Control)((Flyout)button.Flyout).Content!;
+        foreach (var item in content.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("menuItem")))
+        {
+            var presenter = item.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First();
+            var before = presenter.Background;
+            Hover(item, true);
+            Assert.NotEqual(before, presenter.Background);
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void LoginTextActionsBrightenUnderThePointer()
+    {
+        var login = new Features.Login.LoginViewModel(new Matinee.Jellyfin.ServerProbe(new HttpClient(new Matinee.Jellyfin.Tests.StubHttpHandler()),
+                new Matinee.Jellyfin.JellyfinClientInfo("t", "0123456789abcdef0123456789abcdef", "1")),
+            (_, _) => throw new InvalidOperationException(), TimeProvider.System,
+            new Features.Login.LoginRequest(null, null, () => { }));
+        var view = new Features.Login.LoginView { DataContext = login };
+        var window = new Window { Width = 1200, Height = 800, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var cancel = view.GetVisualDescendants().OfType<Button>()
+            .First(b => b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Cancel"));
+        var text = cancel.GetVisualDescendants().OfType<TextBlock>().Single();
+
+        var before = text.Foreground;
+        Hover(cancel, true);
+        Assert.NotEqual(before, text.Foreground);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ClickingAddAServerInTheFlyoutAddsAServer()
+    {
+        var accounts = new FakeAccounts(new AccountEntry("b1", "Den", "bob", "http://b/", true));
+
+        var window = await ClickInServerFlyoutAsync(accounts, "Add a server\u2026");
+
+        Assert.Equal(1, accounts.Added);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ClickingAnotherServerInTheFlyoutSwitchesToIt()
+    {
+        var accounts = new FakeAccounts(new AccountEntry("a1", "Pi", "alex", "http://a/", false),
+            new AccountEntry("b1", "Den", "bob", "http://b/", true));
+
+        var window = await ClickInServerFlyoutAsync(accounts, "Pi");
+
+        Assert.Equal(["a1"], accounts.Switched);
         window.Close();
     }
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using Matinee.App.Features.Login;
+using Matinee.Core.Account;
 using Matinee.Jellyfin;
 using Matinee.Jellyfin.Tests;
 using Microsoft.Extensions.Time.Testing;
@@ -17,14 +18,18 @@ public class LoginViewModelTests
     private readonly List<(JellyfinSession Session, PublicServerInfo Server, string DeviceId)> _signedIn = [];
     private readonly List<string?> _attemptUsers = [];
 
-    private LoginViewModel Create(string? message = null, string? lastServer = null, HttpMessageHandler? handler = null)
+    private static ServerAccount AccountAt(string address) => new("0123456789abcdef0123456789abcdef", ServerTypes.Jellyfin,
+        "srv-1", "Pi", new Uri(address), "user-1", "alex", "fedcba9876543210fedcba9876543210", "00112233445566778899aabbccddeeff");
+
+    private LoginViewModel Create(string? message = null, string? lastServer = null, HttpMessageHandler? handler = null,
+        Action? cancel = null)
     {
         var client = new HttpClient(handler ?? _http);
         var vm = new LoginViewModel(new ServerProbe(client, Client), (uri, user) =>
         {
             _attemptUsers.Add(user);
             return new LoginAttempt(new JellyfinAuthenticator(client, Client), Client.DeviceId);
-        }, _time, message, lastServer);
+        }, _time, new LoginRequest(message, lastServer is null ? null : AccountAt(lastServer), cancel));
         vm.SignedIn += (session, server, deviceId) => _signedIn.Add((session, server, deviceId));
         return vm;
     }
@@ -297,4 +302,25 @@ public class LoginViewModelTests
             return await base.SendAsync(request, ct);
         }
     }
+
+    [Fact]
+    public void CancelShowsOnlyWithACancelAction()
+    {
+        Assert.False(Create().CanCancel);
+        Assert.True(Create(cancel: () => { }).CanCancel);
+    }
+
+    [Fact]
+    public void CancelRunsIt()
+    {
+        var cancelled = 0;
+        var vm = Create(cancel: () => cancelled++);
+
+        vm.CancelCommand.Execute(null);
+
+        Assert.Equal(1, cancelled);
+    }
+
+    [Fact]
+    public void NoPrefillMeansAnEmptyAddress() => Assert.Equal("", Create().ServerAddress);
 }

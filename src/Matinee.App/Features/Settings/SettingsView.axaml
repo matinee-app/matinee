@@ -315,12 +315,27 @@
       <Border Classes="settingsCard">
         <StackPanel Spacing="12">
           <TextBlock Classes="title" Text="Account" />
-          <StackPanel Spacing="2">
-            <TextBlock Text="{Binding UserName, StringFormat='Signed in as {0}'}" />
-            <TextBlock Classes="muted" Text="{Binding ServerName}" />
-            <TextBlock Classes="caption" Text="{Binding ServerAddress}" />
-          </StackPanel>
-          <Button HorizontalAlignment="Left" Content="Sign out" Command="{Binding SignOutCommand}" />
+          <ItemsControl ItemsSource="{Binding Accounts}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AccountRowViewModel">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Sign out"
+                          Command="{Binding SignOutCommand}" IsVisible="{Binding !IsBusy}" />
+                  <TextBlock DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Text="Signing out…"
+                             Tag="SigningOutIndicator" IsVisible="{Binding IsBusy}" />
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding ServerName}" />
+                    <TextBlock Classes="muted" Text="{Binding UserName}" />
+                    <TextBlock Classes="caption" Text="{Binding ServerAddress}" />
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button HorizontalAlignment="Left" Content="Add a server" Command="{Binding AddServerCommand}" />
         </StackPanel>
       </Border>
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -50,6 +51,8 @@ internal sealed class AccountFile
     public string? UserName { get; set; }
     public string? SignInId { get; set; }
     public string? DeviceId { get; set; }
+    /// <summary>When the account was last used, ISO 8601 (<c>"O"</c>). Text, so a value that isn't a time is kept as read.</summary>
+    public string? LastUsed { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
     /// <summary>The account, or null when it is unusable: a server type this build doesn't use, an id, sign-in id or
@@ -64,7 +67,13 @@ internal sealed class AccountFile
             UserId, UserName ?? "", SignInId!, DeviceId!);
     }
 
-    /// <summary>Overwrites every account member with <paramref name="account"/>'s, keeping <see cref="Extra"/>.</summary>
+    /// <summary><see cref="LastUsed"/> as a time; null when missing or not a round-trip time.</summary>
+    public DateTimeOffset? ParsedLastUsed() =>
+        DateTimeOffset.TryParseExact(LastUsed, "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t) ? t : null;
+
+    public void SetLastUsed(DateTimeOffset usedAt) => LastUsed = usedAt.ToString("O", CultureInfo.InvariantCulture);
+
+    /// <summary>Overwrites every account member with <paramref name="account"/>'s, keeping <see cref="LastUsed"/> and <see cref="Extra"/>.</summary>
     public AccountFile Set(ServerAccount account)
     {
         Id = account.Id;
