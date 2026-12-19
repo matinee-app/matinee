@@ -5,16 +5,28 @@ namespace Matinee.App.Tests;
 
 public class SessionGuardTests
 {
+    private const string SignIn = "0123456789abcdef0123456789abcdef";
+    private const string OtherSignIn = "fedcba9876543210fedcba9876543210";
+
+    private static InMemorySecretStore Secrets(string token)
+    {
+        var secrets = new InMemorySecretStore();
+        secrets.WriteToken(SignIn, token);
+        return secrets;
+    }
+
     [Fact]
-    public async Task SessionGuardClearsTokenAndShowsLogin()
+    public async Task SessionGuardClearsOnlyItsTokenAndShowsLogin()
     {
         var probe = new RootProbe();
-        var secrets = new InMemorySecretStore("tok-abc");
-        var guard = new SessionGuard(probe.Root, secrets);
+        var secrets = Secrets("tok-abc");
+        secrets.WriteToken(OtherSignIn, "tok-other");
+        var guard = new SessionGuard(probe.Root, secrets, SignIn);
 
         await guard.RunAsync(() => throw new AuthExpiredException());
 
-        Assert.Null(secrets.Token);
+        Assert.Null(secrets.ReadToken(SignIn));
+        Assert.Equal("tok-other", secrets.ReadToken(OtherSignIn));
         Assert.Equal(1, probe.LoginShown);
         Assert.Equal("Your session expired. Sign in again.", probe.LastLoginMessage);
     }
@@ -23,7 +35,7 @@ public class SessionGuardTests
     public async Task ExpiryStillShowsLoginWhenTheTokenCantBeDeleted()
     {
         var probe = new RootProbe();
-        var guard = new SessionGuard(probe.Root, new FailingSecretStore("tok-abc"));
+        var guard = new SessionGuard(probe.Root, new FailingSecretStore(), SignIn);
 
         await guard.RunAsync(() => throw new AuthExpiredException());
         await guard.RunAsync(() => throw new AuthExpiredException());
@@ -36,7 +48,7 @@ public class SessionGuardTests
     public async Task ConcurrentAuthExpiredNavigatesToLoginOnce()
     {
         var probe = new RootProbe();
-        var guard = new SessionGuard(probe.Root, new InMemorySecretStore("tok-abc"));
+        var guard = new SessionGuard(probe.Root, Secrets("tok-abc"), SignIn);
         var gate = new TaskCompletionSource();
 
         var calls = Enumerable.Range(0, 10).Select(_ => Task.Run(() => guard.RunAsync(async () =>
@@ -54,20 +66,20 @@ public class SessionGuardTests
     public async Task RetiredGuardIgnoresAuthExpiry()
     {
         var probe = new RootProbe();
-        var secrets = new InMemorySecretStore("tok-new");
-        var guard = new SessionGuard(probe.Root, secrets);
+        var secrets = Secrets("tok-new");
+        var guard = new SessionGuard(probe.Root, secrets, SignIn);
 
         guard.Retire();
         await guard.RunAsync(() => throw new AuthExpiredException());
 
         Assert.Equal(0, probe.LoginShown);
-        Assert.Equal("tok-new", secrets.Token);
+        Assert.Equal("tok-new", secrets.ReadToken(SignIn));
     }
 
     [Fact]
     public async Task OtherErrorsPassThrough()
     {
-        var guard = new SessionGuard(new RootProbe().Root, new InMemorySecretStore("tok"));
+        var guard = new SessionGuard(new RootProbe().Root, Secrets("tok"), SignIn);
 
         await Assert.ThrowsAsync<HttpRequestException>(() => guard.RunAsync(() => throw new HttpRequestException("down")));
     }

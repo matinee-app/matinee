@@ -40,7 +40,7 @@ public sealed class ShellFixture : IDisposable
     {
         Memory = new TrackMemoryStore(_dir.Path);
         Settings = new SettingsStore(_dir.Path);
-        var guard = new SessionGuard(Root.Root, new InMemorySecretStore("tok"));
+        var guard = new SessionGuard(Root.Root, new InMemorySecretStore(), "0123456789abcdef0123456789abcdef");
         Context = new ShellContext(
             Server,
             "Pi",
@@ -53,7 +53,7 @@ public sealed class ShellFixture : IDisposable
             Notices.Add,
             new UserDataHub(Server),
             new CollectionIndex(Server),
-            new UiStateStore(_dir.Path));
+            new GridStateStore(_dir.Path));
     }
 
     public static MediaItem Item(string id, MediaItemKind kind = MediaItemKind.Movie, TimeSpan? resume = null, string? seriesId = null) =>
@@ -66,7 +66,7 @@ public sealed class ShellFixture : IDisposable
 
     public void Dispose()
     {
-        Context.UiState.Flush(TimeSpan.FromSeconds(5)); // a queued grid write must not hold a file in the folder
+        Context.Grids.Flush(TimeSpan.FromSeconds(5)); // a queued grid write must not hold a file in the folder
         _dir.Dispose();
     }
 }

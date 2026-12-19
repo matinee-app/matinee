@@ -40,7 +40,7 @@ public sealed class LibraryViewModelTests : IDisposable
     public async Task RestoresSavedQuery()
     {
         var saved = new LibraryQuery(LibrarySort.DateAdded, true, true, false);
-        await _f.Context.UiState.SaveQuery("lib-movies", saved);
+        await _f.Context.Grids.SaveQuery("lib-movies", saved);
 
         var vm = await Loaded(Create());
 
@@ -58,7 +58,7 @@ public sealed class LibraryViewModelTests : IDisposable
 
         var expected = new LibraryQuery(LibrarySort.Rating, true, false, false);
         Assert.Equal(expected, _queries[^1]);
-        Assert.Equal(expected, _f.Context.UiState.QueryFor("lib-movies"));
+        Assert.Equal(expected, _f.Context.Grids.QueryFor("lib-movies"));
         Assert.Equal(30, ShownIds(vm).Count());
     }
 
@@ -131,7 +131,7 @@ public sealed class LibraryViewModelTests : IDisposable
     [Fact]
     public async Task PlayedChangeDoesNotDropItemUnderUnwatchedFilter()
     {
-        await _f.Context.UiState.SaveQuery("lib-movies", LibraryQuery.Default with { UnwatchedOnly = true });
+        await _f.Context.Grids.SaveQuery("lib-movies", LibraryQuery.Default with { UnwatchedOnly = true });
         var vm = await Loaded(Create());
         var card = vm.Rows[0].Slots[0].Card!;
 
@@ -254,7 +254,7 @@ public sealed class LibraryViewModelTests : IDisposable
 
         var expected = LibraryQuery.Default with { Genres = ["Drama"], OfficialRatings = ["PG"], Years = YearRange.Decade(1990) };
         Assert.Equal(expected, _queries[^1]);
-        Assert.Equal(expected, _f.Context.UiState.QueryFor("lib-movies"));
+        Assert.Equal(expected, _f.Context.Grids.QueryFor("lib-movies"));
         Assert.Equal(3, vm.FilterCount);
         Assert.True(vm.HasFilters);
     }
@@ -263,7 +263,7 @@ public sealed class LibraryViewModelTests : IDisposable
     public async Task SavedFiltersShowCheckedEvenWhenTheServerNoLongerHasThem()
     {
         _f.Server.FilterOptions = _ => Options;
-        await _f.Context.UiState.SaveQuery("lib-movies", LibraryQuery.Default with { Genres = ["Drama", "Western"], Years = YearRange.Single(1994) });
+        await _f.Context.Grids.SaveQuery("lib-movies", LibraryQuery.Default with { Genres = ["Drama", "Western"], Years = YearRange.Single(1994) });
 
         var vm = await Loaded(Create());
         await vm.PendingFilterOptions!;
@@ -278,7 +278,7 @@ public sealed class LibraryViewModelTests : IDisposable
     public async Task ClearFiltersKeepsSortAndToggles()
     {
         _f.Server.FilterOptions = _ => Options;
-        await _f.Context.UiState.SaveQuery("lib-movies",
+        await _f.Context.Grids.SaveQuery("lib-movies",
             new LibraryQuery(LibrarySort.Rating, true, true, false) { Genres = ["Drama"], OfficialRatings = ["R"], Years = YearRange.Decade(2010) });
         var vm = await Loaded(Create());
         await vm.PendingFilterOptions!;
@@ -348,7 +348,7 @@ public sealed class LibraryViewModelTests : IDisposable
             lock (_queries) _queries.Add(query);
             return query.NameLessThan == "m" ? new PagedResult<MediaItem>(Page("m", 1, 0, 1).Items, 12) : Page("m", 30, start, count);
         };
-        await _f.Context.UiState.SaveQuery("lib-movies", LibraryQuery.Default with { UnwatchedOnly = true });
+        await _f.Context.Grids.SaveQuery("lib-movies", LibraryQuery.Default with { UnwatchedOnly = true });
         var vm = await Loaded(Create());
         var jumps = new List<int>();
         vm.ScrollToIndex += jumps.Add;
@@ -357,7 +357,7 @@ public sealed class LibraryViewModelTests : IDisposable
 
         Assert.Equal([12], jumps);
         Assert.Equal(LibraryQuery.Default with { UnwatchedOnly = true, NameLessThan = "m" }, _queries[^1]);
-        Assert.Equal(LibraryQuery.Default with { UnwatchedOnly = true }, _f.Context.UiState.QueryFor("lib-movies"));
+        Assert.Equal(LibraryQuery.Default with { UnwatchedOnly = true }, _f.Context.Grids.QueryFor("lib-movies"));
     }
 
     [Fact]
@@ -383,7 +383,7 @@ public sealed class LibraryViewModelTests : IDisposable
             "a" => new PagedResult<MediaItem>(Page("m", 1, 0, 1).Items, 3),
             _ => Page("m", 30, start, count),
         };
-        await _f.Context.UiState.SaveQuery("lib-movies", LibraryQuery.Default with { Descending = true });
+        await _f.Context.Grids.SaveQuery("lib-movies", LibraryQuery.Default with { Descending = true });
         var vm = await Loaded(Create());
         var jumps = new List<int>();
         vm.ScrollToIndex += jumps.Add;
@@ -417,7 +417,7 @@ public sealed class LibraryViewModelTests : IDisposable
             lock (queries) queries.Add(query);
             return Page("g", 4, start, count);
         };
-        await _f.Context.UiState.SaveQuery(LibraryViewModel.GenreStateKey,
+        await _f.Context.Grids.SaveQuery(LibraryViewModel.GenreStateKey,
             new LibraryQuery(LibrarySort.Rating, true, false, false) { Genres = ["Comedy"], Years = YearRange.Decade(1990) });
         var shell = new ShellViewModel(_f.Context);
 

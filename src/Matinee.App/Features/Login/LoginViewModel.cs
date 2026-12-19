@@ -8,6 +8,9 @@ namespace Matinee.App.Features.Login;
 
 public enum LoginStep { Server, Credentials, QuickConnect }
 
+/// <summary>One sign-in attempt: the authenticator it uses and the device id that authenticator sends.</summary>
+public sealed record LoginAttempt(JellyfinAuthenticator Auth, string DeviceId);
+
 /// <summary>
 /// Sign-in in three steps: the server address (probed before anything else), then username/password or Quick Connect.
 /// Nothing is stored here; <see cref="SignedIn"/> hands the session to the app, which saves it.
@@ -17,23 +20,25 @@ public sealed partial class LoginViewModel : ObservableObject
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
 
     private readonly ServerProbe _probe;
-    private readonly JellyfinAuthenticator _auth;
+    private readonly Func<Uri, string?, LoginAttempt> _attemptFor;
     private readonly TimeProvider _time;
     private readonly UiContext _ui = UiContext.Capture();
     private PublicServerInfo? _server;
     private QuickConnectSession? _quickConnect;
 
-    public LoginViewModel(ServerProbe probe, JellyfinAuthenticator auth, TimeProvider time, string? message, string? lastServer)
+    /// <param name="attemptFor">One attempt (a password sign-in, or one Quick Connect session) at the probed server's
+    /// address, for the trimmed user name typed (null for Quick Connect).</param>
+    public LoginViewModel(ServerProbe probe, Func<Uri, string?, LoginAttempt> attemptFor, TimeProvider time, string? message, string? lastServer)
     {
         _probe = probe;
-        _auth = auth;
+        _attemptFor = attemptFor;
         _time = time;
         ErrorMessage = message;
         ServerAddress = lastServer ?? "";
     }
 
-    /// <summary>Raised once, on a successful sign-in.</summary>
-    public event Action<JellyfinSession, PublicServerInfo>? SignedIn;
+    /// <summary>Raised once, on a successful sign-in, with the device id the token was issued to.</summary>
+    public event Action<JellyfinSession, PublicServerInfo, string>? SignedIn;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsServerStep), nameof(IsCredentialsStep), nameof(IsQuickConnectStep))]
@@ -107,8 +112,10 @@ public sealed partial class LoginViewModel : ObservableObject
         }
         try
         {
-            var session = await _auth.LoginAsync(_server.ServerUri, Username.Trim(), Password, CancellationToken.None);
-            Complete(session);
+            var userName = Username.Trim();
+            var attempt = _attemptFor(_server.ServerUri, userName);
+            var session = await attempt.Auth.LoginAsync(_server.ServerUri, userName, Password, CancellationToken.None);
+            Complete(session, attempt.DeviceId);
         }
         catch (AuthExpiredException)
         {
@@ -130,10 +137,11 @@ public sealed partial class LoginViewModel : ObservableObject
         if (_server is null) return;
         try
         {
-            var code = await _auth.InitiateQuickConnectAsync(_server.ServerUri, CancellationToken.None);
+            var attempt = _attemptFor(_server.ServerUri, null);
+            var code = await attempt.Auth.InitiateQuickConnectAsync(_server.ServerUri, CancellationToken.None);
             QuickConnectCode = code.Code;
             Step = LoginStep.QuickConnect;
-            _quickConnect = new QuickConnectSession(this, _server.ServerUri, code.Secret);
+            _quickConnect = new QuickConnectSession(this, attempt, _server.ServerUri, code.Secret);
         }
         catch (QuickConnectUnavailableException)
         {
@@ -175,11 +183,11 @@ public sealed partial class LoginViewModel : ObservableObject
         QuickConnectCode = null;
     }
 
-    private void Complete(JellyfinSession session)
+    private void Complete(JellyfinSession session, string deviceId)
     {
         StopQuickConnect();
         ErrorMessage = null;
-        SignedIn?.Invoke(session, _server!);
+        SignedIn?.Invoke(session, _server!, deviceId);
     }
 
     private async Task Busy(Func<Task> work)
@@ -203,14 +211,16 @@ public sealed partial class LoginViewModel : ObservableObject
     private sealed class QuickConnectSession : IDisposable
     {
         private readonly LoginViewModel _owner;
+        private readonly LoginAttempt _attempt;
         private readonly Uri _server;
         private readonly string _secret;
         private readonly CancellationTokenSource _cts = new();
         private readonly ITimer _timer;
 
-        public QuickConnectSession(LoginViewModel owner, Uri server, string secret)
+        public QuickConnectSession(LoginViewModel owner, LoginAttempt attempt, Uri server, string secret)
         {
             _owner = owner;
+            _attempt = attempt;
             _server = server;
             _secret = secret;
             _timer = owner._time.CreateTimer(_ => owner.OnUi(() => InFlight = PollAsync()), null, PollInterval, Timeout.InfiniteTimeSpan);
@@ -231,10 +241,10 @@ public sealed partial class LoginViewModel : ObservableObject
             var ct = _cts.Token; // taken once: the source may be disposed while this poll is in flight
             try
             {
-                if (await _owner._auth.IsQuickConnectApprovedAsync(_server, _secret, ct))
+                if (await _attempt.Auth.IsQuickConnectApprovedAsync(_server, _secret, ct))
                 {
-                    var session = await _owner._auth.CompleteQuickConnectAsync(_server, _secret, ct);
-                    if (!_cts.IsCancellationRequested) _owner.Complete(session);
+                    var session = await _attempt.Auth.CompleteQuickConnectAsync(_server, _secret, ct);
+                    if (!_cts.IsCancellationRequested) _owner.Complete(session, _attempt.DeviceId);
                     return;
                 }
             }

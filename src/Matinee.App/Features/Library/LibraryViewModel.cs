@@ -99,7 +99,7 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         _fetch = fetch;
         _shell = shell;
         _filterOptions = filterOptions;
-        var saved = context.UiState.QueryFor(stateKey);
+        var saved = context.Grids.QueryFor(stateKey);
         if (initial is not null) saved = initial(saved);
         _restoring = true;
         Sort = saved.Sort;
@@ -403,7 +403,7 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
     private void QueryChanged()
     {
         if (_restoring) return;
-        Context.UiState.SaveQuery(_stateKey, Query);
+        Context.Grids.SaveQuery(_stateKey, Query);
         OnPropertyChanged(nameof(EmptyMessage));
         OnPropertyChanged(nameof(FilterCount));
         OnPropertyChanged(nameof(HasFilters));

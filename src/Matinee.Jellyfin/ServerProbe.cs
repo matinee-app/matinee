@@ -3,7 +3,7 @@ using Matinee.Jellyfin.Dto;
 
 namespace Matinee.Jellyfin;
 
-public sealed record PublicServerInfo(Uri ServerUri, string ServerName, Version Version, bool QuickConnectEnabled);
+public sealed record PublicServerInfo(Uri ServerUri, string ServerName, Version Version, bool QuickConnectEnabled, string? ServerId = null);
 
 public enum ProbeFailure { InvalidAddress, Unreachable, NotJellyfin, UnsupportedVersion }
 
@@ -85,8 +85,18 @@ public sealed class ServerProbe(HttpClient http, JellyfinClientInfo client)
                 $"This server runs Jellyfin {dto.Version}. Matinee needs 10.10 or newer.");
 
         var name = string.IsNullOrWhiteSpace(dto.ServerName) ? server.Host : dto.ServerName;
-        return (new PublicServerInfo(server, name, version, false), false);
+        return (new PublicServerInfo(server, name, version, false, BlankToNull(dto.Id)), false);
     }
+
+    /// <summary>The server's id from System/Info/Public on exactly this address; null when blank. Failures throw like any Jellyfin call.</summary>
+    public async Task<string?> GetServerIdAsync(Uri server, CancellationToken ct)
+    {
+        using var request = JellyfinHttp.Request(HttpMethod.Get, server, "System/Info/Public", client, null);
+        var dto = await JellyfinHttp.SendAsync(http, request, JellyfinJsonContext.Default.PublicSystemInfoDto, ct).ConfigureAwait(false);
+        return BlankToNull(dto.Id);
+    }
+
+    private static string? BlankToNull(string? id) => string.IsNullOrWhiteSpace(id) ? null : id;
 
     private async Task<bool> QuickConnectEnabledAsync(Uri server, CancellationToken ct)
     {

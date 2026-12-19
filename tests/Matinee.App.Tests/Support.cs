@@ -4,21 +4,51 @@ using Matinee.Core.Account;
 
 namespace Matinee.App.Tests;
 
-/// <summary>An <see cref="ISecretStore"/> in memory.</summary>
-public sealed class InMemorySecretStore(string? token = null) : ISecretStore
+/// <summary>An <see cref="ISecretStore"/> in memory. <see cref="LegacyToken"/> stands for the pre-profiles token.bin.</summary>
+public sealed class InMemorySecretStore(string? legacyToken = null) : ISecretStore
 {
-    public string? Token { get; private set; } = token;
-    public string? ReadToken() => Token;
-    public void WriteToken(string token) => Token = token;
-    public void DeleteToken() => Token = null;
+    private readonly Dictionary<string, string> _tokens = [];
+
+    public string? LegacyToken { get; } = legacyToken;
+    public IReadOnlyDictionary<string, string> Tokens => _tokens;
+
+    public string? ReadToken(string signInId) => _tokens.GetValueOrDefault(signInId);
+    public void WriteToken(string signInId, string token) => _tokens[signInId] = token;
+    public void DeleteToken(string signInId) => _tokens.Remove(signInId);
+
+    public bool AdoptLegacyToken(string signInId)
+    {
+        if (LegacyToken is not { } token) return false;
+        _tokens[signInId] = token;
+        return true;
+    }
 }
 
-/// <summary>An <see cref="ISecretStore"/> whose writes and deletes fail (DPAPI or disk trouble).</summary>
-public sealed class FailingSecretStore(string? token = null) : ISecretStore
+/// <summary>An <see cref="ISecretStore"/> whose writes and deletes fail (DPAPI or disk trouble); reads and adopting work.</summary>
+public sealed class FailingSecretStore(string? legacyToken = null) : ISecretStore
 {
-    public string? ReadToken() => token;
-    public void WriteToken(string token) => throw new System.Security.Cryptography.CryptographicException("DPAPI failed");
-    public void DeleteToken() => throw new IOException("token.bin is locked");
+    private readonly Dictionary<string, string> _tokens = [];
+
+    public string? ReadToken(string signInId) => _tokens.GetValueOrDefault(signInId);
+    public void WriteToken(string signInId, string token) => throw new System.Security.Cryptography.CryptographicException("DPAPI failed");
+    public void DeleteToken(string signInId) => throw new IOException("the token file is locked");
+
+    public bool AdoptLegacyToken(string signInId)
+    {
+        if (legacyToken is not { } token) return false;
+        _tokens[signInId] = token;
+        return true;
+    }
+}
+
+public static class LegacySeed
+{
+    /// <summary>Writes a pre-profiles <c>account.json</c> into <paramref name="dir"/>, as the previous version did.
+    /// Pair it with <c>new InMemorySecretStore("tok-abc")</c> for its token.bin; startup migrates both.</summary>
+    public static void SeedLegacyAccount(string dir, string serverUri = "http://jellyfin.example.com:8096/", string serverName = "Pi",
+        string userId = "user-1", string userName = "alex") =>
+        File.WriteAllText(System.IO.Path.Combine(dir, "account.json"),
+            $$"""{"ServerUri":"{{serverUri}}","ServerName":"{{serverName}}","UserId":"{{userId}}","UserName":"{{userName}}"}""");
 }
 
 /// <summary>A temp data directory, deleted on dispose.</summary>

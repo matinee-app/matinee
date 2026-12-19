@@ -1,6 +1,6 @@
 namespace Matinee.Core.Account;
 
-/// <summary>The signed-in account, minus the token (which lives in an <see cref="ISecretStore"/>).</summary>
-public sealed record SavedAccount(Uri ServerUri, string ServerName, string UserId, string UserName);
+/// <summary>The pre-profiles <c>account.json</c>: read only by <see cref="LegacyMigration"/>.</summary>
+internal sealed record SavedAccount(Uri ServerUri, string ServerName, string UserId, string UserName);
 
 internal sealed record DeviceIdentity(string DeviceId);

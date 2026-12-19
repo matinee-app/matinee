@@ -5,12 +5,13 @@ using System.Text;
 namespace Matinee.App.Playback;
 
 /// <summary>Which video a set of thumbnails belongs to. A replaced file on the server (another release) changes the
-/// duration or the bitrate, so its old thumbnails are never shown for it.</summary>
-public sealed record PreviewCacheKey(string ItemId, string MediaSourceId, TimeSpan Duration, long? Bitrate)
+/// duration or the bitrate, so its old thumbnails are never shown for it. <paramref name="ServerKey"/> keeps two servers'
+/// thumbnails apart (<c>ServerKeys.CacheKeyFor</c>).</summary>
+public sealed record PreviewCacheKey(string ServerKey, string ItemId, string MediaSourceId, TimeSpan Duration, long? Bitrate)
 {
     /// <summary>A hash: no ID, URL or header ends up in a folder name.</summary>
     public string FolderName { get; } = Convert.ToHexStringLower(
-        SHA256.HashData(Encoding.UTF8.GetBytes($"{ItemId}|{MediaSourceId}|{Duration.Ticks}|{Bitrate}")))[..32];
+        SHA256.HashData(Encoding.UTF8.GetBytes($"{ServerKey}|{ItemId}|{MediaSourceId}|{Duration.Ticks}|{Bitrate}")))[..32];
 }
 
 /// <summary>One video's saved thumbnails. Used from the previews' background loop.</summary>

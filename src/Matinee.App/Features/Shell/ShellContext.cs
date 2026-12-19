@@ -23,7 +23,7 @@ public sealed record ShellContext(
     Action<string> Notify,
     UserDataHub UserData,
     CollectionIndex Collections,
-    UiStateStore UiState,
+    GridStateStore Grids,
     AccountInfo? Account = null,
     Func<Task>? SignOutAsync = null,
     PreviewDiskCache? Previews = null,

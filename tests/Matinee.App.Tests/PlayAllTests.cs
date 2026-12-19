@@ -81,7 +81,7 @@ public sealed class PlayAllTests : IDisposable
             lock (queries) queries.Add((query, start));
             return new PagedResult<MediaItem>(members.Skip(start).Take(count).ToList(), members.Count);
         };
-        await _f.Context.UiState.SaveQuery("box-1", LibraryQuery.Default with { UnwatchedOnly = true });
+        await _f.Context.Grids.SaveQuery("box-1", LibraryQuery.Default with { UnwatchedOnly = true });
         var collection = new MediaItem("box-1", "Box", MediaItemKind.Collection, null, null, null, null, null, null, false);
         var vm = LibraryViewModel.ForCollection(collection, _f.Context, _shell);
         Assert.True(vm.CanPlayAll);

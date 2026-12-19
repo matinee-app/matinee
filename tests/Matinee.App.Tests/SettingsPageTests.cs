@@ -271,7 +271,7 @@ public sealed class SettingsPageTests : IDisposable
         var cache = new Playback.PreviewDiskCache(Path.Combine(_f.DataDirectory, "trickplay"));
         foreach (var (item, minutesAgo) in new[] { ("a", 3), ("b", 2), ("c", 1) })
         {
-            var key = new Playback.PreviewCacheKey(item, "ms", TimeSpan.FromMinutes(24), null);
+            var key = new Playback.PreviewCacheKey("srv", item, "ms", TimeSpan.FromMinutes(24), null);
             var bytes = new byte[20 * MiB];
             (bytes[0], bytes[1], bytes[^2], bytes[^1]) = ((byte)0xFF, (byte)0xD8, (byte)0xFF, (byte)0xD9);
             cache.Open(key, 1000 * MiB).Save(0, bytes);
@@ -286,7 +286,7 @@ public sealed class SettingsPageTests : IDisposable
 
         Assert.True(cache.TotalBytes() <= 50 * MiB, $"{cache.TotalBytes()} bytes left");
         Assert.False(Directory.Exists(Path.Combine(_f.DataDirectory, "trickplay",
-            new Playback.PreviewCacheKey("a", "ms", TimeSpan.FromMinutes(24), null).FolderName)));
+            new Playback.PreviewCacheKey("srv", "a", "ms", TimeSpan.FromMinutes(24), null).FolderName)));
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
@@ -315,7 +315,7 @@ public sealed class SettingsPageTests : IDisposable
         var cache = new Playback.PreviewDiskCache(Path.Combine(_f.DataDirectory, "trickplay"));
         var bytes = new byte[2 * 1024 * 1024];
         (bytes[0], bytes[1], bytes[^2], bytes[^1]) = ((byte)0xFF, (byte)0xD8, (byte)0xFF, (byte)0xD9);
-        for (var i = 0; i < 30; i++) cache.Open(new Playback.PreviewCacheKey($"v{i}", "ms", TimeSpan.FromMinutes(24), null), long.MaxValue).Save(0, bytes);
+        for (var i = 0; i < 30; i++) cache.Open(new Playback.PreviewCacheKey("srv", $"v{i}", "ms", TimeSpan.FromMinutes(24), null), long.MaxValue).Save(0, bytes);
         await cache.Trimmed;
         using var release = new ManualResetEventSlim();
         cache.BeforeDelete = _ => release.Wait(TimeSpan.FromSeconds(10));

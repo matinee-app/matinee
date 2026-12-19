@@ -8,4 +8,5 @@ namespace Matinee.Core.Settings;
 [JsonSerializable(typeof(SavedAccount))]
 [JsonSerializable(typeof(DeviceIdentity))]
 [JsonSerializable(typeof(UiStateFile))]
+[JsonSerializable(typeof(Dictionary<string, LibraryQueryFile>))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext;
