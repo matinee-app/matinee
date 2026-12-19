@@ -48,7 +48,8 @@ container, the library and the settings. The demo user's password is in `<LabRoo
    | `series.png` | A show's page (series or season) |
    | `player.png` | The player, paused on a colourful frame, with its controls showing |
    | `seek-preview.png` | The player with the mouse over the seek bar, showing a preview |
-   | `settings.png` | Settings |
+   | `settings-1.png` | Settings, on the Playback page |
+   | `settings-2.png` | Settings, on Audio & subtitles with the subtitle preview |
 
 4. Check that no shot shows anything personal (it should be `localhost` and `demo` everywhere).
 
