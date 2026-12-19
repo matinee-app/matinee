@@ -205,9 +205,10 @@ public sealed class AppServices
         var last = snapshot.Current?.Account;
         var start = last is not null && ReadTokenOf(last) is { } token
             ? new StoredSignIn(last, token)
-            : MostRecentSignedIn(snapshot.CurrentProfile, except: null);
+            : MostRecentSignedIn(snapshot.CurrentProfile, except: last?.Id); // the last one was just tried: not twice
         if (start is not null) OpenSession(start.Account, start.Token);
         else Root.ShowLogin(new LoginRequest(null, last));
+        _accounts.Refresh();
     }
 
     /// <summary>An account and the token stored for it.</summary>
@@ -291,7 +292,7 @@ public sealed class AppServices
         {
             _accounts.SetBusy(false);
             _sessionGate.Release();
-            _accounts.RaiseAccountsChanged();
+            _accounts.Refresh();
         }
     }
 
@@ -662,8 +663,13 @@ internal sealed class AppAccounts(AppServices services) : IAccounts
 
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 
-    public IReadOnlyList<AccountEntry> SignedIn => services.ListSignedIn();
-    public AccountEntry? Current => services.CurrentEntry;
+    // A snapshot, recomputed by Refresh at the end of start-up and of every gated change: the getters (bound by the UI)
+    // do no IO, where listing reads profiles.json and every token file.
+    private volatile IReadOnlyList<AccountEntry> _signedIn = [];
+    private volatile AccountEntry? _current;
+
+    public IReadOnlyList<AccountEntry> SignedIn => _signedIn;
+    public AccountEntry? Current => _current;
     public bool IsBusy => _isBusy;
     public string? SigningOutId => _signingOutId;
 
@@ -685,9 +691,12 @@ internal sealed class AppAccounts(AppServices services) : IAccounts
         Raise(nameof(SigningOutId));
     }
 
-    /// <summary>After any change: who is signed in, and which one is current, may differ.</summary>
-    internal void RaiseAccountsChanged()
+    /// <summary>Re-reads who is signed in and which one is current, then tells listeners. Called after start-up and
+    /// after any change.</summary>
+    internal void Refresh()
     {
+        _signedIn = services.ListSignedIn();
+        _current = services.CurrentEntry;
         Raise(nameof(SignedIn));
         Raise(nameof(Current));
     }

@@ -456,6 +456,58 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal("tok-alex", inner.ReadToken(alex.SignInId));
     }
 
+    [AvaloniaFact]
+    public async Task SignedInDoesNotReadTokensOnEachGet()
+    {
+        var inner = new InMemorySecretStore();
+        var (alex, _) = await SeedTwoAsync(inner);
+        var secrets = new CountingStore(inner);
+        var services = Create(secrets, new StubHttpHandler());
+        var afterStartUp = secrets.Reads;
+
+        _ = services.Accounts.SignedIn;
+        _ = services.Accounts.SignedIn;
+        _ = services.Accounts.Current;
+
+        Assert.Equal(afterStartUp, secrets.Reads);
+        await services.Accounts.SwitchToAsync(alex.Id);
+        var afterSwitch = secrets.Reads;
+        _ = services.Accounts.SignedIn;
+        Assert.Equal(afterSwitch, secrets.Reads);
+        Assert.Equal([alex.Id, services.Profiles.Load().CurrentProfile!.Accounts.Single(a => a.UserName == "bob").Id],
+            services.Accounts.SignedIn.Select(a => a.Id));
+    }
+
+    [AvaloniaFact]
+    public async Task StartUpReadsALockedLastAccountsTokenOnce()
+    {
+        var inner = new InMemorySecretStore();
+        var (_, bob) = await SeedTwoAsync(inner);
+        var secrets = new CountingStore(new LockedTokenStore(inner, bob.SignInId));
+
+        _ = Create(secrets, new StubHttpHandler());
+
+        // start-up (once), then the cached list (once): the fallback doesn't try the locked token again.
+        Assert.Equal(2, secrets.ReadIds.Count(id => id == bob.SignInId));
+    }
+
+    private sealed class CountingStore(ISecretStore inner) : ISecretStore
+    {
+        private readonly List<string> _reads = [];
+        public int Reads => _reads.Count;
+        public IReadOnlyList<string> ReadIds => _reads;
+
+        public string? ReadToken(string signInId)
+        {
+            _reads.Add(signInId);
+            return inner.ReadToken(signInId);
+        }
+
+        public void WriteToken(string signInId, string token) => inner.WriteToken(signInId, token);
+        public void DeleteToken(string signInId) => inner.DeleteToken(signInId);
+        public bool AdoptLegacyToken(string signInId) => inner.AdoptLegacyToken(signInId);
+    }
+
     /// <summary>Records, for each token read, whether it ran on the UI thread.</summary>
     private sealed class ThreadRecordingStore(InMemorySecretStore inner) : ISecretStore
     {

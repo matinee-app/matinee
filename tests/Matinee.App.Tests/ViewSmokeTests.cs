@@ -183,4 +183,31 @@ public sealed class ViewSmokeTests : IDisposable
         Assert.Contains(view.KeyBindings, k => k.Gesture.Key == Avalonia.Input.Key.F5 && k.Command == shell.ReloadAllCommand);
         window.Close();
     }
+
+    [AvaloniaFact]
+    public async Task TheServerButtonOpensAFlyoutWithTheAccountsAndAddAServer()
+    {
+        var accounts = new FakeAccounts(new AccountEntry("a1", "Pi", "alex", "http://a/", false),
+            new AccountEntry("b1", "Den", "bob", "http://b/", true));
+        var shell = new ShellViewModel(_f.Context with { Accounts = accounts });
+        var view = new ShellView { DataContext = shell };
+        var window = new Window { Width = 1200, Height = 800, Content = view };
+        window.Show();
+        await shell.StartAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ServerButton");
+        Assert.Equal("Den \u2014 bob", ToolTip.GetTip(button));
+        Assert.Contains(button.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "DE");
+
+        button.Flyout!.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+        var content = (Control)((Flyout)button.Flyout).Content!;
+        var texts = content.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("Pi", texts);
+        Assert.Contains("Den", texts);
+        Assert.Contains("alex", texts);
+        Assert.Contains("Add a server\u2026", texts);
+        window.Close();
+    }
 }

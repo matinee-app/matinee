@@ -48,6 +48,49 @@
             <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconBack}" />
           </Grid>
         </Button>
+        <!-- The server button: the current server's initials in a circle; its flyout lists the signed-in accounts (the
+             current one checked) and adds a server. Absent when the shell has no accounts service. -->
+        <Button x:Name="ServerButton" DockPanel.Dock="Top" Classes="rail" Margin="0,0,0,8"
+                DataContext="{Binding Switcher}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
+                ToolTip.Tip="{Binding ToolTip}" x:DataType="vm:AccountSwitcherViewModel">
+          <Grid Width="72" Height="48">
+            <Border Width="36" Height="36" CornerRadius="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource SurfaceHoverBrush}">
+              <TextBlock Text="{Binding Initials}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
+                         VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+            </Border>
+          </Grid>
+          <Button.Flyout>
+            <Flyout Placement="RightEdgeAlignedTop">
+              <StackPanel Spacing="4" MinWidth="220" Button.Click="OnServerFlyoutClick">
+                <ItemsControl ItemsSource="{Binding Rows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AccountEntry">
+                      <Button Classes="bare" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              Command="{Binding $parent[ItemsControl].((vm:AccountSwitcherViewModel)DataContext).PickCommand}"
+                              CommandParameter="{Binding}">
+                        <Grid ColumnDefinitions="*,Auto" Margin="4,2">
+                          <StackPanel Grid.Column="0">
+                            <TextBlock Text="{Binding ServerName}" />
+                            <TextBlock Classes="muted" Text="{Binding UserName}" />
+                          </StackPanel>
+                          <Path Grid.Column="1" Classes="icon" Width="24" Height="24" Margin="12,0,0,0"
+                                Stroke="{DynamicResource AccentBrush}" Data="{StaticResource IconCheck}"
+                                IsVisible="{Binding IsCurrent}" VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Separator />
+                <Button Classes="bare" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                        Command="{Binding AddServerCommand}">
+                  <TextBlock Text="Add a server…" Margin="4,2" />
+                </Button>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
         <ItemsControl ItemsSource="{Binding Rail}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>

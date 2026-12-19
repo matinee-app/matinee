@@ -60,6 +60,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         Search = new RailItem("Search", "IconSearch", () => new SearchViewModel(_context, this));
         SettingsItem = new RailItem("Settings", "IconSettings", () => new SettingsViewModel(_context));
         Rail = [Home, Search];
+        if (context.Accounts is { } accounts) Switcher = new AccountSwitcherViewModel(accounts);
         Pages.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Navigator.CanGoBack)) OnPropertyChanged(nameof(CanGoBack));
@@ -69,6 +70,9 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     public bool CanGoBack => Pages.CanGoBack;
 
     public ObservableCollection<RailItem> Rail { get; }
+
+    /// <summary>The server button's state; null when the shell has no <see cref="IAccounts"/> (tests).</summary>
+    public AccountSwitcherViewModel? Switcher { get; }
 
     public RailItem Home { get; }
     public RailItem Search { get; }
