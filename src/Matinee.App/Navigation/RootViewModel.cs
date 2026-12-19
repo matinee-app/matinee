@@ -58,6 +58,29 @@ public sealed partial class RootViewModel(
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
+    /// <summary>The open confirmation, drawn over everything; null when there is none.</summary>
+    [ObservableProperty]
+    public partial ConfirmDialogViewModel? Dialog { get; private set; }
+
+    /// <summary>Asks a yes/no question over the window. A second question while one is open is answered false at once;
+    /// a screen change or the player opening answers the open one false.</summary>
+    public async Task<bool> ConfirmAsync(string title, string message, string confirmLabel)
+    {
+        if (Dialog is not null) return false;
+        var dialog = new ConfirmDialogViewModel(title, message, confirmLabel);
+        Dialog = dialog;
+        try
+        {
+            return await dialog.Answer;
+        }
+        finally
+        {
+            if (Dialog == dialog) Dialog = null;
+        }
+    }
+
+    private void CloseDialog() => Dialog?.CancelCommand.Execute(null);
+
     /// <summary>Non-null while playing. It stays until the player has fully closed (mpv destroyed), so its video window
     /// outlives mpv.</summary>
     [ObservableProperty]
@@ -142,6 +165,7 @@ public sealed partial class RootViewModel(
     public void ShowPlayer(PlayerViewModel player)
     {
         if (Player is not null) return;
+        CloseDialog();
         _refreshAfterPlayer = true;
         Player = player;
         player.PropertyChanged += OnPlayerPropertyChanged;
@@ -181,6 +205,7 @@ public sealed partial class RootViewModel(
     {
         if (oldValue is IBackNavigable oldBack) oldBack.PropertyChanged -= OnContentPropertyChanged;
         if (newValue is IBackNavigable newBack) newBack.PropertyChanged += OnContentPropertyChanged;
+        CloseDialog();
         UpdateCanGoBack();
     }
 

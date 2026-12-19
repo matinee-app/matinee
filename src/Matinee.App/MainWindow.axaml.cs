@@ -118,6 +118,16 @@ public partial class MainWindow : Window
 
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
+        if (Root?.Dialog is { } dialog)
+        {
+            // A dialog owns the keyboard: Esc cancels it, and nothing reaches the page or the player under it.
+            if (e.Key == Key.Escape)
+            {
+                dialog.CancelCommand.Execute(null);
+                e.Handled = true; // not also "back" once it has closed
+            }
+            return;
+        }
         if (Root?.Player is { } player)
         {
             // The player's key map covers Alt+Left too (back closes the player), from either window.
@@ -134,7 +144,7 @@ public partial class MainWindow : Window
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(this).Properties.IsXButton1Pressed && Root?.TryGoBack() == true) e.Handled = true;
+        if (Root?.Dialog is null && e.GetCurrentPoint(this).Properties.IsXButton1Pressed && Root?.TryGoBack() == true) e.Handled = true;
     }
 
     /// <summary>Pinned playback keeps the window on top. Fullscreen playback: remember the window state to restore when

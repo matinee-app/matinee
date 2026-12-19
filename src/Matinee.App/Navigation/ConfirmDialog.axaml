@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:nav="using:Matinee.App.Navigation"
+             x:Class="Matinee.App.Navigation.ConfirmDialog"
+             x:DataType="nav:ConfirmDialogViewModel">
+  <!-- The backdrop dims and blocks everything under it; a click on it (not on the card) cancels. -->
+  <Grid x:Name="Backdrop" Background="#99000000" KeyboardNavigation.TabNavigation="Cycle">
+    <Border x:Name="Card" Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource CardRadius}"
+            Padding="24" Width="420" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="title" Text="{Binding Title}" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,16,0,0">
+          <Button x:Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}" Background="{DynamicResource SurfaceHoverBrush}" />
+          <Button x:Name="ConfirmButton" Classes="accent" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

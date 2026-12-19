@@ -50,5 +50,14 @@
             HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,32">
       <TextBlock Text="{Binding Notice}" />
     </Border>
+
+    <!-- A confirmation: the top layer over the whole window (the title bar too; the caption buttons are drawn above
+         it by the window decorations). -->
+    <ContentControl x:Name="DialogHost" Grid.RowSpan="3" Content="{Binding Dialog}"
+                    IsVisible="{Binding Dialog, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ContentControl.DataTemplates>
+        <DataTemplate x:DataType="nav:ConfirmDialogViewModel"><nav:ConfirmDialog /></DataTemplate>
+      </ContentControl.DataTemplates>
+    </ContentControl>
   </Grid>
 </Window>
