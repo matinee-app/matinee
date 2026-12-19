@@ -14,13 +14,18 @@ public class LoginViewModelTests
 
     private readonly StubHttpHandler _http = new();
     private readonly FakeTimeProvider _time = new();
-    private readonly List<(JellyfinSession Session, PublicServerInfo Server)> _signedIn = [];
+    private readonly List<(JellyfinSession Session, PublicServerInfo Server, string DeviceId)> _signedIn = [];
+    private readonly List<string?> _attemptUsers = [];
 
     private LoginViewModel Create(string? message = null, string? lastServer = null, HttpMessageHandler? handler = null)
     {
         var client = new HttpClient(handler ?? _http);
-        var vm = new LoginViewModel(new ServerProbe(client, Client), uri => new JellyfinAuthenticator(client, Client), _time, message, lastServer);
-        vm.SignedIn += (session, server) => _signedIn.Add((session, server));
+        var vm = new LoginViewModel(new ServerProbe(client, Client), (uri, user) =>
+        {
+            _attemptUsers.Add(user);
+            return new LoginAttempt(new JellyfinAuthenticator(client, Client), Client.DeviceId);
+        }, _time, message, lastServer);
+        vm.SignedIn += (session, server, deviceId) => _signedIn.Add((session, server, deviceId));
         return vm;
     }
 
@@ -139,14 +144,16 @@ public class LoginViewModelTests
     {
         var vm = await AtCredentials();
         _http.EnqueueOk(AuthResult);
-        vm.Username = "alex";
+        vm.Username = " alex ";
         vm.Password = "pw";
 
         await vm.SignInCommand.ExecuteAsync(null);
 
-        var (session, server) = Assert.Single(_signedIn);
+        var (session, server, deviceId) = Assert.Single(_signedIn);
         Assert.Equal(("user-1", "tok-abc", "alex"), (session.UserId, session.AccessToken, session.UserName));
         Assert.Equal("Pi", server.ServerName);
+        Assert.Equal(Client.DeviceId, deviceId); // the attempt's own id
+        Assert.Equal(["alex"], _attemptUsers); // the typed name, trimmed
     }
 
     [Fact]
@@ -174,7 +181,8 @@ public class LoginViewModelTests
 
         _time.Advance(TimeSpan.FromSeconds(3));
         await vm.PollingSettled();
-        Assert.Single(_signedIn);
+        Assert.Equal(Client.DeviceId, Assert.Single(_signedIn).DeviceId);
+        Assert.Equal([null], _attemptUsers); // Quick Connect: one attempt, no user name
         Assert.Equal("/Users/AuthenticateWithQuickConnect", _http.Requests[^1].Path);
     }
 

@@ -122,6 +122,9 @@ public sealed class StartupTests : IDisposable
         var accounts = Assert.Single(services.Profiles.Load().Profiles).Accounts;
         Assert.Equal(["alex", "bob"], accounts.Select(a => a.UserName));
         Assert.NotEqual(alex.Id, services.Account!.Id);
+        Assert.NotEqual(accounts[0].DeviceId, accounts[1].DeviceId); // two users never look like one device
+        var auth = http.Requests.Single(r => r.Path.EndsWith("/Users/AuthenticateByName", StringComparison.Ordinal));
+        Assert.Contains($"DeviceId=\"{accounts[1].DeviceId}\"", auth.Authorization);
         Assert.Equal(before, Snapshot(alexFolder));
     }
 

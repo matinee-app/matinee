@@ -10,12 +10,30 @@ public class LoginDeviceTests
         "00112233445566778899aabbccddeeff");
 
     [Fact]
-    public void PrefilledAddressUsesItsDeviceId()
+    public void PrefilledAddressAndUserUseItsDeviceId()
     {
         var device = new LoginDevice(Prefilled);
 
-        Assert.Equal(Prefilled.DeviceId, device.DeviceIdFor(new Uri("HTTP://Jellyfin.Example.com:8096")));
+        Assert.Equal(Prefilled.DeviceId, device.DeviceIdFor(new Uri("HTTP://Jellyfin.Example.com:8096"), "Alex"));
     }
+
+    [Fact]
+    public void PrefilledAddressWithAnotherUserUsesTheFreshId()
+    {
+        var device = new LoginDevice(Prefilled);
+
+        var id = device.DeviceIdFor(Prefilled.ServerUri, "bob");
+
+        Assert.True(StorageIds.IsValid(id));
+        Assert.NotEqual(Prefilled.DeviceId, id);
+        Assert.Equal(id, device.DeviceIdFor(new Uri("http://other.example.com/"), "alex"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void NoUserNameUsesTheFreshId(string? userName) => // Quick Connect: who signs in isn't known yet
+        Assert.NotEqual(Prefilled.DeviceId, new LoginDevice(Prefilled).DeviceIdFor(Prefilled.ServerUri, userName));
 
     [Fact]
     public void OtherAddressUsesOneFreshIdPerLoginScreen()
@@ -23,12 +41,12 @@ public class LoginDeviceTests
         var other = new Uri("http://other.example.com:8096/");
         var device = new LoginDevice(Prefilled);
 
-        var id = device.DeviceIdFor(other);
+        var id = device.DeviceIdFor(other, "alex");
 
         Assert.True(StorageIds.IsValid(id));
         Assert.NotEqual(Prefilled.DeviceId, id);
-        Assert.Equal(id, device.DeviceIdFor(other));
-        Assert.NotEqual(id, new LoginDevice(Prefilled).DeviceIdFor(other));
+        Assert.Equal(id, device.DeviceIdFor(other, "alex"));
+        Assert.NotEqual(id, new LoginDevice(Prefilled).DeviceIdFor(other, "alex"));
     }
 
     [Fact]
@@ -36,7 +54,7 @@ public class LoginDeviceTests
     {
         var device = new LoginDevice(null);
 
-        var id = device.DeviceIdFor(Prefilled.ServerUri);
+        var id = device.DeviceIdFor(Prefilled.ServerUri, "alex");
 
         Assert.True(StorageIds.IsValid(id));
         Assert.NotEqual(Prefilled.DeviceId, id);

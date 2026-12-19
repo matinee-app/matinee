@@ -222,16 +222,19 @@ public sealed class AppServices
         ?? "0.0.0";
 
     /// <summary>Login, prefilled with the current account's address. Every attempt on this screen sends the device id
-    /// <see cref="LoginDevice"/> picks for its address.</summary>
+    /// <see cref="LoginDevice"/> picks for its address and user, and the account keeps the id that was sent.</summary>
     private ObservableObject CreateLogin(string? message)
     {
         var prefilled = Profiles.Load().Current?.Account;
         var device = new LoginDevice(prefilled);
         // The probe is unauthenticated: any id will do.
-        var probe = new ServerProbe(Api, ClientFor(device.DeviceIdFor(prefilled?.ServerUri ?? AnyServer)));
-        var login = new LoginViewModel(probe, uri => new JellyfinAuthenticator(Api, ClientFor(device.DeviceIdFor(uri))), Time,
-            message, prefilled?.ServerUri.ToString());
-        login.SignedIn += (session, server) => (_signingIn = SignedInAsync(session, server, device)).Forget();
+        var probe = new ServerProbe(Api, ClientFor(device.DeviceIdFor(prefilled?.ServerUri ?? AnyServer, null)));
+        var login = new LoginViewModel(probe, (uri, userName) =>
+            {
+                var deviceId = device.DeviceIdFor(uri, userName);
+                return new LoginAttempt(new JellyfinAuthenticator(Api, ClientFor(deviceId)), deviceId);
+            }, Time, message, prefilled?.ServerUri.ToString());
+        login.SignedIn += (session, server, deviceId) => (_signingIn = SignedInAsync(session, server, deviceId)).Forget();
         return login;
     }
 
@@ -242,10 +245,11 @@ public sealed class AppServices
     /// (else a new one), its token, then <c>profiles.json</c>. If <c>profiles.json</c> can't be read right now, the
     /// session works for this run on an account kept in memory only, and the next start asks to sign in again.
     /// </summary>
-    private async Task SignedInAsync(JellyfinSession session, PublicServerInfo server, LoginDevice device)
+    /// <param name="deviceId">The id the attempt sent, so the account stores the device its token was issued to.</param>
+    private async Task SignedInAsync(JellyfinSession session, PublicServerInfo server, string deviceId)
     {
         var candidate = new SignInCandidate(ServerTypes.Jellyfin, server.ServerId, server.ServerName, server.ServerUri,
-            session.UserId, session.UserName ?? "", device.DeviceIdFor(server.ServerUri));
+            session.UserId, session.UserName ?? "", deviceId);
         SignInPlan? plan;
         try
         {
