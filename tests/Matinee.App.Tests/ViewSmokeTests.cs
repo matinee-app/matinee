@@ -292,6 +292,40 @@ public sealed class ViewSmokeTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task LoginKeepsTheProbedServerOnScreenReadOnly()
+    {
+        var http = new Matinee.Jellyfin.Tests.StubHttpHandler();
+        http.EnqueueOk("""{"ServerName":"Pi","Version":"10.10.3"}""").EnqueueOk("true");
+        var login = new Features.Login.LoginViewModel(new Matinee.Jellyfin.ServerProbe(new HttpClient(http),
+                new Matinee.Jellyfin.JellyfinClientInfo("t", "0123456789abcdef0123456789abcdef", "1")),
+            (_, _) => throw new InvalidOperationException(), TimeProvider.System,
+            new Features.Login.LoginRequest(null, null, null));
+        var view = new Features.Login.LoginView { DataContext = login };
+        var window = new Window { Width = 1200, Height = 800, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var server = view.FindControl<TextBox>("ServerBox")!;
+        Assert.False(server.IsReadOnly);
+
+        login.ServerAddress = "jellyfin.example.com:8096";
+        await login.ConnectCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(server.IsEffectivelyVisible);
+        Assert.True(server.IsReadOnly);
+        Assert.True(view.FindControl<TextBox>("UsernameBox")!.IsFocused);
+        var change = view.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && b.Content as string == "Change");
+
+        change.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(server.IsReadOnly);
+        Assert.False(view.FindControl<TextBox>("UsernameBox")!.IsEffectivelyVisible);
+        Assert.True(server.IsFocused);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task ClickingAddAServerInTheFlyoutAddsAServer()
     {
         var accounts = new FakeAccounts(new AccountEntry("b1", "Den", "bob", "http://b/", true));

@@ -31,45 +31,6 @@
       <Setter Property="Margin" Value="0,0,-12,0" />
     </Style>
   </UserControl.Styles>
-  <UserControl.Resources>
-    <!-- The ticket mark from branding/matinee-ticket.svg, redrawn as vectors (Avalonia has no built-in SVG).
-         Holes are cut with Exclude: the two side notches and the dashed tear line. -->
-    <DrawingImage x:Key="TicketMark">
-      <DrawingGroup>
-        <DrawingGroup.Transform>
-          <RotateTransform Angle="-12" CenterX="128" CenterY="128" />
-        </DrawingGroup.Transform>
-        <GeometryDrawing Brush="#F2B54C">
-          <GeometryDrawing.Geometry>
-            <CombinedGeometry GeometryCombineMode="Exclude">
-              <CombinedGeometry.Geometry1>
-                <RectangleGeometry Rect="36,66,184,124" RadiusX="18" RadiusY="18" />
-              </CombinedGeometry.Geometry1>
-              <CombinedGeometry.Geometry2>
-                <GeometryGroup FillRule="NonZero">
-                  <EllipseGeometry Center="36,128" RadiusX="15" RadiusY="15" />
-                  <EllipseGeometry Center="220,128" RadiusX="15" RadiusY="15" />
-                  <!-- Dashes: a 5-wide line from y 84 to 172, 6 on / 8 off, round caps. -->
-                  <RectangleGeometry Rect="165.5,81.5,5,11" RadiusX="2.5" RadiusY="2.5" />
-                  <RectangleGeometry Rect="165.5,95.5,5,11" RadiusX="2.5" RadiusY="2.5" />
-                  <RectangleGeometry Rect="165.5,109.5,5,11" RadiusX="2.5" RadiusY="2.5" />
-                  <RectangleGeometry Rect="165.5,123.5,5,11" RadiusX="2.5" RadiusY="2.5" />
-                  <RectangleGeometry Rect="165.5,137.5,5,11" RadiusX="2.5" RadiusY="2.5" />
-                  <RectangleGeometry Rect="165.5,151.5,5,11" RadiusX="2.5" RadiusY="2.5" />
-                  <RectangleGeometry Rect="165.5,165.5,5,9" RadiusX="2.5" RadiusY="2.5" />
-                </GeometryGroup>
-              </CombinedGeometry.Geometry2>
-            </CombinedGeometry>
-          </GeometryDrawing.Geometry>
-        </GeometryDrawing>
-        <GeometryDrawing Brush="#16171D" Geometry="M88,106 L124,128 L88,150 Z">
-          <GeometryDrawing.Pen>
-            <Pen Brush="#16171D" Thickness="12" LineJoin="Round" />
-          </GeometryDrawing.Pen>
-        </GeometryDrawing>
-      </DrawingGroup>
-    </DrawingImage>
-  </UserControl.Resources>
 
   <ScrollViewer>
     <StackPanel Margin="40,32" Spacing="20" MaxWidth="640" HorizontalAlignment="Left">

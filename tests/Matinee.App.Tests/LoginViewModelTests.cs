@@ -287,6 +287,25 @@ public class LoginViewModelTests
 
         Assert.Equal(LoginStep.Server, vm.Step);
         Assert.Equal("", vm.Password);
+        Assert.False(vm.IsServerLocked);
+        Assert.True(vm.ConnectCommand.CanExecute(null));
+        Assert.Equal("http://jellyfin.example.com:8096/", vm.ServerAddress);
+    }
+
+    [Fact]
+    public async Task ProbedAddressStaysLockedOnTheCredentialsStep()
+    {
+        var vm = Create();
+        Assert.False(vm.IsServerLocked);
+
+        _http.EnqueueOk(Info).EnqueueOk("true");
+        vm.ServerAddress = "jellyfin.example.com:8096";
+        await vm.ConnectCommand.ExecuteAsync(null);
+
+        Assert.True(vm.IsServerLocked);
+        Assert.Equal("http://jellyfin.example.com:8096/", vm.ServerAddress);
+        // Enter on the locked address must not probe again.
+        Assert.False(vm.ConnectCommand.CanExecute(null));
     }
 
     /// <summary>Holds every request until <see cref="Release"/>.</summary>
