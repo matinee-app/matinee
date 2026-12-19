@@ -14,6 +14,7 @@ public sealed record LoginAttempt(JellyfinAuthenticator Auth, string DeviceId);
 
 /// <summary>
 /// Sign-in in three steps: the server address (probed before anything else), then username/password or Quick Connect.
+/// The address stays visible, locked, on the later steps; Change server unlocks it.
 /// Nothing is stored here; <see cref="SignedIn"/> hands the session to the app, which saves it.
 /// </summary>
 public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
@@ -44,7 +45,8 @@ public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
     public event Action<JellyfinSession, PublicServerInfo, string>? SignedIn;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsServerStep), nameof(IsCredentialsStep), nameof(IsQuickConnectStep))]
+    [NotifyPropertyChangedFor(nameof(IsServerStep), nameof(IsServerLocked), nameof(IsCredentialsStep), nameof(IsQuickConnectStep))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     public partial LoginStep Step { get; private set; }
 
     [ObservableProperty]
@@ -74,13 +76,17 @@ public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
     public partial bool IsQuickConnectAvailable { get; private set; }
 
     public bool IsServerStep => Step == LoginStep.Server;
+
+    /// <summary>Past the server step: the probed address stays on screen, read only, until Change server.</summary>
+    public bool IsServerLocked => !IsServerStep;
     public bool IsCredentialsStep => Step == LoginStep.Credentials;
     public bool IsQuickConnectStep => Step == LoginStep.QuickConnect;
 
     private bool NotBusy => !IsBusy;
+    private bool CanConnect => !IsBusy && IsServerStep;
     private bool CanStartQuickConnect => !IsBusy && IsQuickConnectAvailable;
 
-    [RelayCommand(CanExecute = nameof(NotBusy))]
+    [RelayCommand(CanExecute = nameof(CanConnect))]
     private Task ConnectAsync() => Busy(async () =>
     {
         try

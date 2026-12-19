@@ -3,18 +3,52 @@
              xmlns:vm="using:Matinee.App.Features.Login"
              x:Class="Matinee.App.Features.Login.LoginView"
              x:DataType="vm:LoginViewModel">
-  <Border Width="360" HorizontalAlignment="Center" VerticalAlignment="Center"
-          Padding="32" CornerRadius="{DynamicResource CardRadius}" Background="{DynamicResource SurfaceBrush}">
-    <StackPanel Spacing="16">
-      <TextBlock Classes="display" Text="Matinee" />
+  <UserControl.Styles>
+    <!-- A probed, locked address: reads as a value, not a field (no border, no focus or hover state). -->
+    <Style Selector="TextBox.locked">
+      <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="TextBox.locked /template/ Border#PART_BorderElement,
+                     TextBox.locked:pointerover /template/ Border#PART_BorderElement,
+                     TextBox.locked:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource BgBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="TextBox.locked:pointerover, TextBox.locked:focus">
+      <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <Border Width="380" HorizontalAlignment="Center" VerticalAlignment="Center"
+          Padding="32,36,32,32" CornerRadius="{DynamicResource CardRadius}" Background="{DynamicResource SurfaceBrush}">
+    <StackPanel Spacing="20">
 
-      <!-- Step 1: server -->
-      <StackPanel Spacing="12" IsVisible="{Binding IsServerStep}">
+      <!-- Header: the ticket (Theme/Branding.axaml), name and tagline. -->
+      <StackPanel Spacing="6" HorizontalAlignment="Center">
+        <Image Source="{StaticResource TicketMark}" Width="84" HorizontalAlignment="Center" Margin="0,0,0,8" />
+        <TextBlock Classes="display" HorizontalAlignment="Center" Text="Matinee" />
+        <TextBlock Classes="muted" HorizontalAlignment="Center" Text="Your Jellyfin library, now showing." />
+      </StackPanel>
+
+      <!-- Server: editable on the first step; once probed it stays on screen, read only, with Change to go back. -->
+      <StackPanel Spacing="8">
         <StackPanel.KeyBindings>
           <KeyBinding Gesture="Enter" Command="{Binding ConnectCommand}" />
         </StackPanel.KeyBindings>
-        <TextBlock Classes="muted" Text="Your Jellyfin server" />
-        <TextBox x:Name="ServerBox" Text="{Binding ServerAddress}" PlaceholderText="jellyfin.example.com:8096" />
+        <TextBlock Classes="caption" Text="Server" />
+        <TextBox x:Name="ServerBox" Classes.locked="{Binding IsServerLocked}" Text="{Binding ServerAddress}"
+                 IsReadOnly="{Binding IsServerLocked}" PlaceholderText="jellyfin.example.com:8096">
+          <TextBox.InnerRightContent>
+            <Button Classes="link" Margin="0,0,12,0" VerticalAlignment="Center" Content="Change"
+                    Command="{Binding ChangeServerCommand}" IsVisible="{Binding IsServerLocked}" />
+          </TextBox.InnerRightContent>
+        </TextBox>
+        <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding IsServerStep}"
+                   Text="The address you'd use to open Jellyfin in a browser." />
+      </StackPanel>
+
+      <!-- Step 1: server -->
+      <StackPanel Spacing="12" IsVisible="{Binding IsServerStep}">
         <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding ErrorMessage}"
                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
@@ -29,8 +63,8 @@
         <StackPanel.KeyBindings>
           <KeyBinding Gesture="Enter" Command="{Binding SignInCommand}" />
         </StackPanel.KeyBindings>
-        <TextBlock Classes="muted" Text="{Binding ServerName, StringFormat='Sign in to {0}'}" />
-        <TextBox Text="{Binding Username}" PlaceholderText="Username" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding ServerName, StringFormat='Sign in to {0}'}" />
+        <TextBox x:Name="UsernameBox" Text="{Binding Username}" PlaceholderText="Username" />
         <TextBox Text="{Binding Password}" PlaceholderText="Password" PasswordChar="•" />
         <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding ErrorMessage}"
                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -39,9 +73,6 @@
         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                 Content="Use Quick Connect" Command="{Binding StartQuickConnectCommand}"
                 IsVisible="{Binding IsQuickConnectAvailable}" />
-        <Button Classes="textAction" HorizontalAlignment="Center" Command="{Binding ChangeServerCommand}">
-          <TextBlock Classes="caption" Text="Change server" />
-        </Button>
         <Button Classes="textAction" HorizontalAlignment="Center" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}">
           <TextBlock Classes="caption" Text="Cancel" />
         </Button>
