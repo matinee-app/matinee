@@ -181,4 +181,50 @@ public sealed class LegacyMigrationTests : IDisposable
         Assert.True(LegacyMigration.RunIfNeeded(_dir, profiles, secrets));
         Assert.NotNull(profiles.Load().Current);
     }
+
+    [Fact]
+    public void ALockedDeviceFileRetriesAndKeepsTheOldDeviceId()
+    {
+        Write("account.json", AccountJson);
+        Write("device.json", $$"""{"DeviceId":"{{OldDevice}}"}""");
+        var profiles = Profiles();
+
+        using (new FileStream(Path_("device.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.False(LegacyMigration.RunIfNeeded(_dir, profiles, new FakeSecrets()));
+            Assert.False(File.Exists(Path_("profiles.json")));
+        }
+
+        Assert.True(LegacyMigration.RunIfNeeded(_dir, profiles, new FakeSecrets()));
+        Assert.Equal(OldDevice, profiles.Load().Current!.Value.Account.DeviceId);
+    }
+
+    [Fact]
+    public void ALockedUiStateFileRetriesAndKeepsTheQueries()
+    {
+        Write("account.json", AccountJson);
+        Write("ui-state.json", UiJson);
+        var profiles = Profiles();
+
+        using (new FileStream(Path_("ui-state.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.False(LegacyMigration.RunIfNeeded(_dir, profiles, new FakeSecrets()));
+            Assert.False(File.Exists(Path_("profiles.json")));
+        }
+
+        Assert.True(LegacyMigration.RunIfNeeded(_dir, profiles, new FakeSecrets()));
+        var folder = profiles.AccountDirectory(profiles.Load().Current!.Value.Account.Id);
+        Assert.Equal(SavedQuery, new GridStateStore(folder).QueryFor("lib-1"));
+    }
+
+    [Theory]
+    [InlineData("jellyfin.local")]
+    [InlineData("ftp://jellyfin.local/")]
+    public void AnAddressThatIsNotAbsoluteHttpMigratesNothing(string address)
+    {
+        Write("account.json", $$"""{"ServerUri":"{{address}}","ServerName":"Home","UserId":"user-alex","UserName":"alex"}""");
+
+        Assert.False(LegacyMigration.RunIfNeeded(_dir, Profiles(), new FakeSecrets()));
+        Assert.False(File.Exists(Path_("profiles.json")));
+    }
 }

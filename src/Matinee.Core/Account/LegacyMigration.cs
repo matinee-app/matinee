@@ -27,10 +27,10 @@ public static class LegacyMigration
     private static bool Migrate(string dataDirectory, ProfileStore profiles, ISecretStore secrets)
     {
         if (File.Exists(Path.Combine(dataDirectory, "profiles.json"))) return false;
-        if (AtomicJsonFile.Read(Path.Combine(dataDirectory, "account.json"), SettingsJsonContext.Default.SavedAccount) is not { ServerUri: not null } saved)
+        if (AtomicJsonFile.Read(Path.Combine(dataDirectory, "account.json"), SettingsJsonContext.Default.SavedAccount) is not { ServerUri: { IsAbsoluteUri: true, Scheme: "http" or "https" } } saved)
             return false;
 
-        var device = AtomicJsonFile.Read(Path.Combine(dataDirectory, "device.json"), SettingsJsonContext.Default.DeviceIdentity)?.DeviceId;
+        var device = AtomicJsonFile.ReadStrict(Path.Combine(dataDirectory, "device.json"), SettingsJsonContext.Default.DeviceIdentity)?.DeviceId;
         var account = new ServerAccount(StorageIds.New(), ServerTypes.Jellyfin, null, saved.ServerName ?? "", saved.ServerUri,
             saved.UserId ?? "", saved.UserName ?? "", StorageIds.New(), StorageIds.IsValid(device) ? device! : StorageIds.New());
         var name = string.IsNullOrWhiteSpace(saved.UserName) ? "Me" : saved.UserName;
@@ -45,7 +45,7 @@ public static class LegacyMigration
             File.Copy(track, Path.Combine(folder, "track-memory.json"), overwrite: true);
         }
 
-        var queries = AtomicJsonFile.Read(Path.Combine(dataDirectory, "ui-state.json"), SettingsJsonContext.Default.UiStateFile)?.Queries;
+        var queries = AtomicJsonFile.ReadStrict(Path.Combine(dataDirectory, "ui-state.json"), SettingsJsonContext.Default.UiStateFile)?.Queries;
         if (queries is { Count: > 0 })
             AtomicJsonFile.Write(Path.Combine(folder, "grid-state.json"), queries, SettingsJsonContext.Default.DictionaryStringLibraryQueryFile);
 
