@@ -92,7 +92,7 @@ public sealed class AppServices
         Api = new HttpClient(env.ApiHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(15) };
         Images = new HttpClient(env.ImageHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
         Root = new RootViewModel(CreateLogin, CreateShell, env.Time);
-        Guard = new SessionGuard(Root, Secrets, signInId: "");
+        Guard = new SessionGuard(() => { }, Secrets, signInId: "");
         Guard.Retire(); // nobody has signed in yet: nothing to guard
         Launcher = new PlayerLauncher(Root, CreatePlayer);
         ImageLoader = new ImageLoader(() => _signedIn?.Images, new DiskImageCache(Path.Combine(env.DataDirectory, "images"), Images),
@@ -206,7 +206,7 @@ public sealed class AppServices
         }
         else
         {
-            Root.ShowLogin(null);
+            Root.ShowLogin(new LoginRequest(null, Profiles.Load().Current?.Account));
         }
     }
 
@@ -219,7 +219,9 @@ public sealed class AppServices
         _signedIn = new SignedIn(account, session, new JellyfinServer(Api, session, client), client,
             new TrackMemoryStore(folder), new GridStateStore(folder));
         Guard.Retire();
-        Guard = new SessionGuard(Root, Secrets, account.SignInId);
+        Guard = new SessionGuard(
+            () => Root.ShowLogin(new LoginRequest(SessionGuard.ExpiredMessage, Profiles.Load().Current?.Account)), Secrets,
+            account.SignInId);
     }
 
     private static JellyfinClientInfo ClientFor(string deviceId) =>
@@ -231,17 +233,17 @@ public sealed class AppServices
 
     /// <summary>Login, prefilled with the current account's address. Every attempt on this screen sends the device id
     /// <see cref="LoginDevice"/> picks for its address and user, and the account keeps the id that was sent.</summary>
-    private ObservableObject CreateLogin(string? message)
+    private ObservableObject CreateLogin(LoginRequest request)
     {
-        var prefilled = Profiles.Load().Current?.Account;
-        var device = new LoginDevice(prefilled);
+        var prefilled = request.Prefill;
+        var device = new LoginDevice(prefilled, Profiles.Load().CurrentProfile?.Accounts ?? []);
         // The probe is unauthenticated: any id will do.
         var probe = new ServerProbe(Api, ClientFor(device.DeviceIdFor(prefilled?.ServerUri ?? AnyServer, null)));
         var login = new LoginViewModel(probe, (uri, userName) =>
             {
                 var deviceId = device.DeviceIdFor(uri, userName);
                 return new LoginAttempt(new JellyfinAuthenticator(Api, ClientFor(deviceId)), deviceId);
-            }, Time, message, prefilled?.ServerUri.ToString());
+            }, Time, request);
         login.SignedIn += (session, server, deviceId) => (_signingIn = SignedInAsync(session, server, deviceId)).Forget();
         return login;
     }
@@ -473,6 +475,6 @@ public sealed class AppServices
         }
         Guard.Retire();
         _signedIn = null;
-        Root.ShowLogin(null);
+        Root.ShowLogin(new LoginRequest(null, Profiles.Load().Current?.Account));
     }
 }

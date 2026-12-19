@@ -76,10 +76,10 @@ public sealed class RootProbe
     public RootViewModel Root { get; }
 
     public RootProbe() => Root = new RootViewModel(
-        message =>
+        request =>
         {
             Interlocked.Increment(ref LoginShown);
-            LastLoginMessage = message;
+            LastLoginMessage = request.Message;
             return new Screen();
         },
         () =>

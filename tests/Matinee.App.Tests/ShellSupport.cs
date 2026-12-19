@@ -40,7 +40,7 @@ public sealed class ShellFixture : IDisposable
     {
         Memory = new TrackMemoryStore(_dir.Path);
         Settings = new SettingsStore(_dir.Path);
-        var guard = new SessionGuard(Root.Root, new InMemorySecretStore(), "0123456789abcdef0123456789abcdef");
+        var guard = new SessionGuard(() => Root.Root.ShowLogin(new Matinee.App.Features.Login.LoginRequest(SessionGuard.ExpiredMessage, null)), new InMemorySecretStore(), "0123456789abcdef0123456789abcdef");
         Context = new ShellContext(
             Server,
             "Pi",

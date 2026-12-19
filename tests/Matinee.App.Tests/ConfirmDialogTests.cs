@@ -57,7 +57,7 @@ public sealed class ConfirmDialogTests
         root.ShowShell();
         var answer = root.ConfirmAsync("t", "m", "c");
 
-        root.ShowLogin(null);
+        root.ShowLogin(new Matinee.App.Features.Login.LoginRequest(null, null));
 
         Assert.False(await answer);
         Assert.Null(root.Dialog);

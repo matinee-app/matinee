@@ -19,6 +19,9 @@
                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                 Content="Connect" Command="{Binding ConnectCommand}" />
+        <Button Classes="bare" HorizontalAlignment="Center" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}">
+          <TextBlock Classes="caption" Text="Cancel" />
+        </Button>
       </StackPanel>
 
       <!-- Step 2: credentials -->
@@ -39,6 +42,9 @@
         <Button Classes="bare" HorizontalAlignment="Center" Command="{Binding ChangeServerCommand}">
           <TextBlock Classes="caption" Text="Change server" />
         </Button>
+        <Button Classes="bare" HorizontalAlignment="Center" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}">
+          <TextBlock Classes="caption" Text="Cancel" />
+        </Button>
       </StackPanel>
 
       <!-- Step 3: Quick Connect -->
@@ -49,6 +55,9 @@
         <TextBlock Classes="caption" HorizontalAlignment="Center" Text="Waiting for approval…" />
         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                 Content="Cancel" Command="{Binding CancelQuickConnectCommand}" />
+        <Button Classes="bare" HorizontalAlignment="Center" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}">
+          <TextBlock Classes="caption" Text="Cancel" />
+        </Button>
       </StackPanel>
     </StackPanel>
   </Border>

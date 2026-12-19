@@ -23,18 +23,20 @@ public sealed partial class LoginViewModel : ObservableObject
     private readonly Func<Uri, string?, LoginAttempt> _attemptFor;
     private readonly TimeProvider _time;
     private readonly UiContext _ui = UiContext.Capture();
+    private readonly Action? _cancel;
     private PublicServerInfo? _server;
     private QuickConnectSession? _quickConnect;
 
     /// <param name="attemptFor">One attempt (a password sign-in, or one Quick Connect session) at the probed server's
     /// address, for the trimmed user name typed (null for Quick Connect).</param>
-    public LoginViewModel(ServerProbe probe, Func<Uri, string?, LoginAttempt> attemptFor, TimeProvider time, string? message, string? lastServer)
+    public LoginViewModel(ServerProbe probe, Func<Uri, string?, LoginAttempt> attemptFor, TimeProvider time, LoginRequest request)
     {
         _probe = probe;
         _attemptFor = attemptFor;
         _time = time;
-        ErrorMessage = message;
-        ServerAddress = lastServer ?? "";
+        _cancel = request.Cancel;
+        ErrorMessage = request.Message;
+        ServerAddress = request.Prefill?.ServerUri.ToString() ?? "";
     }
 
     /// <summary>Raised once, on a successful sign-in, with the device id the token was issued to.</summary>
@@ -162,6 +164,16 @@ public sealed partial class LoginViewModel : ObservableObject
     {
         StopQuickConnect();
         Step = LoginStep.Credentials;
+    }
+
+    /// <summary>Whether there is somewhere to go back to (login opened over a signed-in shell).</summary>
+    public bool CanCancel => _cancel is not null;
+
+    [RelayCommand]
+    private void Cancel()
+    {
+        StopQuickConnect();
+        _cancel?.Invoke();
     }
 
     [RelayCommand]

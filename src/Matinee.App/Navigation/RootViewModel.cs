@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Matinee.App.Features.Login;
 using Matinee.App.Features.Player;
 using Matinee.App.Diagnostics;
 using Matinee.App.Updates;
@@ -37,7 +38,7 @@ public interface IRefreshable
 /// survive playback.
 /// </summary>
 public sealed partial class RootViewModel(
-    Func<string?, ObservableObject> createLogin,
+    Func<LoginRequest, ObservableObject> createLogin,
     Func<ObservableObject> createShell,
     TimeProvider time) : ObservableObject
 {
@@ -47,6 +48,7 @@ public sealed partial class RootViewModel(
     private readonly UiContext _ui = UiContext.Capture();
     private ITimer? _noticeTimer;
     private bool _refreshAfterPlayer = true;
+    private ObservableObject? _heldShell; // the shell under a login shown by ShowLoginOverShell
 
     [ObservableProperty]
     public partial ObservableObject? Current { get; private set; }
@@ -138,7 +140,23 @@ public sealed partial class RootViewModel(
     [ObservableProperty]
     public partial bool IsPinnedPlayback { get; private set; }
 
-    public void ShowLogin(string? message) => Show(RootScreen.Login, () => createLogin(message));
+    public void ShowLogin(LoginRequest request) => Show(RootScreen.Login, () => createLogin(request));
+
+    /// <summary>Login over the shell that is showing, which waits unclosed (same pages, same scroll) for
+    /// <see cref="RestoreShell"/>. Any other screen change closes it. With no shell to keep, it is
+    /// <see cref="ShowLogin"/>.</summary>
+    public void ShowLoginOverShell(LoginRequest request) =>
+        Show(RootScreen.Login, () => createLogin(request), keepShell: true);
+
+    /// <summary>Drops the login shown over the shell and puts that shell back; nothing happens when none is held.</summary>
+    public void RestoreShell() => OnUi(() =>
+    {
+        if (_heldShell is not { } shell) return;
+        _heldShell = null;
+        (Current as IClosable)?.Close();
+        Current = shell;
+        Screen = RootScreen.Shell;
+    });
 
     public void ShowShell() => Show(RootScreen.Shell, createShell);
 
@@ -227,7 +245,7 @@ public sealed partial class RootViewModel(
     // SessionGuard can trigger this from a background continuation, so the screen is built on the UI thread too. A
     // player still open is closed first (it reports its stop); the screen it covered is going away, so it isn't
     // refreshed.
-    private void Show(RootScreen screen, Func<ObservableObject> create) => OnUi(() =>
+    private void Show(RootScreen screen, Func<ObservableObject> create, bool keepShell = false) => OnUi(() =>
     {
         var content = create();
         if (Player is { } player)
@@ -235,10 +253,24 @@ public sealed partial class RootViewModel(
             _refreshAfterPlayer = false;
             player.CloseAsync().Forget();
         }
-        (Current as IClosable)?.Close();
+        if (keepShell && _heldShell is null && Screen == RootScreen.Shell)
+        {
+            _heldShell = Current; // waits unclosed under the login
+        }
+        else
+        {
+            (Current as IClosable)?.Close();
+            if (!keepShell) CloseHeldShell();
+        }
         Current = content;
         Screen = screen;
     });
+
+    private void CloseHeldShell()
+    {
+        (_heldShell as IClosable)?.Close();
+        _heldShell = null;
+    }
 
     private void OnUi(Action action) => _ui.Run(action);
 }
