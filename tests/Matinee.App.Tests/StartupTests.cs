@@ -16,7 +16,7 @@ public sealed class StartupTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
-    private AppServices Create(ISecretStore secrets, StubHttpHandler http) =>
+    private AppServices Create(ISecretStore secrets, HttpMessageHandler http) =>
         AppServices.Create(new AppEnvironment(_dir.Path, secrets, http, http, TimeProvider.System));
 
     private const string DeviceA = "0123456789abcdef0123456789abcdef";
@@ -221,6 +221,90 @@ public sealed class StartupTests : IDisposable
         Assert.Equal(RootScreen.Shell, services.Root.Screen);
         Assert.NotNull(services.Server); // works for this run; next start asks to sign in again
         await services.SignInSettled();
+    }
+
+    [AvaloniaFact]
+    public async Task FillServerIdSavesItAndSwitchesTheCacheKey()
+    {
+        SeedLegacyAccount(_dir.Path);
+        var http = new StubHttpHandler().EnqueueOk("""{"Id":"srv1","ServerName":"Pi","Version":"10.10.3"}""");
+        var services = Create(new InMemorySecretStore("tok-abc"), http);
+        var before = services.Account!.CacheKey;
+        var imagesBefore = services.SignedInState!.Images.CacheKey;
+        Assert.Null(services.Account.ServerId);
+
+        await services.FillServerIdAsync();
+
+        Assert.Equal("srv1", services.Profiles.Load().Current!.Value.Account.ServerId);
+        Assert.Equal("srv1", services.Account!.ServerId);
+        Assert.NotEqual(before, services.Account.CacheKey);
+        Assert.NotEqual(imagesBefore, services.SignedInState!.Images.CacheKey);
+        Assert.Equal(services.Account.CacheKey, services.SignedInState.Images.CacheKey);
+    }
+
+    [AvaloniaFact]
+    public async Task FillServerIdIsANoOpWhenKnown()
+    {
+        var secrets = new InMemorySecretStore();
+        await SeedAccountAsync(secrets, "user-1", "alex", "tok-abc");
+        var http = new StubHttpHandler();
+        var services = Create(secrets, http);
+
+        await services.FillServerIdAsync();
+
+        Assert.Empty(http.Requests);
+    }
+
+    [AvaloniaFact]
+    public async Task FillServerIdFailureIsLoggedAndHarmless()
+    {
+        SeedLegacyAccount(_dir.Path);
+        var http = new StubHttpHandler().Enqueue(System.Net.HttpStatusCode.InternalServerError);
+        var services = Create(new InMemorySecretStore("tok-abc"), http);
+
+        await services.FillServerIdAsync();
+
+        Assert.Null(services.Account!.ServerId);
+        Assert.Equal(RootScreen.Shell, services.Root.Screen);
+        Assert.Contains("[profiles]", File.ReadAllText(services.Log.FilePath));
+    }
+
+    [AvaloniaFact]
+    public async Task FillServerIdAfterSignOutWritesNothing()
+    {
+        SeedLegacyAccount(_dir.Path);
+        var http = new GatedHandler();
+        var services = Create(new InMemorySecretStore("tok-abc"), http);
+        var profilesFile = Path.Combine(_dir.Path, "profiles.json");
+        var before = File.ReadAllText(profilesFile);
+
+        var filling = services.FillServerIdAsync();
+        await http.Requested.Task;
+        await services.SignOutAsync();
+        http.Release.SetResult();
+        await filling;
+
+        Assert.Equal(before, File.ReadAllText(profilesFile));
+        Assert.Null(services.Account);
+    }
+
+    /// <summary>Holds the server-info request until released; anything else (the sign-out's logout) is answered at once.</summary>
+    private sealed class GatedHandler : HttpMessageHandler
+    {
+        public TaskCompletionSource Requested { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (!request.RequestUri!.AbsolutePath.EndsWith("/System/Info/Public", StringComparison.Ordinal))
+                return new HttpResponseMessage(System.Net.HttpStatusCode.NoContent);
+            Requested.TrySetResult();
+            await Release.Task;
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"Id":"srv1","ServerName":"Pi","Version":"10.10.3"}""", System.Text.Encoding.UTF8, "application/json"),
+            };
+        }
     }
 
     [AvaloniaFact]

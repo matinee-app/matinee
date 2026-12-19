@@ -286,6 +286,30 @@ public sealed class AppServices
         }
     }
 
+    /// <summary>
+    /// A migrated account has no server id yet. Asks its server for it (one request), and when the same session is still
+    /// the current one, saves it and moves the session's cache keys over to it. Every failure is logged and swallowed:
+    /// the account just keeps its address-based key until the next start.
+    /// </summary>
+    public async Task FillServerIdAsync()
+    {
+        if (_signedIn is not { Account.ServerId: null } signedIn) return;
+        try
+        {
+            var id = await new ServerProbe(Api, signedIn.Client).GetServerIdAsync(signedIn.Account.ServerUri, CancellationToken.None);
+            if (id is null || !ReferenceEquals(_signedIn, signedIn)) return;
+            await Profiles.SetServerIdAsync(signedIn.Account.Id, id, CancellationToken.None);
+            if (!ReferenceEquals(_signedIn, signedIn)) return;
+            // Built through the constructor: a `with` would carry over the images' old cache key.
+            _signedIn = new SignedIn(signedIn.Account with { ServerId = id }, signedIn.Session, signedIn.Server, signedIn.Client,
+                signedIn.TrackMemory, signedIn.Grids);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Log.Write("profiles", e);
+        }
+    }
+
     /// <summary>mpv target-colorspace-hint. auto passed the plan 3 HDR10 re-check (see the spike verdict).</summary>
     private const string ColorspaceHint = "auto";
 
