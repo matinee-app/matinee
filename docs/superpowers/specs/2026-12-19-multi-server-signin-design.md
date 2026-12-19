@@ -183,3 +183,32 @@ lifetime.
 - Exact names, the overlay's look within the existing theme, and how the flyout rows are templated.
 - How initials are picked from a server name (first letters of the first two words, else the first two letters).
 - Where the recency order lives, within the constraint above.
+
+## What comes next
+Paused here on purpose. With this step, Matinee has one profile (made automatically, named after the first user who
+signed in, else "Me") holding any number of server accounts. The storage already supports more profiles
+(`2026-12-19-profiles-storage-design.md`). Its non-goals list "no adding a second server, no switching" as later
+steps: this design did those.
+
+The next step is **more profiles and the "Who's watching?" picker**: create, rename and remove a profile, pick one at
+start-up and from the shell, and have Home, Up Next and the rest follow the picked profile's accounts. It is new UI
+over what exists; `profiles.json` needs no format change.
+
+Questions to settle before designing it:
+- **Per-profile settings.** `settings.json` (subtitle style, default tracks, preview storage, keywords, update
+  checks) is shared by everyone on the Windows login. Decide which settings belong to a person and which to the
+  machine.
+- **A profile isn't private.** Tokens are protected per Windows user (DPAPI), not per profile, and there are no PINs.
+  Anyone at the keyboard can open any profile. The picker shouldn't suggest otherwise, unless protection becomes a
+  goal of its own.
+- **Renaming the default profile.** Its name came from the first sign-in and nobody has seen it yet.
+- **Removing an account for good.** Sign-out keeps the account, its folder of choices and its device id, so login
+  can offer it again. With several servers, a "Remove" that forgets it (and deletes its folder) will likely be wanted.
+- **Choices per account, not per person.** Track picks and library sort/filter are kept per server account, so they
+  don't follow a person from one server to another. Probably right, but confirm once profiles are visible.
+- **The old single-account files** (`account.json`, `token.bin`, `device.json`, the top-level `track-memory.json`,
+  the `Queries` in `ui-state.json`) are still kept for downgrade. Their removal is a separate cleanup, once no
+  supported release reads them.
+
+Still further out: a unified view across a profile's servers, and Emby or Plex accounts (both designs assumed them;
+see the storage design's "Why one file" and "Plex and the unified view").
