@@ -253,7 +253,9 @@ public sealed class AppServices
         var folder = Profiles.AccountDirectory(account.Id);
         _signedIn = new SignedIn(account, session, new JellyfinServer(Api, session, client), client,
             new TrackMemoryStore(folder), new GridStateStore(folder));
-        Guard = new SessionGuard(() => SessionExpiredAsync(session).Forget(), Secrets, account.SignInId);
+        // A 401 can surface on a pool thread (a page fetch resumed there); the expiry runs on the UI thread, like every
+        // other change of session, so it can't race a switch or the UI's reads of the session.
+        Guard = new SessionGuard(() => _ui.Run(() => SessionExpiredAsync(session).Forget()), Secrets, account.SignInId);
     }
 
     private static readonly TimeSpan GridFlushTimeout = TimeSpan.FromSeconds(2);
@@ -270,6 +272,8 @@ public sealed class AppServices
     // One change of session at a time: a switch, a sign-in's save, a sign-out or an expiry. One that arrives while
     // another runs waits for it, then checks again against the session now current.
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
+    // Where AppServices was created: the UI thread in the app (none in plain unit tests, where work runs inline).
+    private readonly Matinee.Core.Threading.UiContext _ui = Matinee.Core.Threading.UiContext.Capture();
     private readonly AppAccounts _accounts;
 
     /// <summary>The signed-in accounts and the changes between them (the shell's server button and Settings).</summary>

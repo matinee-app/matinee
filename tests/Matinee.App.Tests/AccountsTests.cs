@@ -432,6 +432,46 @@ public sealed class AccountsTests : IDisposable
         Assert.Contains("[profiles]", File.ReadAllText(services.Log.FilePath));
     }
 
+    [AvaloniaFact]
+    public async Task AnExpiryRaisedOffTheUiThreadRunsOnTheUiThread()
+    {
+        var inner = new InMemorySecretStore();
+        var (alex, bob) = await SeedTwoAsync(inner);
+        var secrets = new ThreadRecordingStore(inner);
+        var services = Create(secrets, new StubHttpHandler());
+        var guard = services.Guard;
+        secrets.Reads.Clear();
+
+        await Task.Run(() => guard.RunAsync(() => throw new AuthExpiredException())); // a page fetch resumed on the pool
+        await Wait.Until(() =>
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            return services.Root.Screen == RootScreen.Login;
+        }, "the expiry login");
+
+        Assert.NotEmpty(secrets.Reads); // the expiry looked for another signed-in account...
+        Assert.All(secrets.Reads, onUi => Assert.True(onUi)); // ...on the UI thread, where switches run
+        Assert.Null(inner.ReadToken(bob.SignInId));
+        Assert.True(Assert.IsType<LoginViewModel>(services.Root.Current).CanCancel);
+        Assert.Equal("tok-alex", inner.ReadToken(alex.SignInId));
+    }
+
+    /// <summary>Records, for each token read, whether it ran on the UI thread.</summary>
+    private sealed class ThreadRecordingStore(InMemorySecretStore inner) : ISecretStore
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<bool> Reads { get; } = new();
+
+        public string? ReadToken(string signInId)
+        {
+            Reads.Enqueue(Avalonia.Threading.Dispatcher.UIThread.CheckAccess());
+            return inner.ReadToken(signInId);
+        }
+
+        public void WriteToken(string signInId, string token) => inner.WriteToken(signInId, token);
+        public void DeleteToken(string signInId) => inner.DeleteToken(signInId);
+        public bool AdoptLegacyToken(string signInId) => inner.AdoptLegacyToken(signInId);
+    }
+
     /// <summary>Holds requests to <paramref name="path"/> until <see cref="Release"/>; the rest go straight through.</summary>
     private sealed class HoldingHandler(StubHttpHandler inner, string path) : DelegatingHandler(inner)
     {
