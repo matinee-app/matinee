@@ -54,8 +54,8 @@
                 DataContext="{Binding Switcher}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                 ToolTip.Tip="{Binding ToolTip}" x:DataType="vm:AccountSwitcherViewModel">
           <Grid Width="72" Height="48">
-            <Border Width="36" Height="36" CornerRadius="18" HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Background="{DynamicResource SurfaceHoverBrush}">
+            <Border Classes="serverBadge" Width="36" Height="36" CornerRadius="18" HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
               <TextBlock Text="{Binding Initials}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
                          VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
             </Border>
@@ -66,10 +66,10 @@
                 <ItemsControl ItemsSource="{Binding Rows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:AccountEntry">
-                      <Button Classes="bare" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      <Button Classes="menuItem" HorizontalContentAlignment="Stretch"
                               Command="{Binding $parent[ItemsControl].((vm:AccountSwitcherViewModel)DataContext).PickCommand}"
                               CommandParameter="{Binding}">
-                        <Grid ColumnDefinitions="*,Auto" Margin="4,2">
+                        <Grid ColumnDefinitions="*,Auto">
                           <StackPanel Grid.Column="0">
                             <TextBlock Text="{Binding ServerName}" />
                             <TextBlock Classes="muted" Text="{Binding UserName}" />
@@ -83,9 +83,8 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Separator />
-                <Button Classes="bare" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                        Command="{Binding AddServerCommand}">
-                  <TextBlock Text="Add a server…" Margin="4,2" />
+                <Button Classes="menuItem" HorizontalContentAlignment="Left" Command="{Binding AddServerCommand}">
+                  <TextBlock Text="Add a server…" />
                 </Button>
               </StackPanel>
             </Flyout>

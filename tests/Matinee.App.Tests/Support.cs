@@ -101,7 +101,12 @@ public sealed class FakeAccounts(params Features.Shell.AccountEntry[] signedIn) 
     public Features.Shell.AccountEntry? Current => SignedIn.FirstOrDefault(a => a.IsCurrent);
     public bool IsBusy { get; private set; }
     public string? SigningOutId { get; private set; }
-    public Task SwitchToAsync(string accountId) => Task.CompletedTask;
+    public List<string> Switched { get; } = [];
+    public Task SwitchToAsync(string accountId)
+    {
+        Switched.Add(accountId);
+        return Task.CompletedTask;
+    }
     public void AddServer() => Added++;
 
     public Task SignOutAsync(string accountId)
