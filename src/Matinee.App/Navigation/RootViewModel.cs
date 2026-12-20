@@ -55,7 +55,7 @@ public sealed partial class RootViewModel(
     public partial ObservableObject? Current { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsShellUpdateBanner), nameof(ShowsWindowUpdateBanner))]
+    [NotifyPropertyChangedFor(nameof(ShowsShellUpdateBanner), nameof(ShowsWindowUpdateBanner), nameof(ShowsWindowBackButton))]
     public partial RootScreen Screen { get; private set; }
 
     [ObservableProperty]
@@ -87,7 +87,8 @@ public sealed partial class RootViewModel(
     /// <summary>Non-null while playing. It stays until the player has fully closed (mpv destroyed), so its video window
     /// outlives mpv.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsUpdateBanner), nameof(ShowsShellUpdateBanner), nameof(ShowsWindowUpdateBanner))]
+    [NotifyPropertyChangedFor(nameof(ShowsUpdateBanner), nameof(ShowsShellUpdateBanner), nameof(ShowsWindowUpdateBanner),
+        nameof(ShowsWindowBackButton))]
     public partial PlayerViewModel? Player { get; private set; }
 
     /// <summary>The update banner; null when updates aren't checked (set once by <see cref="AppServices"/>).</summary>
@@ -163,7 +164,12 @@ public sealed partial class RootViewModel(
     /// <summary>Whether back does something (drives the rail's back button): close the player, or go back a page.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GoBackCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowsWindowBackButton))]
     public partial bool CanGoBack { get; private set; }
+
+    /// <summary>The window's own back button, for the screens without the rail (login, "Who's watching?"); the shell has
+    /// the rail's back button and the player its top bar's.</summary>
+    public bool ShowsWindowBackButton => CanGoBack && Player is null && Screen != RootScreen.Shell;
 
     public bool TryGoBack()
     {
