@@ -300,7 +300,7 @@
         <p:SeekBar Value="{Binding Progress}" Buffered="{Binding BufferedUntil}" Marks="{Binding Marks}"
                    x:Name="SeekBarControl" HoverCommand="{Binding SeekHoverCommand}"
                    DurationSeconds="{Binding DurationSeconds}" SeekCommand="{Binding SeekToCommand}" />
-        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto">
           <Button Grid.Column="0" Classes="player" Command="{Binding TogglePauseCommand}" ToolTip.Tip="Play/pause (Space)">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconPlay}" IsVisible="{Binding IsPaused}" />
@@ -351,7 +351,12 @@
               </Flyout>
             </Button.Flyout>
           </Button>
-          <Button Grid.Column="9" Classes="player" Command="{Binding ToggleMuteCommand}" ToolTip.Tip="Mute (M)">
+          <!-- Night mode: levels loud and quiet passages; the moon turns the accent colour while on. -->
+          <Button x:Name="NightModeButton" Grid.Column="9" Classes="player" Classes.pinned="{Binding IsNightMode}"
+                  Command="{Binding ToggleNightModeCommand}" ToolTip.Tip="Night mode (N)">
+            <Path Classes="icon" Data="{StaticResource IconNightMode}" />
+          </Button>
+          <Button Grid.Column="10" Classes="player" Command="{Binding ToggleMuteCommand}" ToolTip.Tip="Mute (M)">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconVolume}" IsVisible="{Binding !IsMuted}" />
               <Path Classes="icon" Data="{StaticResource IconMute}" IsVisible="{Binding IsMuted}" />
@@ -359,11 +364,11 @@
           </Button>
           <!-- Above 100 is a software boost; the tick marks normal level. A drag sticks to it (Shift drags freely),
                a double-click resets to it, the wheel steps by 5: see the code-behind. -->
-          <Slider x:Name="VolumeSlider" Grid.Column="10" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}" Focusable="False"
+          <Slider x:Name="VolumeSlider" Grid.Column="11" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}" Focusable="False"
                   VerticalAlignment="Center" Ticks="100" TickPlacement="BottomRight"
                   ToolTip.Tip="{Binding Volume, StringFormat={}{0}% · double-click for 100%}"
                   Value="{Binding Volume, Mode=TwoWay}" Margin="4,0,12,0" />
-          <Button Grid.Column="11" Classes="player" Command="{Binding ToggleFullscreenCommand}" ToolTip.Tip="Fullscreen (F)">
+          <Button Grid.Column="12" Classes="player" Command="{Binding ToggleFullscreenCommand}" ToolTip.Tip="Fullscreen (F)">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconFullscreen}" IsVisible="{Binding !IsFullscreen}" />
               <Path Classes="icon" Data="{StaticResource IconExitFullscreen}" IsVisible="{Binding IsFullscreen}" />

@@ -10,12 +10,14 @@ namespace Matinee.App.Features.Player;
 public sealed record InfoLine(string Label, string Value);
 
 /// <summary>The playback info overlay's rows, from the player's numbers, its state (cache) and the version playing.
-/// Always the same rows in the same order; an unknown value is a dash.</summary>
+/// Always the same rows in the same order (but "Audio filter", there only while night mode is on); an unknown value is
+/// a dash.</summary>
 public static class PlaybackInfo
 {
     private const string Unknown = "—";
 
-    public static IReadOnlyList<InfoLine> Lines(PlaybackStats stats, PlayerState state, PlaybackSource source)
+    public static IReadOnlyList<InfoLine> Lines(PlaybackStats stats, PlayerState state, PlaybackSource source,
+        bool nightMode = false)
     {
         var hasVideo = stats.Width is not null || stats.VideoCodec is not null;
         return
@@ -33,6 +35,7 @@ public static class PlaybackInfo
                 : $"{stats.DroppedFrames ?? 0} dropped · {stats.DecoderDroppedFrames ?? 0} dropped by decoder · {stats.DelayedFrames ?? 0} delayed"),
             new("Audio", Join(AudioCodec(stats.AudioCodec), stats.AudioLayout is { Length: > 0 } layout ? layout : null,
                 stats.AudioChannels is { } ch and > 0 ? $"{ch} ch" : null)),
+            .. (nightMode ? [new InfoLine("Audio filter", "Night mode")] : Array.Empty<InfoLine>()),
             new("Bitrate", Bitrate(stats, source)),
             new("Cache", Cache(state)),
             new("Speed", PlaybackSpeed.Label(state.Speed)),

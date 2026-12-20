@@ -87,6 +87,10 @@ public interface IPlayer : IAsyncDisposable
     /// across files: a new player starts at normal speed.</summary>
     void SetSpeed(double speed);
 
+    /// <summary>Night mode: a filter that levels loud and quiet passages, on or off. Kept across files: a new player
+    /// starts with it off.</summary>
+    void SetNightMode(bool on);
+
     void SelectAudio(int? serverIndex);
 
     /// <summary>mpv <c>sub-delay</c>: positive shows subtitles later. Reset to 0 for every new file.</summary>

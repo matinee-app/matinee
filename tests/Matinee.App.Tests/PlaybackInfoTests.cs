@@ -17,8 +17,20 @@ public class PlaybackInfoTests
         AudioCodec = "eac3", AudioChannels = 6, AudioLayout = "5.1", VideoBitrate = 18_200_000, AudioBitrate = 640_000,
     };
 
-    private static Dictionary<string, string> Lines(PlaybackStats stats, PlayerState? state = null, PlaybackSource? source = null) =>
-        PlaybackInfo.Lines(stats, state ?? PlayerState.Initial, source ?? Source()).ToDictionary(l => l.Label, l => l.Value);
+    private static Dictionary<string, string> Lines(PlaybackStats stats, PlayerState? state = null, PlaybackSource? source = null,
+        bool nightMode = false) =>
+        PlaybackInfo.Lines(stats, state ?? PlayerState.Initial, source ?? Source(), nightMode).ToDictionary(l => l.Label, l => l.Value);
+
+    [Fact]
+    public void AudioFilterRowOnlyWhileNightModeIsOn()
+    {
+        Assert.DoesNotContain("Audio filter", Lines(Hevc4K).Keys);
+
+        var lines = Lines(Hevc4K, nightMode: true);
+
+        Assert.Equal("Night mode", lines["Audio filter"]);
+        Assert.Equal(["Audio", "Audio filter", "Bitrate"], lines.Keys.SkipWhile(k => k != "Audio").Take(3));
+    }
 
     [Fact]
     public void FullStatsReadAsLines()

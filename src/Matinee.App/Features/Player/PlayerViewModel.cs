@@ -160,7 +160,9 @@ public sealed partial class PlayerViewModel : ObservableObject
         _session.Finished += () => PendingClose = CloseCoreAsync(null);
         _session.Failed += message => PendingClose = CloseCoreAsync(message);
         player.StateChanged += OnStateChanged;
-        player.SetVolume(_settings.Load().Volume);
+        var saved = _settings.Load();
+        player.SetVolume(saved.Volume);
+        ApplyNightMode(saved.NightMode);
         try
         {
             await _session.StartAsync(_request, CancellationToken.None);
@@ -243,6 +245,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             case PlayerCommand.SpeedDown: StepSpeed(-1); break;
             case PlayerCommand.SpeedUp: StepSpeed(1); break;
             case PlayerCommand.SpeedReset: ResetSpeed(); break;
+            case PlayerCommand.ToggleNightMode: ToggleNightMode(); break;
         }
     }
 
@@ -321,7 +324,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         var player = _player;
         if (player is null || Volatile.Read(ref _infoSource) is not { } source || IsLoading) return null;
-        return PlaybackInfo.Lines(player.ReadStats(), player.State, source);
+        return PlaybackInfo.Lines(player.ReadStats(), player.State, source, Volatile.Read(ref _nightModeForInfo));
     }
 
     [RelayCommand]
@@ -396,7 +399,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (_session is not null) await _session.StopAsync();
         if (_player is not null)
         {
-            await SaveVolumeAsync(_player.State.Volume);
+            await SavePlayerSettingsAsync(_player.State.Volume, IsNightMode);
             _player.StateChanged -= OnStateChanged;
             await _player.DisposeAsync();
         }
@@ -404,17 +407,19 @@ public sealed partial class PlayerViewModel : ObservableObject
         Closed?.Invoke();
     }
 
-    private async Task SaveVolumeAsync(int volume)
+    /// <summary>The volume and night mode, as they are now, for the next playback.</summary>
+    private async Task SavePlayerSettingsAsync(int volume, bool nightMode)
     {
         try
         {
-            // Only the volume changes: a setting changed elsewhere meanwhile is kept.
-            if (_settings.Load().Volume != volume)
-                await _settings.UpdateAsync(s => s with { Volume = volume }, CancellationToken.None);
+            // Only these change: a setting changed elsewhere meanwhile is kept.
+            var current = _settings.Load();
+            if (current.Volume != volume || current.NightMode != nightMode)
+                await _settings.UpdateAsync(s => s with { Volume = volume, NightMode = nightMode }, CancellationToken.None);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Next time starts at the old volume.
+            // Next time starts as before.
         }
     }
 

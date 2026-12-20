@@ -143,6 +143,33 @@ public sealed class MpvPlayerTests : IDisposable
     }
 
     [Fact]
+    public async Task NightModeSetsAndClearsTheFilter()
+    {
+        await using var player = CreatePlayer();
+        player.SetNightMode(true); // before the first file: the filter is an option, so it waits for the audio
+        await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
+        Assert.Contains("dynaudnorm", player.Handle.GetString("af"));
+        Assert.Contains("acompressor", player.Handle.GetString("af"));
+
+        player.SetNightMode(false);
+        Assert.DoesNotContain("dynaudnorm", player.Handle.GetString("af") ?? "");
+        Assert.DoesNotContain("acompressor", player.Handle.GetString("af") ?? "");
+    }
+
+    [Fact]
+    public async Task NightModeSurvivesTheNextLoad()
+    {
+        await using var player = CreatePlayer();
+        await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
+        player.SetNightMode(true);
+
+        await player.LoadAsync(Media(TimeSpan.FromSeconds(1)), CancellationToken.None).WaitAsync(Timeout);
+
+        Assert.Contains("dynaudnorm", player.Handle.GetString("af"));
+        await Wait.Until(() => !player.State.IsPaused, "playing through the filter");
+    }
+
+    [Fact]
     public async Task SpeedClampsToTheRange()
     {
         await using var player = CreatePlayer();

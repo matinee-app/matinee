@@ -297,4 +297,18 @@ public sealed class SettingsStoreTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_dir, "settings.json"), """{ "MaxResolution": 9 }""");
         Assert.Equal(Playback.MaxResolution.Any, new SettingsStore(_dir).Load().MaxResolution);
     }
+
+    [Fact]
+    public async Task NightModeRoundTripsAndIsSparse()
+    {
+        var store = new SettingsStore(_dir);
+        Assert.False(store.Load().NightMode);
+
+        await store.SaveAsync(AppSettings.Default with { SeekStepSeconds = 30 }, CancellationToken.None);
+        Assert.DoesNotContain("NightMode", await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json")));
+
+        await store.SaveAsync(AppSettings.Default with { NightMode = true }, CancellationToken.None);
+        Assert.True(new SettingsStore(_dir).Load().NightMode);
+        Assert.NotEqual(AppSettings.Default, new SettingsStore(_dir).Load());
+    }
 }

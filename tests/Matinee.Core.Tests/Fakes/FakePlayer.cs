@@ -59,6 +59,16 @@ public sealed class FakePlayer : IPlayer
 
     public void SetSpeed(double speed) => Emit(State with { Speed = PlaybackSpeed.Clamp(speed) });
 
+    /// <summary>The last night mode set (<see cref="NightModeSets"/> counts the calls).</summary>
+    public bool NightMode { get; private set; }
+    public int NightModeSets { get; private set; }
+
+    public void SetNightMode(bool on)
+    {
+        NightMode = on;
+        NightModeSets++;
+    }
+
     public void SelectAudio(int? serverIndex) => SelectedAudio = serverIndex;
 
     public void SelectSubtitle(int? serverIndex) => SelectedSubtitle = serverIndex;
