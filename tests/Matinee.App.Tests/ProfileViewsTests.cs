@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -193,4 +194,34 @@ public sealed class ProfileViewsTests
     [AvaloniaFact]
     public void TheViewLocatorMapsThePicker() =>
         Assert.IsType<ProfilePickerView>(ViewLocator.Create(new ProfilePickerViewModel(_profiles, new ProfilesRequest(false, null))));
+
+    [AvaloniaFact]
+    public void TheEditorsColorsFitOnOneRow()
+    {
+        var (window, picker) = Picker();
+        picker.AddCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var swatches = window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("swatch")).ToList();
+        Assert.Equal(Matinee.Core.Account.ProfilePalette.Colors.Count, swatches.Count);
+        Assert.Single(swatches.Select(b => Avalonia.VisualExtensions.TranslatePoint(b, new Avalonia.Point(0, 0), window)!.Value.Y).Distinct());
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ATileShowsOnlyItsRingWhenFocused()
+    {
+        var (window, _) = Picker();
+
+        // Every other control takes the theme's default focus rectangle (FocusAdorner null); a tile's own empty
+        // adorner replaces it, so its coloured ring is the only focus mark.
+        Assert.Null(Named<Button>(window, "ManageButton").FocusAdorner);
+        Assert.All(Tiles(window), tile =>
+        {
+            var adorner = Assert.IsAssignableFrom<Avalonia.Controls.ITemplate<Control>>(tile.FocusAdorner).Build();
+            Assert.Empty(adorner.GetLogicalChildren());
+            Assert.IsType<Panel>(adorner);
+        });
+        window.Close();
+    }
 }

@@ -262,6 +262,12 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="8" />
     <Setter Property="Cursor" Value="Hand" />
+    <!-- The ring is the focus mark; an empty adorner keeps the theme's rectangle off the tile. -->
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Panel />
+      </FocusAdornerTemplate>
+    </Setter>
   </Style>
   <Style Selector="Button.profileTile:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
@@ -280,7 +286,7 @@
   <!-- A colour swatch in the profile editor: a circle, ringed when selected. -->
   <Style Selector="Button.swatch">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Padding" Value="2" />
+    <Setter Property="Padding" Value="1" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.swatch:pointerover /template/ ContentPresenter">
