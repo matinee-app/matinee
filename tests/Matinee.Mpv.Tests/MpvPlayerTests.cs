@@ -149,9 +149,11 @@ public sealed class MpvPlayerTests : IDisposable
         player.SetNightMode(true); // before the first file: the filter is an option, so it waits for the audio
         await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
         Assert.Contains("dynaudnorm", player.Handle.GetString("af"));
+        Assert.Contains("acompressor", player.Handle.GetString("af"));
 
         player.SetNightMode(false);
         Assert.DoesNotContain("dynaudnorm", player.Handle.GetString("af") ?? "");
+        Assert.DoesNotContain("acompressor", player.Handle.GetString("af") ?? "");
     }
 
     [Fact]
