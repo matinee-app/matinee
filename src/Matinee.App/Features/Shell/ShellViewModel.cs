@@ -201,6 +201,10 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     /// <summary>After playback: reload the page underneath (resume positions, Next Up and watched marks changed).</summary>
     public void Refresh() => Pages.Current?.RetryCommand.Execute(null);
 
+    /// <summary>Ctrl+L: focuses the search box, text selected, when Search is the page on screen; otherwise nothing.</summary>
+    [RelayCommand]
+    private void FocusSearchBox() => (Pages.Current as SearchViewModel)?.RequestFocus();
+
     public bool TryGoBack()
     {
         if (!Pages.CanGoBack) return false;
