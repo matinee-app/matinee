@@ -144,6 +144,37 @@ public sealed class RootViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ProfilesOverShellKeepTheShellForRestore()
+    {
+        var shell = new ClosableShell();
+        var picker = new Login();
+        var root = new RootViewModel(_ => new Login(), () => shell, TimeProvider.System, _ => picker);
+        root.ShowShell();
+
+        root.ShowProfilesOverShell(new Features.Profiles.ProfilesRequest(true, root.RestoreShell));
+        Assert.Same(picker, root.Current);
+        Assert.Equal(RootScreen.Profiles, root.Screen);
+        root.RestoreShell();
+
+        Assert.Same(shell, root.Current);
+        Assert.Equal(RootScreen.Shell, root.Screen);
+        Assert.Equal(0, shell.Closed);
+    }
+
+    [Fact]
+    public void ShowProfilesClosesTheShell()
+    {
+        var shell = new ClosableShell();
+        var root = new RootViewModel(_ => new Login(), () => shell, TimeProvider.System, _ => new Login());
+        root.ShowShell();
+
+        root.ShowProfiles(new Features.Profiles.ProfilesRequest(false, null));
+
+        Assert.Equal(1, shell.Closed);
+        Assert.Equal(RootScreen.Profiles, root.Screen);
+    }
+
+    [Fact]
     public void ShowShellAfterLoginOverShellClosesTheHeldShell()
     {
         var shells = new List<ClosableShell>();

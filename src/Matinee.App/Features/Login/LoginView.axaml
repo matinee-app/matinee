@@ -56,6 +56,10 @@
         <Button Classes="textAction" HorizontalAlignment="Center" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}">
           <TextBlock Classes="caption" Text="Cancel" />
         </Button>
+        <Button Classes="textAction" HorizontalAlignment="Center" Command="{Binding SwitchProfileCommand}"
+                IsVisible="{Binding CanSwitchProfile}">
+          <TextBlock Classes="caption" Text="Switch profile" />
+        </Button>
       </StackPanel>
 
       <!-- Step 2: credentials -->
@@ -75,6 +79,10 @@
                 IsVisible="{Binding IsQuickConnectAvailable}" />
         <Button Classes="textAction" HorizontalAlignment="Center" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}">
           <TextBlock Classes="caption" Text="Cancel" />
+        </Button>
+        <Button Classes="textAction" HorizontalAlignment="Center" Command="{Binding SwitchProfileCommand}"
+                IsVisible="{Binding CanSwitchProfile}">
+          <TextBlock Classes="caption" Text="Switch profile" />
         </Button>
       </StackPanel>
 
