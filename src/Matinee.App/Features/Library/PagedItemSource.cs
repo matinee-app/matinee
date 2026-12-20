@@ -43,6 +43,15 @@ public sealed class PagedItemSource(
         }
     }
 
+    /// <summary>The item if its page is already here, else null; unlike <see cref="Get"/> it starts no load.</summary>
+    public MediaItem? Cached(int index)
+    {
+        if (index < 0 || index >= Count) return null;
+        var page = index / pageSize;
+        lock (_gate)
+            return _pages.TryGetValue(page, out var items) && index - page * pageSize < items.Count ? items[index - page * pageSize] : null;
+    }
+
     /// <summary>The item, or null while its page loads (the first access starts the load) or when out of range.</summary>
     public MediaItem? Get(int index)
     {

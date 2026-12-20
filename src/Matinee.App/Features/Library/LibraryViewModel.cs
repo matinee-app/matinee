@@ -382,6 +382,63 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         return items;
     }
 
+    // ---- Random pick ----
+
+    /// <summary>A random index below the argument (tests replace it).</summary>
+    internal Func<int, int> NextIndex { get; init; } = Random.Shared.Next;
+
+    /// <summary>The position the last pick used; -1 for none yet. A reload of the same list (after Back) keeps it; a new
+    /// sort or filter starts over.</summary>
+    private int _lastPick = -1;
+
+    /// <summary>The grid has titles to pick from (it has loaded and isn't empty).</summary>
+    [ObservableProperty]
+    public partial bool CanRandomPick { get; private set; }
+
+    /// <summary>Opens the page of one title from the list as it's filtered now, never the position picked just before.
+    /// A loaded title costs nothing; otherwise the server is asked for that one position. If the list has shrunk
+    /// since it loaded, the pick is made again within the server's new count. A failure does nothing.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private async Task RandomPickAsync()
+    {
+        var source = Items;
+        if (source.Count == 0) return;
+        try
+        {
+            var index = Draw(source.Count);
+            var item = source.Cached(index);
+            if (item is null)
+            {
+                var page = await _fetch(Query, index, 1, Lifetime);
+                if (page.Items.Count == 0 && page.TotalCount > 0)
+                {
+                    index = Draw(page.TotalCount);
+                    page = await _fetch(Query, index, 1, Lifetime);
+                }
+                item = page.Items.Count > 0 ? page.Items[0] : null;
+            }
+            if (item is null || source != Items || Lifetime.IsCancellationRequested) return; // gone, or the list changed
+            _lastPick = index;
+            _shell.Open(item);
+        }
+        catch (Jellyfin.AuthExpiredException e)
+        {
+            await Context.Guard.RunAsync(() => Task.FromException(e));
+        }
+        catch (Exception)
+        {
+            // Nothing to show: the grid is still there to pick from by hand.
+        }
+    }
+
+    private int Draw(int count)
+    {
+        if (count == 1) return 0;
+        if (_lastPick < 0 || _lastPick >= count) return NextIndex(count);
+        var index = NextIndex(count - 1);
+        return index >= _lastPick ? index + 1 : index;
+    }
+
     // ---- A–Z ----
 
     /// <summary>The jump bar: "#" (digits and symbols) and A–Z.</summary>
@@ -430,6 +487,7 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         OnPropertyChanged(nameof(FilterCount));
         OnPropertyChanged(nameof(HasFilters));
         _fromTop = true; // a different list: its old scroll position means nothing
+        _lastPick = -1; // and its positions are new
         ReloadAsync().Forget();
     }
 
@@ -503,6 +561,7 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         Rows.Clear();
         _columns = 0;
         IsEmpty = false;
+        CanRandomPick = false;
         try
         {
             await source.InitializeAsync(_queryLifetime.Token);
@@ -513,6 +572,7 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         }
         if (source != Items) return; // a newer query took over while this one loaded
         IsEmpty = source.Count == 0;
+        CanRandomPick = !IsEmpty;
         Reflow();
         if (restoreTo > 0 && !IsEmpty) RestoreScroll?.Invoke(restoreTo);
     }

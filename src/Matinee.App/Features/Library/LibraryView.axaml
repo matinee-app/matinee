@@ -84,6 +84,14 @@
         <shell:ItemToggles DataContext="{Binding UserState}" VerticalAlignment="Center"
                            IsVisible="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).UserState,
                                        Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <!-- Opens one title from the list as filtered now; Back and press again for another. -->
+        <Button Classes="quiet" Command="{Binding RandomPickCommand}" IsEnabled="{Binding CanRandomPick}" VerticalAlignment="Center"
+                ToolTip.Tip="Open a random title from this list">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Classes="toolbar" Data="{StaticResource IconDice}" />
+            <TextBlock Text="Random pick" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
         <!-- A collection plays as a queue: its list as sorted and filtered, shows expanded into their episodes. -->
         <Button Classes="quiet" Command="{Binding PlayAllCommand}" IsVisible="{Binding CanPlayAll}" VerticalAlignment="Center"
                 ToolTip.Tip="Play everything in this list, in order">
