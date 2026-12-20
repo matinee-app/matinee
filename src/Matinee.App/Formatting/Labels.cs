@@ -101,14 +101,12 @@ public static class Labels
             FileSize(version.Size),
         }.Where(p => !string.IsNullOrEmpty(p)));
 
-    // By width first, so wide (scope) frames still read as the resolution people know them by.
-    private static string? Resolution(int? width, int? height) => (width, height) switch
+    // By width first (MediaVersions.NominalHeight), so wide (scope) frames still read as the resolution people know them by.
+    private static string? Resolution(int? width, int? height) => Matinee.Core.Playback.MediaVersions.NominalHeight(width, height) switch
     {
-        ( >= 3200, _) => "4K",
-        ( >= 1800, _) => "1080p",
-        ( >= 1200, _) => "720p",
-        (_, { } h and > 0) => $"{h}p",
-        _ => null,
+        2160 => "4K",
+        { } h => $"{h}p",
+        null => null,
     };
 
     internal static string? DynamicRange(string? range) => range switch
