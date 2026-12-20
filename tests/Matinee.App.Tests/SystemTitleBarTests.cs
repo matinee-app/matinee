@@ -3,7 +3,9 @@ using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Matinee.App.Features.Player;
+using Matinee.App.Navigation;
 
 namespace Matinee.App.Tests;
 
@@ -51,12 +53,55 @@ public sealed class SystemTitleBarTests
 
             var back = Named<Button>(window, "RailBackButton");
             Assert.True(back.IsVisible);
+            Assert.False(Named<Button>(window, "WindowBackButton").IsVisible); // the shell has the rail's
             back.Command!.Execute(back.CommandParameter);
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(f.Root.CanGoBack);
             Assert.False(back.IsVisible);
         }
+    }
+
+    /// <summary>A screen without the rail (login, "Who's watching?") with a back of its own.</summary>
+    private sealed class RailLessScreen(bool canGoBack) : ObservableObject, IBackNavigable
+    {
+        public int WentBack;
+        public bool CanGoBack => canGoBack;
+        public bool TryGoBack()
+        {
+            if (!canGoBack) return false;
+            WentBack++;
+            return true;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ScreensWithoutTheRailHaveABackButtonWhenTheyCanGoBack(bool canGoBack)
+    {
+        var screen = new RailLessScreen(canGoBack);
+        var root = new RootViewModel(_ => screen, () => new RailLessScreen(false), TimeProvider.System, _ => screen);
+        var window = new MainWindow { DataContext = root };
+        window.Show();
+
+        foreach (var show in new Action[]
+        {
+            () => root.ShowProfiles(new Features.Profiles.ProfilesRequest(Manage: true, Back: null)),
+            () => root.ShowLogin(new Features.Login.LoginRequest(null, null)),
+        })
+        {
+            show();
+            Dispatcher.UIThread.RunJobs();
+
+            var back = Named<Button>(window, "WindowBackButton");
+            Assert.Equal(canGoBack, back.IsVisible);
+            if (!canGoBack) continue;
+            var before = screen.WentBack;
+            back.Command!.Execute(back.CommandParameter);
+            Assert.Equal(before + 1, screen.WentBack);
+        }
+        window.Close();
     }
 
     [AvaloniaTheory]

@@ -9,12 +9,22 @@
         Width="1280" Height="800" MinWidth="720" MinHeight="480"
         Background="{DynamicResource BgBrush}">
   <!-- The system draws the title bar; the window title says what's playing (MainWindow.axaml.cs). Back is at the top of
-       the rail and in the player's top bar. -->
+       the rail, in the player's top bar, and top left on the screens without the rail (WindowBackButton). -->
   <Grid RowDefinitions="Auto,*">
 
     <!-- The shell (or login) stays in the tree under the player, hidden, so its pages keep their state. -->
     <ContentControl x:Name="ShellHost" Grid.Row="1" Content="{Binding Current}"
                     IsVisible="{Binding Player, Converter={x:Static ObjectConverters.IsNull}}" />
+
+    <!-- Back on the screens without the rail (login over the shell, "Who's watching?", its editor): where the rail's
+         back button would be. -->
+    <Button x:Name="WindowBackButton" Grid.Row="1" Classes="rail" ToolTip.Tip="Back (Esc)"
+            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,12,0,0"
+            Command="{Binding GoBackCommand}" IsVisible="{Binding ShowsWindowBackButton}">
+      <Grid Width="72" Height="48">
+        <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconBack}" />
+      </Grid>
+    </Button>
 
     <!-- The player: the video window (mpv); its controls are a separate overlay window placed over this area. -->
     <ContentControl x:Name="PlayerHost" Grid.Row="1" Content="{Binding Player}"
