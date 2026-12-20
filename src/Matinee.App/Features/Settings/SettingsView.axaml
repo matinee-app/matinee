@@ -451,25 +451,27 @@
               <StackPanel Spacing="12">
                 <TextBlock Classes="title" Text="Home" />
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding HomeLayout.Owner}" />
-                <ItemsControl ItemsSource="{Binding HomeLayout.Rows}">
+                <!-- Drag a row by its grip, or Alt+Up/Down on it (HomeRowDrag). -->
+                <ItemsControl x:Name="HomeRowsList" ItemsSource="{Binding HomeLayout.Rows}">
                   <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:HomeRowSetting">
-                      <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                          <Button Classes="quiet" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up"
-                                  AutomationProperties.Name="{Binding Title, StringFormat='Move {0} up'}">
-                            <Path Classes="toolbar" Data="{StaticResource IconSortUp}" />
-                          </Button>
-                          <Button Classes="quiet" Command="{Binding MoveDownCommand}" ToolTip.Tip="Move down"
-                                  AutomationProperties.Name="{Binding Title, StringFormat='Move {0} down'}">
-                            <Path Classes="toolbar" Data="{StaticResource IconSortDown}" />
-                          </Button>
-                        </StackPanel>
-                        <CheckBox VerticalAlignment="Center" Content="{Binding Title}" IsChecked="{Binding Visible}" />
-                      </DockPanel>
+                      <Panel>
+                        <Grid ColumnDefinitions="Auto,*" Margin="0,2">
+                          <Border Classes="grip" Background="Transparent" Padding="4,6" Margin="0,0,8,0" Cursor="SizeNorthSouth"
+                                  ToolTip.Tip="Drag, or Alt+↑/↓">
+                            <Path Classes="toolbar" Data="M6,8 H18 M6,12 H18 M6,16 H18" />
+                          </Border>
+                          <CheckBox Grid.Column="1" VerticalAlignment="Center" Content="{Binding Title}" IsChecked="{Binding Visible}" />
+                        </Grid>
+                        <!-- The drop mark: the gap a dragged row would land in. -->
+                        <Border Height="2" VerticalAlignment="Top" Background="{DynamicResource AccentBrush}"
+                                IsHitTestVisible="False" IsVisible="{Binding DropAbove}" />
+                        <Border Height="2" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}"
+                                IsHitTestVisible="False" IsVisible="{Binding DropBelow}" />
+                      </Panel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>

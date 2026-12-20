@@ -59,20 +59,39 @@ public sealed partial class HomeLayoutSettings(
         foreach (var row in layout) Rows.Add(new HomeRowSetting(row.Row, row.Visible, this));
     }
 
-    internal void Move(HomeRowSetting row, int by)
+    /// <summary>Alt+↑/↓: moves <paramref name="row"/> one place (<paramref name="by"/> = -1 or 1) and saves; false at
+    /// the end of the list.</summary>
+    public bool MoveBy(HomeRowSetting row, int by)
     {
         var at = Rows.IndexOf(row);
         var to = at + by;
-        if (at < 0 || to < 0 || to >= Rows.Count) return;
+        if (at < 0 || to < 0 || to >= Rows.Count) return false;
         Rows.Move(at, to);
-        foreach (var r in Rows) r.RefreshMoves();
+        Save();
+        return true;
+    }
+
+    /// <summary>A drop: puts <paramref name="row"/> into the gap before row <paramref name="gap"/> (0 = above the first,
+    /// <see cref="Rows"/>.Count = below the last) and saves. A drop on its own place saves nothing.</summary>
+    public void MoveToInsertion(HomeRowSetting row, int gap)
+    {
+        var at = Rows.IndexOf(row);
+        if (at < 0) return;
+        var to = Math.Clamp(gap > at ? gap - 1 : gap, 0, Rows.Count - 1);
+        if (to == at) return;
+        Rows.Move(at, to);
         Save();
     }
 
-    internal bool CanMove(HomeRowSetting row, int by)
+    /// <summary>While a row is dragged over the list: marks the gap it would land in (see
+    /// <see cref="MoveToInsertion"/>); null clears the mark.</summary>
+    public void ShowDropAt(int? gap)
     {
-        var to = Rows.IndexOf(row) + by;
-        return Rows.Contains(row) && to >= 0 && to < Rows.Count;
+        for (var i = 0; i < Rows.Count; i++)
+        {
+            Rows[i].DropAbove = gap == i;
+            Rows[i].DropBelow = gap == Rows.Count && i == Rows.Count - 1;
+        }
     }
 
     internal void Save()
@@ -82,7 +101,7 @@ public sealed partial class HomeLayoutSettings(
     }
 }
 
-/// <summary>One row in Settings › Home: shown or not, and its up/down buttons.</summary>
+/// <summary>One row in Settings › Home: shown or not, and the drop mark while another row is dragged over it.</summary>
 public sealed partial class HomeRowSetting : ObservableObject
 {
     private readonly HomeLayoutSettings _owner;
@@ -109,19 +128,8 @@ public sealed partial class HomeRowSetting : ObservableObject
         if (_ready) _owner.Save();
     }
 
-    [RelayCommand(CanExecute = nameof(CanMoveUp))]
-    private void MoveUp() => _owner.Move(this, -1);
+    /// <summary>The drop mark: a line above this row (the gap before it) or, on the last row, below it.</summary>
+    [ObservableProperty] public partial bool DropAbove { get; set; }
 
-    private bool CanMoveUp() => _owner.CanMove(this, -1);
-
-    [RelayCommand(CanExecute = nameof(CanMoveDown))]
-    private void MoveDown() => _owner.Move(this, 1);
-
-    private bool CanMoveDown() => _owner.CanMove(this, 1);
-
-    internal void RefreshMoves()
-    {
-        MoveUpCommand.NotifyCanExecuteChanged();
-        MoveDownCommand.NotifyCanExecuteChanged();
-    }
+    [ObservableProperty] public partial bool DropBelow { get; set; }
 }

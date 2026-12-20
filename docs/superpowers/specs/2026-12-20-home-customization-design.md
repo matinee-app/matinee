@@ -29,7 +29,7 @@ favorites rows. Nothing new is needed on the Jellyfin side: the library grid's F
 
 ## Non-goals
 
-- No "Edit Home" mode on the Home page itself, and no drag and drop.
+- No "Edit Home" mode on the Home page itself (rows are dragged in Settings › Home only).
 - No new row kinds beyond favorites (no genre rows, no "because you watched").
 - No per-row item counts, card shapes or sorting options.
 - No syncing the layout to the server (Jellyfin's display preferences are not used).
@@ -107,8 +107,11 @@ JSON members are ignored.
 - A new category **Home**, in the **Personal settings** group (after the existing personal categories).
 - At the top: "Rows on Home for &lt;server name&gt; · &lt;user name&gt;" — it edits the signed-in account's layout, the one Home
   shows. Other servers' layouts are edited after switching to them.
-- A list of every available row in layout order. Each row: a checkbox (shown on Home) with the row's title, and up/down
-  buttons (disabled at the ends). Keyboard reachable like the rest of Settings.
+- A list of every available row in layout order. Each row: a grip, then a checkbox (shown on Home) with the row's title.
+- **Reordering** (changed after the first build, the user's call): drag a row by its grip; a line marks the gap it will
+  land in. From the keyboard, Alt+↑/↓ on a row moves it one place, and focus stays on the moved row so repeated presses
+  keep moving the same one. No per-row up/down buttons: the user found that a quick second click landed on the row that
+  had just slid under the pointer and moved that one instead.
 - **Reset to default** under the list.
 - Each change saves at once, like the other categories (no Save button).
 - The list needs the libraries: it uses the shell's cached library list (the same one Home uses). While it loads the list
