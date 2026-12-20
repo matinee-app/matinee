@@ -54,7 +54,8 @@ public sealed class ShellFixture : IDisposable
             new UserDataHub(Server),
             new CollectionIndex(Server),
             new GridStateStore(_dir.Path),
-            RecentSearches: new RecentSearchStore(_dir.Path));
+            RecentSearches: new RecentSearchStore(_dir.Path),
+            HomeLayout: new HomeLayoutStore(_dir.Path));
     }
 
     public static MediaItem Item(string id, MediaItemKind kind = MediaItemKind.Movie, TimeSpan? resume = null, string? seriesId = null) =>
@@ -69,6 +70,7 @@ public sealed class ShellFixture : IDisposable
     {
         Context.Grids.Flush(TimeSpan.FromSeconds(5)); // a queued grid write must not hold a file in the folder
         Context.RecentSearches?.Flush(TimeSpan.FromSeconds(5));
+        Context.HomeLayout?.Flush(TimeSpan.FromSeconds(5));
         _dir.Dispose();
     }
 }

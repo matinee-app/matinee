@@ -3,75 +3,98 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Matinee.App.Features.Cards;
 using Matinee.App.Features.Shell;
 using Matinee.Core;
+using Matinee.Core.Settings;
 
 namespace Matinee.App.Features.Home;
 
-public sealed record HomeRow(string Title, IReadOnlyList<MediaCardViewModel> Items);
+/// <summary>One row on Home: its layout id (see <see cref="HomeLayout"/>), title, card shape and cards.</summary>
+public sealed record HomeRow(string Id, string Title, CardShape Shape, IReadOnlyList<MediaCardViewModel> Items)
+{
+    public bool IsLandscape => Shape == CardShape.Landscape;
+}
 
-/// <summary>Next Up, Continue Watching, then "Recently added" per library. All requests start together; empty rows
-/// are hidden.</summary>
+/// <summary>The rows the account's layout shows (<see cref="HomeLayoutStore"/>), in its order: by default Next Up,
+/// Continue Watching, then "Recently added" per library. Only shown rows are requested, all together; empty rows are
+/// hidden.</summary>
 public sealed partial class HomeViewModel(ShellContext context, ShellViewModel shell) : ServerPageViewModel(context)
 {
-    private const int NextUpLimit = 12, ResumeLimit = 12, LatestLimit = 16;
+    private const int NextUpLimit = 12, ResumeLimit = 12, LatestLimit = 16, FavoritesLimit = 16;
 
-    public ObservableCollection<MediaCardViewModel> NextUp { get; } = [];
-    public ObservableCollection<MediaCardViewModel> ContinueWatching { get; } = [];
-    public ObservableCollection<HomeRow> RecentlyAdded { get; } = [];
+    private static readonly LibraryQuery FavoritesQuery =
+        LibraryQuery.Default with { Sort = LibrarySort.DateAdded, Descending = true, FavoritesOnly = true };
 
-    protected override IEnumerable<MediaCardViewModel> Cards => NextUp.Concat(ContinueWatching).Concat(RecentlyAdded.SelectMany(r => r.Items));
+    public ObservableCollection<HomeRow> Rows { get; } = [];
 
+    protected override IEnumerable<MediaCardViewModel> Cards => Rows.SelectMany(r => r.Items);
+
+    /// <summary>Loaded, and the layout shows no row at all: Home says where to choose some.</summary>
     [ObservableProperty]
-    public partial bool HasNextUp { get; private set; }
+    public partial bool IsEmpty { get; private set; }
 
-    [ObservableProperty]
-    public partial bool HasContinueWatching { get; private set; }
+    /// <summary>The layout the rows were built from, every row of it, shown or not.</summary>
+    internal IReadOnlyList<HomeLayoutRow> Layout { get; private set; } = [];
 
-    private long _loadedAt = -1;
+    private long _loadedAt = -1, _layoutAt = -1;
 
-    /// <summary>Next Up and Continue Watching depend on watched state: after any change since the last load, coming back
-    /// reloads.</summary>
+    private HomeLayoutStore? Store => Context.HomeLayout;
+
+    /// <summary>Next Up and Continue Watching depend on watched state, and every row on the layout: after a change to
+    /// either since the last load, coming back reloads.</summary>
     protected internal override void OnRevealed()
     {
-        if (Context.UserData.Version != _loadedAt) RetryCommand.Execute(null);
+        if (Context.UserData.Version != _loadedAt || (Store?.Version ?? 0) != _layoutAt) RetryCommand.Execute(null);
     }
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
         _loadedAt = Context.UserData.Version; // a change while loading still counts as unseen
-        var nextUp = Server.GetNextUpAsync(NextUpLimit, ct);
-        var resume = Server.GetResumeAsync(ResumeLimit, ct);
-        // Recently added starts as soon as the libraries arrive, without waiting for Next Up or Resume.
-        var latest = LatestAsync(ct);
+        _layoutAt = Store?.Version ?? 0;
+        var saved = Store?.Load() ?? [];
+        // Next Up and Continue Watching don't need the libraries: decide them now so they start at once.
+        var fixedRows = HomeLayout.Resolve(HomeLayout.Available([]), saved);
+        bool Shown(HomeRowKind kind) => fixedRows.Any(r => r.Row.Kind == kind && r.Visible);
+        var nextUp = Shown(HomeRowKind.NextUp) ? Server.GetNextUpAsync(NextUpLimit, ct) : None();
+        var resume = Shown(HomeRowKind.ContinueWatching) ? Server.GetResumeAsync(ResumeLimit, ct) : None();
+        // The library rows start as soon as the libraries arrive, without waiting for Next Up or Resume.
+        var libraryRows = LibraryRowsAsync(saved, ct);
         // Awaited together: when one fails, the others are still observed (an unobserved fault would surface later as a
         // stray "Something went wrong." notice).
-        await Task.WhenAll(nextUp, resume, latest);
+        await Task.WhenAll(nextUp, resume, libraryRows);
 
+        var (layout, items) = await libraryRows;
         var nextUpItems = await nextUp;
-        Replace(NextUp, nextUpItems.Select(i => new MediaCardViewModel(i, CardShape.Landscape, shell)));
-        // Jellyfin lists a partly watched episode in both rows; Next Up already shows it.
+        // Jellyfin lists a partly watched episode in both rows; Next Up already shows it (when it's shown at all).
         var inNextUp = nextUpItems.Select(i => i.Id).ToHashSet();
-        Replace(ContinueWatching, (await resume).Where(i => !inNextUp.Contains(i.Id))
-            .Select(i => new MediaCardViewModel(i, CardShape.Landscape, shell)));
-        Replace(RecentlyAdded, (await latest)
-            .Where(t => t.items.Count > 0)
-            .Select(t => new HomeRow($"Recently added in {t.library.Name}",
-                t.items.Select(i => new MediaCardViewModel(i, CardShape.Poster, shell)).ToList())));
-        HasNextUp = NextUp.Count > 0;
-        HasContinueWatching = ContinueWatching.Count > 0;
+        items[HomeLayout.NextUpId] = nextUpItems;
+        items[HomeLayout.ContinueWatchingId] = [.. (await resume).Where(i => !inNextUp.Contains(i.Id))];
+
+        Layout = layout;
+        Rows.Clear();
+        foreach (var row in layout.Where(r => r.Visible))
+        {
+            if (!items.TryGetValue(row.Row.Id, out var found) || found.Count == 0) continue;
+            var shape = row.Row.Kind is HomeRowKind.NextUp or HomeRowKind.ContinueWatching ? CardShape.Landscape : CardShape.Poster;
+            Rows.Add(new HomeRow(row.Row.Id, row.Row.Title, shape, [.. found.Select(i => new MediaCardViewModel(i, shape, shell))]));
+        }
+        IsEmpty = !layout.Any(r => r.Visible);
     }
 
-    /// <summary>Each library's recently added items, in rail order.</summary>
-    private async Task<(MediaLibrary library, IReadOnlyList<MediaItem> items)[]> LatestAsync(CancellationToken ct)
+    private static Task<IReadOnlyList<MediaItem>> None() => Task.FromResult<IReadOnlyList<MediaItem>>([]);
+
+    /// <summary>The whole layout over the server's libraries, and the items of each shown library row.</summary>
+    private async Task<(IReadOnlyList<HomeLayoutRow> layout, Dictionary<string, IReadOnlyList<MediaItem>> items)> LibraryRowsAsync(
+        IReadOnlyList<HomeRowChoice> saved, CancellationToken ct)
     {
         var libraries = await shell.GetLibrariesAsync(ct);
-        // Collections get no row: it would cost a request at every start for little use.
-        return await Task.WhenAll(libraries.Where(l => l.Kind != LibraryKind.Collections).Select(async library =>
-            (library, await Server.GetLatestAsync(library.Id, LatestLimit, ct))));
+        var layout = HomeLayout.Resolve(HomeLayout.Available(libraries), saved);
+        var fetched = await Task.WhenAll(layout
+            .Where(r => r.Visible && r.Row.Library is not null)
+            .Select(async r => (r.Row.Id, items: await FetchAsync(r.Row, r.Row.Library!, ct))));
+        return (layout, fetched.ToDictionary(f => f.Id, f => f.items, StringComparer.Ordinal));
     }
 
-    private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> items)
-    {
-        target.Clear();
-        foreach (var item in items) target.Add(item);
-    }
+    private async Task<IReadOnlyList<MediaItem>> FetchAsync(HomeRowSpec row, MediaLibrary library, CancellationToken ct) =>
+        row.Kind == HomeRowKind.Favorites
+            ? (await Server.GetLibraryItemsAsync(library, FavoritesQuery, 0, FavoritesLimit, ct)).Items
+            : await Server.GetLatestAsync(library.Id, LatestLimit, ct);
 }

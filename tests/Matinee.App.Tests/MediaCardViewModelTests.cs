@@ -116,7 +116,7 @@ public sealed class MediaCardViewModelTests : IDisposable
 
         await _f.Context.UserData.SetPlayedAsync(ShellFixture.Item("ep-1", MediaItemKind.Episode), true);
 
-        Assert.True(home.NextUp.Single().Played);
+        Assert.True(home.NextUp().Single().Played);
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class MediaCardViewModelTests : IDisposable
         var home = new HomeViewModel(_f.Context, shell);
         shell.Pages.Push(home);
         await home.CurrentLoad!;
-        var card = home.NextUp.Single();
+        var card = home.NextUp().Single();
 
         shell.Pages.Clear();
         await _f.Context.UserData.SetPlayedAsync(ShellFixture.Item("ep-1", MediaItemKind.Episode), true);
@@ -143,7 +143,7 @@ public sealed class MediaCardViewModelTests : IDisposable
         var shell = new ShellViewModel(_f.Context);
         var home = new HomeViewModel(_f.Context, shell);
         await home.OnNavigatedToAsync(CancellationToken.None);
-        var card = home.NextUp.Single();
+        var card = home.NextUp().Single();
 
         await card.ToggleWatchedCommand.ExecuteAsync(null);
 
