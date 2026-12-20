@@ -192,6 +192,15 @@ public sealed class MpvPlayer : IPlayer
     public void SetSpeed(double speed) =>
         TrySetProperty("speed", PlaybackSpeed.Clamp(speed).ToString("0.###", CultureInfo.InvariantCulture));
 
+    /// <summary>Night mode's audio filter: dynaudnorm with a 75 ms frame, a 25-frame window (about 2 s, so dialogue is
+    /// lifted quickly but a single bang isn't chased) and a 0.55 peak target, headroom for the volume boost above 100 %.
+    /// Labelled, so it reads as night mode in <c>af</c>.</summary>
+    internal const string NightModeFilter = "@night:dynaudnorm=f=75:g=25:p=0.55";
+
+    /// <summary>Sets the whole <c>af</c> list (Matinee sets no other filter), so turning it on twice adds it once. mpv
+    /// keeps <c>af</c> across files.</summary>
+    public void SetNightMode(bool on) => TrySetProperty("af", on ? NightModeFilter : "");
+
     public void SetSubtitleDelay(TimeSpan delay) => TrySetProperty("sub-delay", Seconds(delay));
 
     public void SetAudioDelay(TimeSpan delay) => TrySetProperty("audio-delay", Seconds(delay));
