@@ -19,6 +19,9 @@ public interface ICardActions
 
     /// <inheritdoc cref="SetPlayedAsync"/>
     Task SetFavoriteAsync(MediaItem item, bool favorite);
+
+    /// <summary>"Add to playlist" for the cards; null where cards don't offer it.</summary>
+    Features.Playlists.PlaylistActions? Playlists => null;
 }
 
 /// <summary>One card: a 2:3 poster or a 16:9 landscape tile with an optional progress bar. Watched and favorite follow
@@ -108,6 +111,34 @@ public sealed partial class MediaCardViewModel : ObservableObject
 
     [RelayCommand]
     private Task ToggleFavoriteAsync() => _actions.SetFavoriteAsync(Shown, !IsFavorite);
+
+    // ---- Add to playlist ----
+
+    /// <summary>Movies, shows, seasons, episodes and videos can go in a playlist; collections and playlists can't.</summary>
+    public bool CanAddToPlaylist => _actions.Playlists is not null &&
+        Item.Kind is MediaItemKind.Movie or MediaItemKind.Series or MediaItemKind.Season or MediaItemKind.Episode or MediaItemKind.Other;
+
+    /// <summary>The submenu: the playlists by name, then "New playlist…". Filled when the card's menu opens.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<Features.Playlists.PlaylistMenuEntry> PlaylistMenu { get; } = [];
+
+    /// <summary>Fills <see cref="PlaylistMenu"/>; when the list can't be had, only "New playlist…" is offered.</summary>
+    public async Task LoadPlaylistMenuAsync()
+    {
+        if (_actions.Playlists is not { } playlists) return;
+        IReadOnlyList<MediaItem> list;
+        try
+        {
+            list = await playlists.GetPlaylistsAsync();
+        }
+        catch (Exception)
+        {
+            list = []; // a menu can't show an error; an expired session is caught by the next page load
+        }
+        PlaylistMenu.Clear();
+        foreach (var playlist in list)
+            PlaylistMenu.Add(new(playlist.Name, new AsyncRelayCommand(() => playlists.AddAsync(playlist, Item))));
+        PlaylistMenu.Add(new("New playlist…", new AsyncRelayCommand(() => playlists.CreateWithAsync(Item))));
+    }
 
     public bool CanMarkWatchedUpToHere => _markWatchedUpToHere is not null;
 

@@ -277,6 +277,7 @@ public sealed partial class DetailsViewModel : ServerPageViewModel
         public Task PlayAsync(MediaItem item) => inner.PlayAsync(item);
         public Task SetPlayedAsync(MediaItem item, bool played) => inner.SetPlayedAsync(item, played);
         public Task SetFavoriteAsync(MediaItem item, bool favorite) => inner.SetFavoriteAsync(item, favorite);
+        public Playlists.PlaylistActions? Playlists => inner.Playlists;
     }
 
     private int _generation;

@@ -128,6 +128,7 @@ public sealed partial class SeasonViewModel(
     }
 
     Task ICardActions.PlayAsync(MediaItem item) => shell.PlayAsync(item);
+    Playlists.PlaylistActions? ICardActions.Playlists => ((ICardActions)shell).Playlists;
     Task ICardActions.SetPlayedAsync(MediaItem item, bool played) => shell.SetPlayedAsync(item, played);
     Task ICardActions.SetFavoriteAsync(MediaItem item, bool favorite) => shell.SetFavoriteAsync(item, favorite);
 

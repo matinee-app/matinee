@@ -57,6 +57,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     public ShellViewModel(ShellContext context)
     {
         _context = context;
+        _playlists = new Features.Playlists.PlaylistActions(context);
         Home = new RailItem("Home", "IconHome", () => new HomeViewModel(_context, this));
         Search = new RailItem("Search", "IconSearch", () => new SearchViewModel(_context, this));
         SettingsItem = new RailItem("Settings", "IconSettings", () => new SettingsViewModel(_context, _settingsMemory));
@@ -199,7 +200,15 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     }
 
     /// <summary>After playback: reload the page underneath (resume positions, Next Up and watched marks changed).</summary>
-    public void Refresh() => Pages.Current?.RetryCommand.Execute(null);
+    public void Refresh()
+    {
+        _playlists.Clear(); // a playlist made in another app shows in the card menus after a refresh
+        Pages.Current?.RetryCommand.Execute(null);
+    }
+
+    private readonly Features.Playlists.PlaylistActions _playlists;
+
+    Features.Playlists.PlaylistActions? ICardActions.Playlists => _playlists;
 
     /// <summary>Ctrl+L: focuses the search box, text selected, when Search is the page on screen; otherwise nothing.</summary>
     [RelayCommand]
