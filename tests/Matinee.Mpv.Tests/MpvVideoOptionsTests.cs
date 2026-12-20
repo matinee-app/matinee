@@ -33,6 +33,7 @@ public sealed class MpvVideoOptionsTests : IDisposable
     public async Task VideoOptionsSetAndSurviveTheNextLoad()
     {
         await using var player = CreatePlayer();
+        var initialAspect = player.Handle.GetString("video-aspect-override");
         player.SetAspectOverride("2.35:1"); // before the first file, as the player applies the saved fill screen
         player.SetFillScreen(true);
         player.SetDeinterlace(true);
@@ -47,7 +48,7 @@ public sealed class MpvVideoOptionsTests : IDisposable
         player.SetFillScreen(false);
         player.SetDeinterlace(false);
 
-        Assert.Equal(-1.0, player.Handle.GetDouble("video-aspect-override"));
+        Assert.Equal(initialAspect, player.Handle.GetString("video-aspect-override")); // auto is mpv's own default, not the deprecated -1
         Assert.Equal(0.0, player.Handle.GetDouble("panscan"));
         Assert.Equal("no", player.Handle.GetString("deinterlace"));
     }
@@ -57,7 +58,8 @@ public sealed class MpvVideoOptionsTests : IDisposable
     {
         await using var player = CreatePlayer();
         await player.LoadAsync(Media(video: true), CancellationToken.None).WaitAsync(Timeout);
-        await Wait.Until(() => player.ReadStats().Width is not null, "a decoded frame");
+        // video-params arrive before the first frame reaches the output; a frame rate estimate needs two shown frames.
+        await Wait.Until(() => player.ReadStats() is { Width: not null, Fps: not null }, "frames on the output");
         var path = Path.Combine(_dir, "frame.png");
 
         await player.SaveFrameAsync(path).WaitAsync(Timeout);

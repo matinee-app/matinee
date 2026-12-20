@@ -18,7 +18,9 @@ internal static class SettingsMembers
         && a.PreferSdr == b.PreferSdr
         && a.SubtitleScale.Equals(b.SubtitleScale)
         && a.SubtitleStyle == b.SubtitleStyle
-        && a.Volume == b.Volume;
+        && a.Volume == b.Volume
+        && a.NightMode == b.NightMode
+        && a.FillScreen == b.FillScreen;
 
     /// <summary>Whether <paramref name="a"/> and <paramref name="b"/> agree on every application member.</summary>
     public static bool SameApplication(AppSettings a, AppSettings b) =>
@@ -47,6 +49,8 @@ internal static class SettingsMembers
             SubtitleScale = p.SubtitleScale ?? s.SubtitleScale,
             SubtitleStyle = p.SubtitleStyle ?? s.SubtitleStyle,
             Volume = p.Volume ?? s.Volume,
+            NightMode = p.NightMode ?? s.NightMode,
+            FillScreen = p.FillScreen ?? s.FillScreen,
             HardwareDecoding = s.HardwareDecoding,
             IntroKeywords = s.IntroKeywords,
             OutroKeywords = s.OutroKeywords,
@@ -86,5 +90,7 @@ internal static class SettingsMembers
         SubtitleScale = updated.SubtitleScale.Equals(inherited.SubtitleScale) ? null : updated.SubtitleScale,
         SubtitleStyle = updated.SubtitleStyle == inherited.SubtitleStyle ? null : SubtitleStyleFile.Whole(updated.SubtitleStyle),
         Volume = updated.Volume == inherited.Volume ? null : updated.Volume,
+        NightMode = updated.NightMode == inherited.NightMode ? null : updated.NightMode,
+        FillScreen = updated.FillScreen == inherited.FillScreen ? null : updated.FillScreen,
     };
 }

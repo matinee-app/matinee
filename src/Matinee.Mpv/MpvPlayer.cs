@@ -206,7 +206,7 @@ public sealed class MpvPlayer : IPlayer
     /// keeps <c>af</c> across files.</summary>
     public void SetNightMode(bool on) => TrySetProperty("af", on ? NightModeFilter : "");
 
-    public void SetAspectOverride(string? ratio) => TrySetProperty("video-aspect-override", ratio ?? "-1");
+    public void SetAspectOverride(string? ratio) => TrySetProperty("video-aspect-override", ratio ?? "no"); // "no": the file's own (-1 is deprecated)
 
     public void SetFillScreen(bool on) => TrySetProperty("panscan", on ? "1" : "0");
 
