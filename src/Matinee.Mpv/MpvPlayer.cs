@@ -14,7 +14,7 @@ public sealed class MpvPlayer : IPlayer
 
     internal enum Prop : ulong
     {
-        TimePos = 1, Duration, CacheDuration, CacheTime, CacheSpeed, Pause, PausedForCache, Mute, EofReached, Volume,
+        TimePos = 1, Duration, CacheDuration, CacheTime, CacheSpeed, Pause, PausedForCache, Mute, EofReached, Volume, Speed,
     }
 
     private readonly MpvHandle _mpv;
@@ -131,6 +131,7 @@ public sealed class MpvPlayer : IPlayer
         _mpv.Observe((ulong)Prop.Mute, "mute", MpvFormat.Flag);
         _mpv.Observe((ulong)Prop.EofReached, "eof-reached", MpvFormat.Flag);
         _mpv.Observe((ulong)Prop.Volume, "volume", MpvFormat.Double);
+        _mpv.Observe((ulong)Prop.Speed, "speed", MpvFormat.Double);
     }
 
     public async Task LoadAsync(PlayerMedia media, CancellationToken ct)
@@ -187,6 +188,9 @@ public sealed class MpvPlayer : IPlayer
     public void SetVolume(int percent) => TrySetProperty("volume", Math.Clamp(percent, 0, PlayerVolume.Max).ToString(CultureInfo.InvariantCulture));
 
     public void SetMuted(bool muted) => TrySetProperty("mute", muted ? "yes" : "no");
+
+    public void SetSpeed(double speed) =>
+        TrySetProperty("speed", PlaybackSpeed.Clamp(speed).ToString("0.###", CultureInfo.InvariantCulture));
 
     public void SetSubtitleDelay(TimeSpan delay) => TrySetProperty("sub-delay", Seconds(delay));
 
@@ -395,6 +399,7 @@ public sealed class MpvPlayer : IPlayer
             Prop.PausedForCache => s with { IsBuffering = flag },
             Prop.Mute => s with { IsMuted = flag },
             Prop.Volume => s with { Volume = value is double v ? (int)Math.Round(v) : s.Volume },
+            Prop.Speed => s with { Speed = value is double sp && double.IsFinite(sp) ? sp : s.Speed },
             _ => s,
         };
     }

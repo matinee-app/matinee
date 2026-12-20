@@ -32,6 +32,7 @@ public class MpvStateTests
         Assert.False(MpvPlayer.Apply(Reset, MpvPlayer.Prop.Pause, false, previousFile: true).IsPaused);
         Assert.True(MpvPlayer.Apply(Reset, MpvPlayer.Prop.Mute, true, previousFile: true).IsMuted);
         Assert.Equal(40, MpvPlayer.Apply(Reset, MpvPlayer.Prop.Volume, 40.0, previousFile: true).Volume);
+        Assert.Equal(1.5, MpvPlayer.Apply(Reset, MpvPlayer.Prop.Speed, 1.5, previousFile: true).Speed);
     }
 
     [Fact]
