@@ -224,6 +224,21 @@ public sealed class ProfilesTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task TheProfileInUseSavesItsSettingsBeforeProfilesJsonHasIt()
+    {
+        // A first sign-in shows the shell before the new profile is written to profiles.json (and that write can fail).
+        var secrets = new InMemorySecretStore();
+        var (mate, _, _, _) = await SeedTwoProfilesAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        await services.ProfileService.SwitchToAsync(mate);
+        File.Delete(FilePath);
+
+        await services.Settings.UpdateAsync(s => s with { SubtitleScale = 1.5 }, CancellationToken.None);
+
+        Assert.Equal(1.5, services.Settings.Load().SubtitleScale);
+    }
+
+    [AvaloniaFact]
     public async Task AVolumeSaveForARemovedProfileDoesNotRecreateItsFolder()
     {
         var secrets = new InMemorySecretStore();

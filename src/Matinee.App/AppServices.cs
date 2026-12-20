@@ -180,7 +180,10 @@ public sealed class AppServices
             if (_profileId is not { } id) return _sharedSettings;
             if (_profileSettings is { } bound && bound.Id == id) return bound.Store;
             var store = _sharedSettings.ForProfile(Profiles.ProfileDirectory(id),
-                () => Profiles.Load().Profiles.Any(p => p.Id == id));
+                // The profile in use exists, even before a first sign-in's profile reaches profiles.json (or if that write
+                // failed); one no longer in use exists only while profiles.json lists it, so a removed profile's folder
+                // is never recreated by a late save.
+                () => _profileId == id || Profiles.Load().Profiles.Any(p => p.Id == id));
             _profileSettings = (id, store);
             return store;
         }
