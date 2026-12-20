@@ -10,6 +10,12 @@ public partial class ConfirmDialog : UserControl
     {
         InitializeComponent();
         Card.PointerPressed += (_, e) => e.Handled = true; // only the backdrop cancels
+        InputBox.KeyDown += (_, e) =>
+        {
+            if (e.Key != Avalonia.Input.Key.Enter || DataContext is not ConfirmDialogViewModel dialog) return;
+            if (dialog.ConfirmCommand.CanExecute(null)) dialog.ConfirmCommand.Execute(null);
+            e.Handled = true;
+        };
         Backdrop.PointerPressed += (_, e) =>
         {
             (DataContext as ConfirmDialogViewModel)?.CancelCommand.Execute(null);
@@ -17,10 +23,15 @@ public partial class ConfirmDialog : UserControl
         };
     }
 
-    // Focus starts on Cancel, so an Enter that was already on its way when the dialog opened can't confirm.
+    // Focus starts on Cancel, so an Enter that was already on its way when the dialog opened can't confirm; a dialog
+    // that asks for text starts in its box, which is empty, so that Enter can't confirm either.
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        Dispatcher.UIThread.Post(() => CancelButton.Focus(), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (DataContext is ConfirmDialogViewModel { HasInput: true }) InputBox.Focus();
+            else CancelButton.Focus();
+        }, DispatcherPriority.Loaded);
     }
 }

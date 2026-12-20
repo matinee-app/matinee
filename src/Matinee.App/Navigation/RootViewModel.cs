@@ -67,14 +67,24 @@ public sealed partial class RootViewModel(
 
     /// <summary>Asks a yes/no question over the window. A second question while one is open is answered false at once;
     /// a screen change or the player opening answers the open one false.</summary>
-    public async Task<bool> ConfirmAsync(string title, string message, string confirmLabel)
+    public async Task<bool> ConfirmAsync(string title, string message, string confirmLabel) =>
+        await AskAsync(new ConfirmDialogViewModel(title, message, confirmLabel)) is not null;
+
+    /// <summary>Asks for one line of text over the window (a name): the trimmed text, or null when cancelled. Like
+    /// <see cref="ConfirmAsync"/>, a second question while one is open is answered null at once.</summary>
+    public async Task<string?> PromptAsync(string title, string placeholder, string confirmLabel) =>
+        await AskAsync(new ConfirmDialogViewModel(title, "", confirmLabel, hasInput: true, placeholder)) is { } dialog
+            ? dialog.Text.Trim()
+            : null;
+
+    /// <summary>The dialog when it was confirmed; null when cancelled, dismissed, or another one was already open.</summary>
+    private async Task<ConfirmDialogViewModel?> AskAsync(ConfirmDialogViewModel dialog)
     {
-        if (Dialog is not null) return false;
-        var dialog = new ConfirmDialogViewModel(title, message, confirmLabel);
+        if (Dialog is not null) return null;
         Dialog = dialog;
         try
         {
-            return await dialog.Answer;
+            return await dialog.Answer ? dialog : null;
         }
         finally
         {

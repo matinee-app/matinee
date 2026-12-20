@@ -87,17 +87,21 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
     public LibraryViewModel(MediaLibrary library, ShellContext context, ShellViewModel shell)
         : this(library.Name, library.Id,
             (query, start, count, ct) => context.Server.GetLibraryItemsAsync(library, query, start, count, ct), context, shell,
-            ct => context.Server.GetFilterOptionsAsync(library.Id, library.Kind, ct))
+            library.Kind == LibraryKind.Playlists ? null : ct => context.Server.GetFilterOptionsAsync(library.Id, library.Kind, ct),
+            playlists: library.Kind == LibraryKind.Playlists)
     {
     }
 
     /// <param name="filterOptions">Where the flyout's genres, ratings and years come from; none without it.</param>
     /// <param name="initial">Replaces the remembered query's filters for this opening (a genre's grid).</param>
+    /// <param name="playlists">The playlists view: sorted by name or date added only, never filtered.</param>
     public LibraryViewModel(string title, string stateKey,
         Func<LibraryQuery, int, int, CancellationToken, Task<PagedResult<MediaItem>>> fetch, ShellContext context, ShellViewModel shell,
-        Func<CancellationToken, Task<LibraryFilterOptions>>? filterOptions = null, Func<LibraryQuery, LibraryQuery>? initial = null)
+        Func<CancellationToken, Task<LibraryFilterOptions>>? filterOptions = null, Func<LibraryQuery, LibraryQuery>? initial = null,
+        bool playlists = false)
         : base(context)
     {
+        _playlists = playlists;
         Title = title;
         _stateKey = stateKey;
         _fetch = fetch;
@@ -105,6 +109,7 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         _filterOptions = filterOptions;
         var saved = context.Grids.QueryFor(stateKey);
         if (initial is not null) saved = initial(saved);
+        if (playlists) saved = PlaylistQuery(saved);
         _restoring = true;
         Sort = saved.Sort;
         Descending = saved.Descending;
@@ -137,6 +142,25 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
             saved => saved with { Genres = [genre] });
 
     public const string GenreStateKey = "genre";
+
+    private readonly bool _playlists;
+
+    // Built on first use: SortOptions is declared further down, so a static initializer here would see it null.
+    private static IReadOnlyList<SortOption> PlaylistSortOptions =>
+        field ??= [.. SortOptions.Where(o => o.Sort is LibrarySort.Name or LibrarySort.DateAdded)];
+
+    /// <summary>A remembered query for the playlists view, less what it doesn't offer: no filters, and a sort it doesn't
+    /// list falls back to name.</summary>
+    private static LibraryQuery PlaylistQuery(LibraryQuery saved) =>
+        PlaylistSortOptions.Any(o => o.Sort == saved.Sort)
+            ? new LibraryQuery(saved.Sort, saved.Descending, false, false)
+            : new LibraryQuery(LibrarySort.Name, LibraryQuery.DefaultDescending(LibrarySort.Name), false, false);
+
+    /// <summary>The unwatched, favorites and genre/year/rating filters; a playlists view has none.</summary>
+    public bool ShowsFilters => !_playlists;
+
+    /// <summary>The sort dropdown's entries.</summary>
+    public IReadOnlyList<SortOption> SortChoices => _playlists ? PlaylistSortOptions : SortOptions;
 
     public string Title { get; }
 
@@ -496,7 +520,7 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         (true, true) => "No unwatched favorites here.",
         (true, false) => "Nothing unwatched here.",
         (false, true) => "No favorites here.",
-        _ => Collection is null ? "This library is empty." : "This collection is empty.",
+        _ => _playlists ? "No playlists yet." : Collection is null ? "This library is empty." : "This collection is empty.",
     };
 
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);

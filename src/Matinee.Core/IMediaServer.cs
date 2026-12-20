@@ -34,6 +34,15 @@ public interface IMediaServer
     Task<IReadOnlyList<PlaybackSource>> GetPlaybackSourcesAsync(string itemId, CancellationToken ct);
     Task<IReadOnlyList<SkipSegment>> GetSegmentsAsync(string itemId, CancellationToken ct);
     Task<byte[]> GetTrickplayTileAsync(string itemId, string mediaSourceId, int width, int tileIndex, CancellationToken ct);
+    /// <summary>A playlist's movies, episodes and videos in the playlist's own order (audio and other items left out).</summary>
+    Task<IReadOnlyList<MediaItem>> GetPlaylistItemsAsync(string playlistId, CancellationToken ct);
+    /// <summary>The user's video playlists by name.</summary>
+    Task<IReadOnlyList<MediaItem>> GetPlaylistsAsync(CancellationToken ct);
+    /// <summary>Creates a video playlist holding <paramref name="itemIds"/>; returns its id.</summary>
+    Task<string> CreatePlaylistAsync(string name, IReadOnlyList<string> itemIds, CancellationToken ct);
+    /// <summary>Adds <paramref name="itemIds"/> to the end of a playlist. A show, season or collection is sent as is:
+    /// the server decides what it stores.</summary>
+    Task AddToPlaylistAsync(string playlistId, IReadOnlyList<string> itemIds, CancellationToken ct);
     Task SetPlayedAsync(string itemId, bool played, CancellationToken ct);
     Task SetFavoriteAsync(string itemId, bool favorite, CancellationToken ct);
     Task ReportPlaybackStartAsync(PlaybackReport report, CancellationToken ct);

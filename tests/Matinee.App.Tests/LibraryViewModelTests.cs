@@ -36,6 +36,42 @@ public sealed class LibraryViewModelTests : IDisposable
     private static IEnumerable<string> ShownIds(LibraryViewModel vm) =>
         vm.Rows.SelectMany(r => r.Slots).Select(s => s.Card?.Item.Id).OfType<string>();
 
+    private static readonly MediaLibrary PlaylistsView = new("lib-playlists", "Playlists", LibraryKind.Playlists);
+
+    [Fact]
+    public void MoviesLibraryShowsFiltersAndEverySort()
+    {
+        var vm = Create();
+
+        Assert.True(vm.ShowsFilters);
+        Assert.Equal(LibraryViewModel.SortOptions, vm.SortChoices);
+    }
+
+    [Fact]
+    public async Task PlaylistsLibraryHidesFiltersAndOffersNameAndDateAdded()
+    {
+        // A state remembered with filters on must not narrow the playlists down to nothing.
+        await _f.Context.Grids.SaveQuery("lib-playlists", new LibraryQuery(LibrarySort.Runtime, true, true, true) { Genres = ["Drama"] });
+
+        var vm = await Loaded(new LibraryViewModel(PlaylistsView, _f.Context, new ShellViewModel(_f.Context)));
+
+        Assert.False(vm.ShowsFilters);
+        Assert.Equal([LibrarySort.Name, LibrarySort.DateAdded], vm.SortChoices.Select(o => o.Sort));
+        Assert.Equal(LibrarySort.Name, vm.Sort);
+        var query = _queries[0];
+        Assert.Equal((LibrarySort.Name, false, false, false), (query.Sort, query.Descending, query.UnwatchedOnly, query.FavoritesOnly));
+        Assert.Empty(query.Genres);
+    }
+
+    [Fact]
+    public void PlaylistsLibraryHasNoPlayAllAndItsOwnEmptyMessage()
+    {
+        var vm = new LibraryViewModel(PlaylistsView, _f.Context, new ShellViewModel(_f.Context));
+
+        Assert.False(vm.CanPlayAll);
+        Assert.Equal("No playlists yet.", vm.EmptyMessage);
+    }
+
     [Fact]
     public async Task RestoresSavedQuery()
     {

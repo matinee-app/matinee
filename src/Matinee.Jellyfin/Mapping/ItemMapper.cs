@@ -7,7 +7,7 @@ internal static class ItemMapper
 {
     // Library types the v1 player doesn't support are hidden from the rail.
     private static readonly HashSet<string> UnsupportedCollections =
-        new(["music", "photos", "musicvideos", "books", "livetv", "playlists"], StringComparer.OrdinalIgnoreCase);
+        new(["music", "photos", "musicvideos", "books", "livetv"], StringComparer.OrdinalIgnoreCase);
 
     public static MediaLibrary? ToLibrary(ItemDto dto)
     {
@@ -18,6 +18,7 @@ internal static class ItemMapper
             "movies" => LibraryKind.Movies,
             "tvshows" => LibraryKind.Shows,
             "boxsets" => LibraryKind.Collections,
+            "playlists" => LibraryKind.Playlists,
             _ => LibraryKind.Other,
         };
         return new MediaLibrary(dto.Id, dto.Name ?? "", kind);
@@ -274,6 +275,7 @@ internal static class ItemMapper
         "Season" => MediaItemKind.Season,
         "Episode" => MediaItemKind.Episode,
         "BoxSet" => MediaItemKind.Collection,
+        "Playlist" => MediaItemKind.Playlist,
         _ => MediaItemKind.Other,
     };
 }

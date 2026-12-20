@@ -36,6 +36,68 @@ public sealed class ConfirmDialogTests
     }
 
     [Fact]
+    public async Task PromptReturnsTrimmedText()
+    {
+        var root = NewRoot();
+
+        var answer = root.PromptAsync("New playlist", "Name", "Create");
+        var dialog = root.Dialog!;
+        Assert.True(dialog.HasInput);
+        Assert.Equal("Name", dialog.Placeholder);
+        Assert.Equal("Create", dialog.ConfirmLabel);
+        dialog.Text = "  Marathon ";
+        dialog.ConfirmCommand.Execute(null);
+
+        Assert.Equal("Marathon", await answer);
+        Assert.Null(root.Dialog);
+    }
+
+    [Fact]
+    public async Task PromptCancelReturnsNull()
+    {
+        var root = NewRoot();
+
+        var answer = root.PromptAsync("New playlist", "Name", "Create");
+        root.Dialog!.Text = "Marathon";
+        root.Dialog.CancelCommand.Execute(null);
+
+        Assert.Null(await answer);
+    }
+
+    [Fact]
+    public void PromptConfirmDisabledWhileBlank()
+    {
+        var root = NewRoot();
+        _ = root.PromptAsync("New playlist", "Name", "Create");
+        var dialog = root.Dialog!;
+
+        Assert.False(dialog.ConfirmCommand.CanExecute(null));
+        dialog.Text = "   ";
+        Assert.False(dialog.ConfirmCommand.CanExecute(null));
+        dialog.Text = "M";
+        Assert.True(dialog.ConfirmCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task SecondPromptWhileOpenReturnsNull()
+    {
+        var root = NewRoot();
+        _ = root.ConfirmAsync("one", "m", "c");
+
+        Assert.Null(await root.PromptAsync("New playlist", "Name", "Create"));
+    }
+
+    [Fact]
+    public void ConfirmHasNoInput()
+    {
+        var root = NewRoot();
+        _ = root.ConfirmAsync("one", "m", "c");
+
+        Assert.False(root.Dialog!.HasInput);
+        Assert.True(root.Dialog.ConfirmCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task ASecondConfirmWhileOneIsOpenAnswersFalse()
     {
         var root = NewRoot();

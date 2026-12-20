@@ -1,6 +1,6 @@
 namespace Matinee.Core;
 
-public enum MediaItemKind { Movie, Series, Season, Episode, Collection, Other }
+public enum MediaItemKind { Movie, Series, Season, Episode, Collection, Other, Playlist }
 
 /// <summary><see cref="Poster"/> is 2:3, <see cref="Landscape"/> 16:9 (episode screenshot or thumb).
 /// <see cref="SeasonId"/> and <see cref="SeasonName"/> are set for episodes only.</summary>
