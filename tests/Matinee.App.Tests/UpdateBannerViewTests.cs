@@ -191,14 +191,14 @@ public sealed class UpdateBannerViewTests
         var pageTop = page.TranslatePoint(new Avalonia.Point(0, 0), window)!.Value.Y;
         Assert.True(pageTop >= bannerBottom, $"The page starts at {pageTop}, above the banner's bottom ({bannerBottom}).");
 
-        // Hidden, the row takes no room: the page starts right under the title bar.
+        // Hidden, the row takes no room: the page starts at the top of the window's client area.
         services.Root.Update.Preview(BannerState.Hidden);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(window.FindControl<Grid>("TitleBar")!.Bounds.Height, page.TranslatePoint(new Avalonia.Point(0, 0), window)!.Value.Y);
+        Assert.Equal(0, page.TranslatePoint(new Avalonia.Point(0, 0), window)!.Value.Y);
         window.Close();
     }
 
-    /// <summary>In the shell the banner pushes only the page down: the rail still starts right under the title bar.</summary>
+    /// <summary>In the shell the banner pushes only the page down: the rail still starts at the top.</summary>
     [AvaloniaFact]
     public async Task InTheShellTheBannerPushesThePageButNotTheRail()
     {
@@ -213,7 +213,7 @@ public sealed class UpdateBannerViewTests
         Assert.False(Named<ContentControl>(window, "UpdateHost").IsEffectivelyVisible);
         var banner = Named<ContentControl>(window, "ShellUpdateHost");
         Assert.True(banner.IsEffectivelyVisible);
-        var titleBarHeight = Named<Grid>(window, "TitleBar").Bounds.Height;
+        const double titleBarHeight = 0; // the system's title bar is outside the client area
         var top = (Control c) => c.TranslatePoint(new Point(0, 0), window)!.Value.Y;
         var shell = window.FindDescendantOfType<Features.Shell.ShellView>()!;
         Assert.Equal(titleBarHeight, top(shell));

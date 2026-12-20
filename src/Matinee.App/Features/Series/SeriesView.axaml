@@ -23,7 +23,23 @@
           </Border>
           <StackPanel VerticalAlignment="Bottom" Margin="40,0,40,8" Spacing="6">
             <TextBlock Classes="display" Text="{Binding Series.Name}" />
-            <TextBlock Classes="muted" Text="{Binding Meta}" />
+            <TextBlock Classes="muted" Text="{Binding Meta}" IsVisible="{Binding Meta, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <!-- "Genres: Crime  Drama": each genre a link to every movie and show with it. -->
+            <StackPanel x:Name="GenreLinks" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasGenres}">
+              <TextBlock Classes="muted" Text="Genres:" VerticalAlignment="Center" />
+              <ItemsControl ItemsSource="{Binding Details.Genres}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="10" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Button Classes="link" Content="{Binding}" CommandParameter="{Binding}"
+                            ToolTip.Tip="Every movie and show in this genre"
+                            Command="{Binding $parent[ItemsControl].((vm:SeriesViewModel)DataContext).OpenGenreCommand}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
             <!-- "Part of: Fast &amp; Furious, Action": each collection a link. -->
             <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasPartOf}">
               <TextBlock Classes="muted" Text="Part of:" VerticalAlignment="Center" />

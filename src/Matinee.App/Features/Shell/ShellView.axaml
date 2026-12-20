@@ -131,11 +131,10 @@
           </Button.Flyout>
         </Button>
         <Border DockPanel.Dock="Bottom" Classes="railDivider" />
-        <!-- Back, at the top of the rail, when the system draws the title bar (Linux): the custom title bar's back button
-             isn't there. -->
+        <!-- Back, at the top of the rail, whenever there's somewhere to go back to. -->
         <Button x:Name="RailBackButton" DockPanel.Dock="Top" Classes="rail" ToolTip.Tip="Back (Esc)" Margin="0,0,0,8"
                 Command="{Binding $parent[Window].((nav:RootViewModel)DataContext).GoBackCommand}"
-                IsVisible="{Binding $parent[Window].((nav:RootViewModel)DataContext).ShowsRailBackButton, FallbackValue=False}">
+                IsVisible="{Binding $parent[Window].((nav:RootViewModel)DataContext).CanGoBack, FallbackValue=False}">
           <Grid Width="72" Height="48">
             <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconBack}" />
           </Grid>

@@ -7,37 +7,23 @@
         Title="Matinee"
         Icon="/Assets/matinee.ico"
         Width="1280" Height="800" MinWidth="720" MinHeight="480"
-        Background="{DynamicResource BgBrush}"
-        ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="40"
-        WindowDecorationsTheme="{StaticResource MatineeWindowDecorations}">
-  <Grid RowDefinitions="Auto,Auto,*">
-    <!-- Custom title bar: back button and caption (the app name, or what's playing). Min/max/close come from the
-         decorations theme (Theme/WindowDecorations.axaml). The empty area is the window's drag area (double-click
-         maximizes). It stays above the video in windowed playback and is hidden in fullscreen playback. -->
-    <Grid x:Name="TitleBar" Grid.Row="0" Height="40" ColumnDefinitions="Auto,*" Background="{DynamicResource RailBrush}"
-          WindowDecorationProperties.ElementRole="TitleBar" IsVisible="{Binding ShowsCustomTitleBar}">
-      <Button x:Name="BackButton" Grid.Column="0" Classes="titleBack" ToolTip.Tip="Back (Esc)"
-              WindowDecorationProperties.ElementRole="User"
-              Command="{Binding GoBackCommand}" IsVisible="{Binding CanGoBack}">
-        <Path Classes="icon" Data="{StaticResource IconBack}" />
-      </Button>
-      <TextBlock Grid.Column="1" Classes="caption" Text="{Binding TitleText}" VerticalAlignment="Center" Margin="16,0,160,0"
-                 TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
-    </Grid>
+        Background="{DynamicResource BgBrush}">
+  <!-- The system draws the title bar; the window title says what's playing (MainWindow.axaml.cs). Back is at the top of
+       the rail and in the player's top bar. -->
+  <Grid RowDefinitions="Auto,*">
 
     <!-- The shell (or login) stays in the tree under the player, hidden, so its pages keep their state. -->
-    <ContentControl x:Name="ShellHost" Grid.Row="2" Content="{Binding Current}"
+    <ContentControl x:Name="ShellHost" Grid.Row="1" Content="{Binding Current}"
                     IsVisible="{Binding Player, Converter={x:Static ObjectConverters.IsNull}}" />
 
     <!-- The player: the video window (mpv); its controls are a separate overlay window placed over this area. -->
-    <ContentControl x:Name="PlayerHost" Grid.Row="2" Content="{Binding Player}"
+    <ContentControl x:Name="PlayerHost" Grid.Row="1" Content="{Binding Player}"
                     IsVisible="{Binding Player, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
     <!-- The update banner outside the shell (login): its own row above the content, so it pushes the page down instead
          of covering its top; the row takes no room while it is hidden, which it always is over a video. In the shell the
          banner sits above the page beside the rail instead (ShellView's ShellUpdateHost). -->
-    <ContentControl x:Name="UpdateHost" Grid.Row="1" Content="{Binding Update}" IsVisible="{Binding ShowsWindowUpdateBanner}"
+    <ContentControl x:Name="UpdateHost" Grid.Row="0" Content="{Binding Update}" IsVisible="{Binding ShowsWindowUpdateBanner}"
                     HorizontalAlignment="Center" Margin="16,12,16,12">
       <ContentControl.DataTemplates>
         <DataTemplate x:DataType="upd:UpdateBannerViewModel"><upd:UpdateBanner /></DataTemplate>
@@ -45,15 +31,14 @@
     </ContentControl>
 
     <!-- Transient notice line. -->
-    <Border Grid.Row="2" Classes="notice"
+    <Border Grid.Row="1" Classes="notice"
             IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
             HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,32">
       <TextBlock Text="{Binding Notice}" />
     </Border>
 
-    <!-- A confirmation: the top layer over the whole window (the title bar too; the caption buttons are drawn above
-         it by the window decorations). -->
-    <ContentControl x:Name="DialogHost" Grid.RowSpan="3" Content="{Binding Dialog}"
+    <!-- A confirmation: the top layer over the whole window. -->
+    <ContentControl x:Name="DialogHost" Grid.RowSpan="2" Content="{Binding Dialog}"
                     IsVisible="{Binding Dialog, Converter={x:Static ObjectConverters.IsNotNull}}">
       <ContentControl.DataTemplates>
         <DataTemplate x:DataType="nav:ConfirmDialogViewModel"><nav:ConfirmDialog /></DataTemplate>

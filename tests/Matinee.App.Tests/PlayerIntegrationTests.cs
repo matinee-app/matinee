@@ -31,7 +31,7 @@ public sealed class PlayerFixture : IDisposable
 
     public static readonly MediaItem Movie = ShellFixture.Item("movie-1");
 
-    public PlayerFixture(bool? useSystemTitleBar = null) // null: the custom title bar
+    public PlayerFixture()
     {
         PlayerFactory = _ => Player;
         Shell.Server.Details = id => new MediaItemDetails(ShellFixture.Item(id), "Overview.", 2018, [], null,
@@ -40,11 +40,7 @@ public sealed class PlayerFixture : IDisposable
                 SubtitleTracks = [new SubtitleTrack(3, "eng", "English", false, false, false, null)],
             });
         Shell.Server.Sources = ShellFixture.Source;
-        Root = new RootViewModel(_ => new Login(), () => ShellVm = new ShellViewModel(Shell.Context), TimeProvider.System)
-        {
-            // The classic (Windows) layout unless a test asks for the system title bar (SystemTitleBarTests).
-            UseSystemTitleBar = useSystemTitleBar ?? false,
-        };
+        Root = new RootViewModel(_ => new Login(), () => ShellVm = new ShellViewModel(Shell.Context), TimeProvider.System);
         Launcher = new PlayerLauncher(Root, CreatePlayer);
     }
 
@@ -61,7 +57,6 @@ public sealed class PlayerFixture : IDisposable
         var player = new PlayerViewModel(request, p => new PlaybackSession(p, Shell.Server, Shell.Context.Planner, Shell.Memory,
                 Shell.Settings.Load, TimeProvider.System, OnUi), Shell.Settings, TimeProvider.System, OnUi)
         {
-            ShowsBackButton = Root.UseSystemTitleBar,
             PlayerFactory = hwnd => PlayerFactory(hwnd),
         };
         _players.Add(player);
@@ -151,16 +146,15 @@ public sealed class PlayerIntegrationTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task TitleBarBackButtonClosesPlayer()
+    public async Task RootBackClosesPlayer()
     {
         await _f.OpenDetailsAsync();
-        var window = Window();
+        Window();
         await _f.PlayAsync();
         Dispatcher.UIThread.RunJobs();
 
-        var back = Named<Button>(window, "BackButton");
-        Assert.True(back.IsVisible);
-        back.Command!.Execute(null);
+        Assert.True(_f.Root.CanGoBack);
+        _f.Root.GoBackCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Null(_f.Root.Player);
@@ -313,7 +307,7 @@ public sealed class PlayerIntegrationTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task FullscreenPlaybackHidesTitleBarAndRestoresWindowState()
+    public async Task FullscreenPlaybackRestoresWindowState()
     {
         await _f.OpenDetailsAsync();
         var window = Window();
@@ -322,12 +316,10 @@ public sealed class PlayerIntegrationTests : IDisposable
         player.IsFullscreen = true;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(WindowState.FullScreen, window.WindowState);
-        Assert.False(Named<Grid>(window, "TitleBar").IsVisible);
 
         await player.CloseAsync();
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(WindowState.Normal, window.WindowState);
-        Assert.True(Named<Grid>(window, "TitleBar").IsVisible);
     }
 }
 

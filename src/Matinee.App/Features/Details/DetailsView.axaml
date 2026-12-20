@@ -108,20 +108,37 @@
             <TextBlock Text="{Binding Details.Overview}" TextWrapping="Wrap" Classes="muted" />
           </StackPanel>
 
-          <!-- "Genres  Horror, Drama" / "Studio  A24" -->
-          <ItemsControl x:Name="Facts" ItemsSource="{Binding Facts}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:DetailFact">
-                <Grid ColumnDefinitions="80,*">
-                  <TextBlock Classes="caption" Text="{Binding Label}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Value}" TextWrapping="Wrap" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <!-- "Genres  Horror  Drama" (each a link to that genre's grid) / "Studio  A24" -->
+          <StackPanel Spacing="4">
+            <Grid x:Name="GenreLinks" ColumnDefinitions="80,*" IsVisible="{Binding HasGenres}">
+              <TextBlock Classes="caption" Text="{Binding GenresLabel}" VerticalAlignment="Center" />
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Genres}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="4" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Button Classes="link" Content="{Binding}" CommandParameter="{Binding}"
+                            ToolTip.Tip="Every movie and show in this genre"
+                            Command="{Binding $parent[ItemsControl].((vm:DetailsViewModel)DataContext).OpenGenreCommand}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+            <ItemsControl x:Name="Facts" ItemsSource="{Binding Facts}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DetailFact">
+                  <Grid ColumnDefinitions="80,*">
+                    <TextBlock Classes="caption" Text="{Binding Label}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Value}" TextWrapping="Wrap" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
         </StackPanel>
 
         <!-- Episodes: the rest of the season, opened scrolled to this one. -->

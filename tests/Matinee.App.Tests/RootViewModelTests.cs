@@ -20,39 +20,6 @@ public sealed class RootViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task SystemTitleBarShowsRailBackButtonInsteadOfTheCustomBar()
-    {
-        ShellViewModel? shell = null;
-        var root = new RootViewModel(_ => new Login(), () => shell = new ShellViewModel(_f.Context), TimeProvider.System)
-        {
-            UseSystemTitleBar = true,
-        };
-        root.ShowShell();
-        await shell!.StartAsync();
-
-        Assert.False(root.ShowsCustomTitleBar);
-        Assert.False(root.ShowsRailBackButton);
-        shell.Open(ShellFixture.Item("movie-1"));
-        Assert.True(root.ShowsRailBackButton);
-    }
-
-    [Fact]
-    public async Task CustomTitleBarKeepsItsBackButton()
-    {
-        ShellViewModel? shell = null;
-        var root = new RootViewModel(_ => new Login(), () => shell = new ShellViewModel(_f.Context), TimeProvider.System)
-        {
-            UseSystemTitleBar = false,
-        };
-        root.ShowShell();
-        await shell!.StartAsync();
-        shell.Open(ShellFixture.Item("movie-1"));
-
-        Assert.True(root.ShowsCustomTitleBar);
-        Assert.False(root.ShowsRailBackButton);
-    }
-
-    [Fact]
     public async Task CanGoBackFollowsTheShellsPageStack()
     {
         ShellViewModel? shell = null;

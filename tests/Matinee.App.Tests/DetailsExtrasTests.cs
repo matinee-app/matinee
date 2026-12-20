@@ -96,7 +96,9 @@ public sealed class DetailsExtrasTests : IDisposable
         var (page, _) = await Load(Movie());
 
         Assert.Equal("Silence is survival.", page.Tagline);
-        Assert.Equal([new DetailFact("Genres", "Horror, Drama"), new DetailFact("Studios", "Platinum Dunes, Paramount")], page.Facts);
+        Assert.Equal(["Horror", "Drama"], page.Genres);
+        Assert.Equal("Genres", page.GenresLabel);
+        Assert.Equal([new DetailFact("Studios", "Platinum Dunes, Paramount")], page.Facts);
     }
 
     [Fact]
@@ -104,7 +106,27 @@ public sealed class DetailsExtrasTests : IDisposable
     {
         var (page, _) = await Load(Movie(), Rich(Movie()) with { Genres = ["Horror"], Studios = ["A24"] });
 
-        Assert.Equal([new DetailFact("Genre", "Horror"), new DetailFact("Studio", "A24")], page.Facts);
+        Assert.Equal("Genre", page.GenresLabel);
+        Assert.Equal([new DetailFact("Studio", "A24")], page.Facts);
+    }
+
+    [Fact]
+    public async Task NoGenresHidesTheGenreLine()
+    {
+        var (page, _) = await Load(Movie(), Rich(Movie()) with { Genres = [] });
+
+        Assert.False(page.HasGenres);
+    }
+
+    [Fact]
+    public async Task GenreOpensThatGenresGrid()
+    {
+        var (page, shell) = await Load(Movie());
+
+        page.OpenGenreCommand.Execute("Drama");
+
+        var grid = Assert.IsType<LibraryViewModel>(shell.Pages.Current);
+        Assert.Equal("Drama", grid.Title);
     }
 
     [Fact]
