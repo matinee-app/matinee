@@ -101,7 +101,34 @@ public sealed class FakeAccounts(params Features.Shell.AccountEntry[] signedIn) 
     public Features.Shell.AccountEntry? Current => SignedIn.FirstOrDefault(a => a.IsCurrent);
     public bool IsBusy { get; private set; }
     public string? SigningOutId { get; private set; }
+    public IReadOnlyList<Features.Shell.AccountEntry> NotSignedIn { get; private set; } = [];
+    public string? RemovingId { get; private set; }
+    public List<string> SignedInTo { get; } = [];
+    public List<string> Removed { get; } = [];
     public List<string> Switched { get; } = [];
+
+    public void SignIn(string accountId) => SignedInTo.Add(accountId);
+
+    public Task RemoveAsync(string accountId)
+    {
+        Removed.Add(accountId);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Replaces the signed-out list and raises PropertyChanged, as the real service does.</summary>
+    public void SetNotSignedIn(params Features.Shell.AccountEntry[] entries)
+    {
+        NotSignedIn = entries;
+        OnPropertyChanged(nameof(NotSignedIn));
+    }
+
+    public void SetRemoving(bool busy, string? removingId)
+    {
+        IsBusy = busy;
+        RemovingId = removingId;
+        OnPropertyChanged(nameof(RemovingId));
+        OnPropertyChanged(nameof(IsBusy));
+    }
     public Task SwitchToAsync(string accountId)
     {
         Switched.Add(accountId);
