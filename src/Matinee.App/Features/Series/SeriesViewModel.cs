@@ -2,13 +2,15 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Matinee.App.Features.Cards;
+using Matinee.App.Features.Details;
 using Matinee.App.Features.Shell;
 using Matinee.Core;
 
 namespace Matinee.App.Features.Series;
 
-/// <summary>A series: backdrop header, overview, and its seasons. Episodes are fetched once here and shared by every
-/// season page opened from it.</summary>
+/// <summary>A series: backdrop header, overview, and its seasons; under them the cast (each opens their titles), and
+/// a row of similar titles fetched after the page is up. A Trailer button when the show has one. Episodes are fetched
+/// once here and shared by every season page opened from it.</summary>
 public sealed partial class SeriesViewModel(MediaItem series, ShellContext context, ShellViewModel shell)
     : ServerPageViewModel(context), ICardActions
 {
@@ -61,6 +63,40 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void OpenGenre(string genre) => shell.OpenGenre(genre);
 
+    /// <summary>The cast, then the crew credited on the show; each card opens the person's titles.</summary>
+    public ObservableCollection<PersonCardViewModel> People { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasPeople { get; private set; }
+
+    /// <summary>A local trailer to play, or a web one to open.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PlayTrailerCommand))]
+    public partial bool HasTrailer { get; private set; }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand(CanExecute = nameof(HasTrailer))]
+    private Task PlayTrailerAsync() => Context.Guard.RunAsync(() =>
+        Details is { } details ? DetailExtras.PlayTrailerAsync(Context, details, Lifetime) : Task.CompletedTask);
+
+    /// <summary>Shows like this one, as posters. Filled after the page is up; a failure hides the row.</summary>
+    public ObservableCollection<MediaCardViewModel> Similar { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasSimilar { get; private set; }
+
+    /// <summary>The fill of <see cref="Similar"/> started by the last load, if any (tests await it).</summary>
+    internal Task? PendingSimilar { get; private set; }
+
+    private int _generation;
+
+    /// <summary>A reload keeps the row on screen until the new list arrives; a fill that finishes after a newer load
+    /// started is ignored.</summary>
+    private async Task FillSimilarAsync(int generation, CancellationToken ct)
+    {
+        var items = await DetailExtras.FetchSimilarAsync(Server, Series.Id, ct);
+        if (generation == _generation) HasSimilar = DetailExtras.ShowSimilar(Similar, items, this);
+    }
+
     private long _loadedAt = -1;
 
     /// <summary>Back from a season page where episodes were marked (one by one, or "up to here"): the seasons' watched
@@ -76,6 +112,8 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
     protected override async Task LoadAsync(CancellationToken ct)
     {
         _loadedAt = Context.UserData.Version; // a change while loading still counts as unseen
+        var generation = ++_generation;
+        PendingSimilar = null;
         var detailsFetch = Server.GetItemDetailsAsync(Series.Id, ct);
         var seasonsFetch = Server.GetSeasonsAsync(Series.Id, ct);
         await Task.WhenAll(detailsFetch, seasonsFetch); // both observed, whichever fails
@@ -86,6 +124,9 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
         OnPropertyChanged(nameof(Backdrop));
         Meta = Details.Year?.ToString(CultureInfo.CurrentCulture) ?? "";
         OnPropertyChanged(nameof(HasGenres));
+        HasPeople = DetailExtras.FillPeople(People, Details, shell.OpenPerson);
+        HasTrailer = DetailExtras.HasTrailer(Details);
+        PendingSimilar = Context.Guard.RunAsync(() => FillSimilarAsync(generation, ct));
 
         _seasons = seasons;
         Seasons.Clear();
@@ -121,5 +162,5 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
     Task ICardActions.SetPlayedAsync(MediaItem item, bool played) => shell.SetPlayedAsync(item, played);
     Task ICardActions.SetFavoriteAsync(MediaItem item, bool favorite) => shell.SetFavoriteAsync(item, favorite);
 
-    protected override IEnumerable<MediaCardViewModel> Cards => Seasons;
+    protected override IEnumerable<MediaCardViewModel> Cards => Seasons.Concat(Similar);
 }

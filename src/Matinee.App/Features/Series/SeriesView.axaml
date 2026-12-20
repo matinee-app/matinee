@@ -72,6 +72,7 @@
                 <TextBlock Text="Shuffle" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
+            <Button x:Name="TrailerButton" Content="Trailer" Command="{Binding PlayTrailerCommand}" IsVisible="{Binding HasTrailer}" />
             <shell:ItemToggles DataContext="{Binding UserState}" />
           </StackPanel>
           <TextBlock x:Name="Overview" Text="{Binding Details.Overview}" TextWrapping="Wrap" MaxLines="4"
@@ -92,6 +93,26 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
+        </StackPanel>
+
+        <!-- Cast &amp; crew: each person opens their titles in the library. -->
+        <StackPanel x:Name="PeopleRow" Margin="40,0,0,40" Spacing="12" IsVisible="{Binding HasPeople}">
+          <TextBlock Classes="title" Text="Cast &amp; crew" />
+          <cards:CardRow ItemsSource="{Binding People}" ItemWidth="120" ImageHeight="180">
+            <cards:CardRow.ItemTemplate>
+              <DataTemplate x:DataType="cards:PersonCardViewModel"><cards:PersonCard /></DataTemplate>
+            </cards:CardRow.ItemTemplate>
+          </cards:CardRow>
+        </StackPanel>
+
+        <!-- More like this, fetched after the page is up. -->
+        <StackPanel x:Name="SimilarRow" Margin="40,0,0,40" Spacing="12" IsVisible="{Binding HasSimilar}">
+          <TextBlock Classes="title" Text="More like this" />
+          <cards:CardRow ItemsSource="{Binding Similar}" ItemWidth="150" ImageHeight="225">
+            <cards:CardRow.ItemTemplate>
+              <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:PosterCard /></DataTemplate>
+            </cards:CardRow.ItemTemplate>
+          </cards:CardRow>
         </StackPanel>
       </StackPanel>
     </ScrollViewer>
