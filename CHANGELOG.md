@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.18.0](https://github.com/mtfarkas/matinee/compare/v0.17.0...v0.18.0) (2026-12-20)
+
+
+### Features
+
+* clickable genres, and the system title bar instead of Matinee's own ([#112](https://github.com/mtfarkas/matinee/issues/112)) ([b08eea2](https://github.com/mtfarkas/matinee/commit/b08eea2c5e15aeda3411f7006744b15a68fb2f55))
+* **playback:** prefer a version by highest resolution and SDR ([#116](https://github.com/mtfarkas/matinee/issues/116)) ([9a1809a](https://github.com/mtfarkas/matinee/commit/9a1809ac4babc41695708203a041c6216ed648ea))
+* **player:** night mode, levelling loud and quiet audio ([#119](https://github.com/mtfarkas/matinee/issues/119)) ([d1feb11](https://github.com/mtfarkas/matinee/commit/d1feb110b0d52ccb0ab1edf4851ca6df703a0fb7))
+* **player:** playback speed, 0.5× to 2× ([#114](https://github.com/mtfarkas/matinee/issues/114)) ([0531292](https://github.com/mtfarkas/matinee/commit/0531292b55a314aaa1bd40632a2d8a6beb23243e))
+* **series:** cast row, trailer button and "More like this" on the series page ([#117](https://github.com/mtfarkas/matinee/issues/117)) ([07191cc](https://github.com/mtfarkas/matinee/commit/07191cc8f3db91b7a7d72a7096bfe5711c9215fe))
+
+
+### Bug fixes
+
+* **library:** per-person saved sort, and country rating variants as one filter ([#118](https://github.com/mtfarkas/matinee/issues/118)) ([5c9a669](https://github.com/mtfarkas/matinee/commit/5c9a669626d210fd5c6eae4152404efdff0b58d4))
+* **player:** seeks into a segment, quick chapter keys, thumbnail icons, speed keys ([#115](https://github.com/mtfarkas/matinee/issues/115)) ([0843a93](https://github.com/mtfarkas/matinee/commit/0843a9301954f7bdd42dab9088f088d600da62ce))
+
 ## [0.17.0](https://github.com/mtfarkas/matinee/compare/v0.16.0...v0.17.0) (2026-12-20)
 
 
