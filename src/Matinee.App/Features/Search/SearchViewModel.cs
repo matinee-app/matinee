@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Matinee.App.Features.Cards;
 using Matinee.App.Features.Shell;
 using Matinee.App.Formatting;
@@ -53,6 +54,56 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
     /// <summary>The chips show while a search is on (2+ characters); an empty box shows recent searches instead.</summary>
     public bool ShowChips => Query.Trim().Length >= MinimumLength;
 
+    /// <summary>The last searches a result was opened from, newest first (this account's).</summary>
+    public ObservableCollection<RecentSearchViewModel> RecentSearches => field ??= ToRecent(Context.RecentSearches?.Load() ?? []);
+
+    public bool ShowRecent => !ShowChips && RecentSearches.Count > 0;
+
+    // The query the results on screen came from: what opening one of them saves (the box may already say more).
+    private string? _shownQuery;
+
+    private ICardActions Actions => field ??= new SavingCardActions(shell, SaveSearch);
+
+    private void SaveSearch()
+    {
+        if (_shownQuery is { } query && Context.RecentSearches is { } store) SetRecent(store.Add(query));
+    }
+
+    private void OpenPerson(Person person)
+    {
+        SaveSearch();
+        shell.OpenPerson(person);
+    }
+
+    private void RunRecent(string text)
+    {
+        Query = text;
+        if (Cancel() is not { } query) return;
+        var search = _search = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
+        _inFlight = RunAsync(query, Filter, search.Token);
+    }
+
+    private void RemoveRecent(string text)
+    {
+        if (Context.RecentSearches is { } store) SetRecent(store.Remove(text));
+    }
+
+    [RelayCommand]
+    private void ClearRecent()
+    {
+        if (Context.RecentSearches is { } store) SetRecent(store.Clear());
+    }
+
+    private ObservableCollection<RecentSearchViewModel> ToRecent(IReadOnlyList<string> texts) =>
+        [.. texts.Select(t => new RecentSearchViewModel(t, RunRecent, RemoveRecent))];
+
+    private void SetRecent(IReadOnlyList<string> texts)
+    {
+        RecentSearches.Clear();
+        foreach (var recent in ToRecent(texts)) RecentSearches.Add(recent);
+        OnPropertyChanged(nameof(ShowRecent));
+    }
+
     protected override IEnumerable<MediaCardViewModel> Cards => Results.SelectMany(g => g.Items);
 
     [ObservableProperty]
@@ -81,6 +132,7 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
     partial void OnQueryChanged(string value)
     {
         OnPropertyChanged(nameof(ShowChips));
+        OnPropertyChanged(nameof(ShowRecent));
         if (Cancel() is not { } query) return;
         var search = _search = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
         var filter = Filter;
@@ -140,7 +192,7 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
                     : Task.FromResult<IReadOnlyList<Person>>([]);
                 await Task.WhenAll([.. titles, people]);
                 if (ct.IsCancellationRequested) return;
-                Show(titles.SelectMany(t => t.Result).ToList(), people.Result);
+                Show(query, titles.SelectMany(t => t.Result).ToList(), people.Result);
             });
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -158,22 +210,23 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
         }
     }
 
-    private void Show(IReadOnlyList<MediaItem> items, IReadOnlyList<Person> people)
+    private void Show(string query, IReadOnlyList<MediaItem> items, IReadOnlyList<Person> people)
     {
+        _shownQuery = query;
         Results.Clear();
         Add("Movies", CardShape.Poster, items.Where(i => i.Kind == MediaItemKind.Movie));
         Add("Shows", CardShape.Poster, items.Where(i => i.Kind == MediaItemKind.Series));
         Add("Episodes", CardShape.Landscape, items.Where(i => i.Kind == MediaItemKind.Episode));
         Add("Collections", CardShape.Poster, items.Where(i => i.Kind == MediaItemKind.Collection));
-        if (people.Count > 0) Results.Add(SearchGroup.ForPeople("People", people.Select(p => new PersonCardViewModel(p, shell.OpenPerson)).ToList()));
+        if (people.Count > 0) Results.Add(SearchGroup.ForPeople("People", people.Select(p => new PersonCardViewModel(p, OpenPerson)).ToList()));
         NoResults = Results.Count == 0;
     }
 
     private void Add(string title, CardShape shape, IEnumerable<MediaItem> items)
     {
         var cards = items.Select(i => i.Kind == MediaItemKind.Episode
-            ? new MediaCardViewModel(i, shape, shell, subtitle: Labels.SeriesAndCode(i), title: i.Name)
-            : new MediaCardViewModel(i, shape, shell)).ToList();
+            ? new MediaCardViewModel(i, shape, Actions, subtitle: Labels.SeriesAndCode(i), title: i.Name)
+            : new MediaCardViewModel(i, shape, Actions)).ToList();
         if (cards.Count > 0) Results.Add(new SearchGroup(title, shape, cards));
     }
 

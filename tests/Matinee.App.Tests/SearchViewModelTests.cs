@@ -1,6 +1,7 @@
 using Matinee.App.Features.Search;
 using Matinee.App.Features.Shell;
 using Matinee.Core;
+using Matinee.Core.Settings;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Matinee.App.Tests;
@@ -329,5 +330,122 @@ public sealed class SearchViewModelTests : IDisposable
         vm.Query = query;
 
         Assert.Equal(shown, vm.ShowChips);
+    }
+
+    private RecentSearchStore Recent => _f.Context.RecentSearches!;
+
+    [Fact]
+    public void RecentSearchesShownWhenBoxEmpty()
+    {
+        Recent.Add("dune");
+        Recent.Add("alien");
+        var vm = Create();
+
+        Assert.Equal(["alien", "dune"], vm.RecentSearches.Select(r => r.Text));
+        Assert.True(vm.ShowRecent);
+        vm.Query = "ab";
+        Assert.False(vm.ShowRecent);
+        vm.Query = "a";
+        Assert.True(vm.ShowRecent);
+    }
+
+    [Fact]
+    public void NoRecentSearchesNothingShown()
+    {
+        var vm = Create();
+
+        Assert.Empty(vm.RecentSearches);
+        Assert.False(vm.ShowRecent);
+    }
+
+    [Fact]
+    public async Task OpeningACardSavesTheQuery()
+    {
+        _f.Server.Search = _ => [ShellFixture.Item("movie-1")];
+        var vm = Create();
+        vm.Query = "  Dune ";
+        await Settle(vm);
+
+        vm.Results[0].Items[0].OpenCommand.Execute(null);
+
+        Assert.Equal(["Dune"], Recent.Load());
+        Assert.Equal(["Dune"], vm.RecentSearches.Select(r => r.Text));
+        Assert.IsType<Features.Details.DetailsViewModel>(_shell!.Pages.Current);
+    }
+
+    [Fact]
+    public async Task OpeningAPersonSavesTheQuery()
+    {
+        _f.Server.SearchPeople = _ => [Person("Tom Hanks")];
+        var vm = Create();
+        vm.Query = "tom";
+        await Settle(vm);
+
+        vm.Results[0].People[0].OpenCommand.Execute(null);
+
+        Assert.Equal(["tom"], Recent.Load());
+    }
+
+    [Fact]
+    public async Task OpenSavesTheQueryTheResultsCameFrom()
+    {
+        _f.Server.Search = _ => [ShellFixture.Item("movie-1")];
+        var vm = Create();
+        vm.Query = "dune";
+        await Settle(vm);
+        vm.Query = "dunk"; // its search is still waiting for the debounce
+
+        vm.Results[0].Items[0].OpenCommand.Execute(null);
+
+        Assert.Equal(["dune"], Recent.Load());
+    }
+
+    [Fact]
+    public async Task RunRecentSearchesAtOnce()
+    {
+        Recent.Add("alien");
+        var vm = Create();
+
+        vm.RecentSearches[0].RunCommand.Execute(null);
+        await vm.SearchSettled();
+
+        Assert.Equal("alien", vm.Query);
+        Assert.Equal(AllKinds("alien").Order(), _f.Server.Calls.Order());
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await vm.SearchSettled();
+        Assert.Equal(5, Searches); // not again when the debounce would have run
+    }
+
+    [Fact]
+    public void RemoveAndClear()
+    {
+        Recent.Add("dune");
+        Recent.Add("alien");
+        Recent.Add("heat");
+        var vm = Create();
+
+        vm.RecentSearches[1].RemoveCommand.Execute(null);
+        Assert.Equal(["heat", "dune"], vm.RecentSearches.Select(r => r.Text));
+        Assert.Equal(["heat", "dune"], Recent.Load());
+
+        vm.ClearRecentCommand.Execute(null);
+        Assert.Empty(vm.RecentSearches);
+        Assert.Empty(Recent.Load());
+        Assert.False(vm.ShowRecent);
+    }
+
+    [Fact]
+    public async Task NoStoreNoRecents()
+    {
+        _f.Server.Search = _ => [ShellFixture.Item("movie-1")];
+        var shell = new ShellViewModel(_f.Context);
+        var vm = new SearchViewModel(_f.Context with { Time = _time, RecentSearches = null }, shell);
+        vm.Query = "dune";
+        await Settle(vm);
+
+        vm.Results[0].Items[0].OpenCommand.Execute(null);
+
+        Assert.Empty(vm.RecentSearches);
+        Assert.IsType<Features.Details.DetailsViewModel>(shell.Pages.Current);
     }
 }
