@@ -22,14 +22,14 @@ public class LoginViewModelTests
         "srv-1", "Pi", new Uri(address), "user-1", "alex", "fedcba9876543210fedcba9876543210", "00112233445566778899aabbccddeeff");
 
     private LoginViewModel Create(string? message = null, string? lastServer = null, HttpMessageHandler? handler = null,
-        Action? cancel = null)
+        Action? cancel = null, Action? switchProfile = null)
     {
         var client = new HttpClient(handler ?? _http);
         var vm = new LoginViewModel(new ServerProbe(client, Client), (uri, user) =>
         {
             _attemptUsers.Add(user);
             return new LoginAttempt(new JellyfinAuthenticator(client, Client), Client.DeviceId);
-        }, _time, new LoginRequest(message, lastServer is null ? null : AccountAt(lastServer), cancel));
+        }, _time, new LoginRequest(message, lastServer is null ? null : AccountAt(lastServer), cancel, switchProfile));
         vm.SignedIn += (session, server, deviceId) => _signedIn.Add((session, server, deviceId));
         return vm;
     }
@@ -342,4 +342,19 @@ public class LoginViewModelTests
 
     [Fact]
     public void NoPrefillMeansAnEmptyAddress() => Assert.Equal("", Create().ServerAddress);
+
+    [Fact]
+    public void SwitchProfileShowsOnlyWithItsAction()
+    {
+        Assert.False(Create().CanSwitchProfile);
+        Assert.True(Create(switchProfile: () => { }).CanSwitchProfile);
+    }
+
+    [Fact]
+    public void SwitchProfileRunsIt()
+    {
+        var switched = 0;
+        Create(switchProfile: () => switched++).SwitchProfileCommand.Execute(null);
+        Assert.Equal(1, switched);
+    }
 }

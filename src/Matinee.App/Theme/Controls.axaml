@@ -225,6 +225,26 @@
     <Setter Property="BorderBrush" Value="{DynamicResource TextMutedBrush}" />
   </Style>
 
+  <!-- Rail sections: a short line between the pages and the profile and server buttons, and between those and
+       Refresh and Settings. -->
+  <Style Selector="Border.railDivider">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Margin" Value="0,8" />
+    <Setter Property="Background" Value="{DynamicResource StrokeBrush}" />
+  </Style>
+  <!-- The name under the profile and server buttons. -->
+  <Style Selector="TextBlock.railCaption">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="MaxWidth" Value="64" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.rail:pointerover TextBlock.railCaption">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+
   <!-- Menu item: a full-width row in a flyout (the server list) that highlights under the pointer. -->
   <Style Selector="Button.menuItem">
     <Setter Property="Background" Value="Transparent" />
@@ -234,6 +254,55 @@
   </Style>
   <Style Selector="Button.menuItem:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+  </Style>
+
+  <!-- A "Who's watching?" tile: the avatar and name, with a ring in the profile's colour under the pointer or focus
+       (the ring's brush is set by the tile). -->
+  <Style Selector="Button.profileTile">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="Cursor" Value="Hand" />
+    <!-- The ring is the focus mark; an empty adorner keeps the theme's rectangle off the tile. -->
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Panel />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.profileTile:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.profileTile Border.ring">
+    <Setter Property="BorderThickness" Value="3" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="Button.profileTile:pointerover Border.ring, Button.profileTile:focus-visible Border.ring">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Button.profileTile:pointerover TextBlock.tileName, Button.profileTile:focus-visible TextBlock.tileName">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+
+  <!-- A colour swatch in the profile editor: a circle, ringed when selected. -->
+  <Style Selector="Button.swatch">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="1" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.swatch:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- Danger: a text button for an action that removes something ("Remove profile"). -->
+  <Style Selector="Button.danger">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#E5806F" />
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#F09A8B" />
   </Style>
 
   <!-- Text action: a quiet text button ("Change server", "Cancel" on login) whose text brightens under the pointer. -->

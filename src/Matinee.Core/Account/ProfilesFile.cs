@@ -33,6 +33,10 @@ internal sealed class ProfileFile
     public string? Id { get; set; }
     public string? Name { get; set; }
     public string? LastAccountId { get; set; }
+    /// <summary>The avatar colour's palette key; text, so a newer build's key is kept as read.</summary>
+    public string? Color { get; set; }
+    /// <summary>The picture's file name in the profile's folder; only a Matinee name is ever used.</summary>
+    public string? Avatar { get; set; }
     public List<JsonElement>? Accounts { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }

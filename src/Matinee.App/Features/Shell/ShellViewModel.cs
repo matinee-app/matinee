@@ -62,6 +62,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         SettingsItem = new RailItem("Settings", "IconSettings", () => new SettingsViewModel(_context, _settingsMemory));
         Rail = [Home, Search];
         if (context.Accounts is { } accounts) Switcher = new AccountSwitcherViewModel(accounts);
+        if (context.Profiles is { } profiles) ProfileSwitcher = new ProfileSwitcherViewModel(profiles);
         Pages.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Navigator.CanGoBack)) OnPropertyChanged(nameof(CanGoBack));
@@ -74,6 +75,9 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
 
     /// <summary>The server button's state; null when the shell has no <see cref="IAccounts"/> (tests).</summary>
     public AccountSwitcherViewModel? Switcher { get; }
+
+    /// <summary>The profile button's state; null when the shell has no <see cref="Profiles.IProfiles"/> (tests).</summary>
+    public ProfileSwitcherViewModel? ProfileSwitcher { get; }
 
     public RailItem Home { get; }
     public RailItem Search { get; }
@@ -190,6 +194,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     public void Close()
     {
         Switcher?.Close();
+        ProfileSwitcher?.Close();
         Pages.Clear();
     }
 

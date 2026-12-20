@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Matinee.App.Features.Profiles"
+             x:Class="Matinee.App.Features.Profiles.ProfilePickerView"
+             x:DataType="vm:ProfilePickerViewModel">
+  <Grid>
+    <!-- Who's watching? One tile per profile, then Add profile; arrow keys move between them (code-behind). -->
+    <StackPanel x:Name="TilesPanel" Spacing="36" HorizontalAlignment="Center" VerticalAlignment="Center"
+                IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNull}}">
+      <TextBlock Classes="display" HorizontalAlignment="Center" Text="Who's watching?" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+        <ItemsControl x:Name="TileList" ItemsSource="{Binding Tiles}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ProfileTileViewModel">
+              <Button Classes="profileTile"
+                      Command="{Binding $parent[ItemsControl].((vm:ProfilePickerViewModel)DataContext).PickCommand}"
+                      CommandParameter="{Binding}">
+                <StackPanel Spacing="10" Width="140">
+                  <Grid Width="132" Height="132" HorizontalAlignment="Center">
+                    <Border Classes="ring" CornerRadius="66" BorderBrush="{Binding Color, Converter={x:Static vm:ProfileColorConverter.Instance}}" />
+                    <vm:AvatarView Size="120" ColorKey="{Binding Color}" Picture="{Binding Picture}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <!-- Manage mode: a pencil over each tile, which then opens the editor. -->
+                    <Border Width="120" Height="120" CornerRadius="60" Background="#8C0B0C0F" IsHitTestVisible="False"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            IsVisible="{Binding $parent[ItemsControl].((vm:ProfilePickerViewModel)DataContext).IsManaging}">
+                      <Path x:Name="EditMark" Classes="icon" Width="32" Height="32" Stretch="Uniform"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconEdit}"
+                            Stroke="{DynamicResource TextBrush}" />
+                    </Border>
+                  </Grid>
+                  <TextBlock Classes="muted tileName" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                             Text="{Binding Name}" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="AddTile" Classes="profileTile" Command="{Binding AddCommand}">
+          <StackPanel Spacing="10" Width="140">
+            <Grid Width="132" Height="132" HorizontalAlignment="Center">
+              <Border Classes="ring" CornerRadius="66" BorderBrush="{DynamicResource TextMutedBrush}" />
+              <Ellipse Width="120" Height="120" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="2"
+                       StrokeDashArray="4,3" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Path Classes="icon" Width="36" Height="36" Stretch="Uniform" HorizontalAlignment="Center"
+                    VerticalAlignment="Center" Data="{StaticResource IconPlus}" />
+            </Grid>
+            <TextBlock Classes="muted tileName" HorizontalAlignment="Center" Text="Add profile" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+      <Button x:Name="ManageButton" HorizontalAlignment="Center" Background="{DynamicResource SurfaceHoverBrush}"
+              Content="{Binding ManageLabel}" Command="{Binding ToggleManageCommand}" />
+    </StackPanel>
+
+    <!-- The editor, in place of the tiles: closing it comes back to them. -->
+    <ContentControl Content="{Binding Editor}" IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  </Grid>
+</UserControl>

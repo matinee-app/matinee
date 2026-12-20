@@ -8,7 +8,7 @@ using Matinee.Core.Threading;
 
 namespace Matinee.App.Navigation;
 
-public enum RootScreen { None, Login, Shell }
+public enum RootScreen { None, Login, Shell, Profiles }
 
 /// <summary>Implemented by root content that has its own back stack (the shell).</summary>
 public interface IBackNavigable : INotifyPropertyChanged
@@ -40,7 +40,8 @@ public interface IRefreshable
 public sealed partial class RootViewModel(
     Func<LoginRequest, ObservableObject> createLogin,
     Func<ObservableObject> createShell,
-    TimeProvider time) : ObservableObject
+    TimeProvider time,
+    Func<Features.Profiles.ProfilesRequest, ObservableObject>? createProfiles = null) : ObservableObject
 {
     public const string AppTitle = "Matinee";
     private static readonly TimeSpan NoticeDuration = TimeSpan.FromSeconds(4);
@@ -159,6 +160,17 @@ public sealed partial class RootViewModel(
     });
 
     public void ShowShell() => Show(RootScreen.Shell, createShell);
+
+    /// <summary>"Who's watching?" in place of whatever shows.</summary>
+    public void ShowProfiles(Features.Profiles.ProfilesRequest request) => Show(RootScreen.Profiles, () => CreateProfiles(request));
+
+    /// <summary>"Who's watching?" over the shell that is showing, which waits unclosed for <see cref="RestoreShell"/>, as
+    /// with <see cref="ShowLoginOverShell"/>.</summary>
+    public void ShowProfilesOverShell(Features.Profiles.ProfilesRequest request) =>
+        Show(RootScreen.Profiles, () => CreateProfiles(request), keepShell: true);
+
+    private ObservableObject CreateProfiles(Features.Profiles.ProfilesRequest request) =>
+        (createProfiles ?? throw new InvalidOperationException("No profile picker was given."))(request);
 
     /// <summary>Whether back does something (drives the title bar's back button): close the player, or go back a page.</summary>
     [ObservableProperty]

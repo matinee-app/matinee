@@ -37,6 +37,7 @@ public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
         _attemptFor = attemptFor;
         _time = time;
         _cancel = request.Cancel;
+        _switchProfile = request.SwitchProfile;
         ErrorMessage = request.Message;
         ServerAddress = request.Prefill?.ServerUri.ToString() ?? "";
     }
@@ -171,6 +172,19 @@ public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
     {
         StopQuickConnect();
         Step = LoginStep.Credentials;
+    }
+
+    private readonly Action? _switchProfile;
+
+    /// <summary>Whether the Switch profile button shows (other profiles exist, and this one has no account to go back
+    /// to).</summary>
+    public bool CanSwitchProfile => _switchProfile is not null;
+
+    [RelayCommand]
+    private void SwitchProfile()
+    {
+        StopQuickConnect();
+        _switchProfile?.Invoke();
     }
 
     /// <summary>Whether there is somewhere to go back to (login opened over a signed-in shell).</summary>

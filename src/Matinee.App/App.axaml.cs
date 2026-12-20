@@ -37,6 +37,7 @@ public partial class App : Application
             };
             var window = new MainWindow { DataContext = services.Root, UiState = services.UiState };
             desktop.MainWindow = window;
+            services.FilePicker = new Features.Profiles.StoragePictureFilePicker(window);
             if (OperatingSystem.IsWindows())
             {
                 var mediaControls = new Platform.Windows.WindowsMediaControls(window, services.Log.Write);
@@ -65,6 +66,7 @@ public partial class App : Application
                     StartupTrace.Mark("first-frame");
                     // After the first frame, never before: it sends a request.
                     Dispatcher.UIThread.Post(() => services.FillServerIdAsync().Forget(), DispatcherPriority.Background);
+                    Dispatcher.UIThread.Post(() => services.FillProfileColorsAsync().Forget(), DispatcherPriority.Background);
                 });
                 // Started once: it waits for Home (or reports that there's no session, or that Home never loaded).
                 if (StartupTrace.PerfProbeRequested) new PerfProbe(services, window).StartAsync(TimeSpan.FromSeconds(60)).Forget();

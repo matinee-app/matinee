@@ -21,6 +21,8 @@ public sealed class ViewLocator : IDataTemplate
         Features.Search.SearchViewModel => new Features.Search.SearchView(),
         Features.Settings.SettingsViewModel => new Features.Settings.SettingsView(),
         Features.Player.PlayerViewModel => new Features.Player.PlayerView(),
+        Features.Profiles.ProfilePickerViewModel => new Features.Profiles.ProfilePickerView(),
+        Features.Profiles.ProfileEditorViewModel => new Features.Profiles.ProfileEditorView(),
         _ => Placeholder(viewModel.GetType().Name, "No view registered."),
     };
 

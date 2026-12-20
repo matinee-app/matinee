@@ -5,6 +5,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Matinee.App.Features.Player;
 using Matinee.App.Features.Login;
+using Matinee.App.Features.Profiles;
 using Matinee.App.Features.Shell;
 using Matinee.App.Images;
 using Matinee.App.Navigation;
@@ -91,8 +92,10 @@ public sealed class AppServices
         Secrets = env.Secrets;
         Api = new HttpClient(env.ApiHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(15) };
         Images = new HttpClient(env.ImageHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
-        Root = new RootViewModel(CreateLogin, CreateShell, env.Time);
+        Root = new RootViewModel(CreateLogin, CreateShell, env.Time, CreateProfiles);
         _accounts = new AppAccounts(this);
+        Avatars = new AvatarStore(Profiles, (area, e) => Log.Write(area, e));
+        _profiles = new AppProfiles(this);
         Guard = new SessionGuard(() => { }, Secrets, signInId: "");
         Guard.Retire(); // nobody has signed in yet: nothing to guard
         Launcher = new PlayerLauncher(Root, CreatePlayer);
@@ -113,6 +116,13 @@ public sealed class AppServices
     /// <summary>The system's media controls (media flyout, media keys, taskbar buttons), set by the app once the main
     /// window exists; null in tests. Each player started afterwards drives them.</summary>
     public Platform.IMediaControls? MediaControls { get; set; }
+
+    /// <summary>The system's picture picker for the profile editor, set by the app once the main window exists; null in
+    /// tests.</summary>
+    public IPictureFilePicker? FilePicker { get; set; }
+
+    /// <summary>Profile pictures on disk.</summary>
+    internal AvatarStore Avatars { get; }
 
     /// <summary>Null where updating isn't supported (not Windows) and in tests that don't pass one.</summary>
     public UpdateService? Updates { get; }
@@ -202,6 +212,16 @@ public sealed class AppServices
     {
         LegacyMigration.RunIfNeeded(Environment.DataDirectory, Profiles, Secrets, e => Log.Write("profiles", e));
         var snapshot = Profiles.Load();
+        if (snapshot.Profiles.Count >= 2)
+        {
+            // Who's watching? No profile is in use until one is picked (so none reads as "in use" in manage mode); the
+            // picker's focus starts on the last used one (IProfiles.LastUsedId).
+            _accounts.Refresh();
+            _profiles.Refresh();
+            Root.ShowProfiles(new ProfilesRequest(Manage: false, Back: null));
+            return;
+        }
+        _profileId = snapshot.CurrentProfile?.Id;
         var last = snapshot.Current?.Account;
         var start = last is not null && ReadTokenOf(last) is { } token
             ? new StoredSignIn(last, token)
@@ -211,8 +231,24 @@ public sealed class AppServices
         {
             Root.ShowLogin(new LoginRequest(null, last));
             _accounts.Refresh();
+            _profiles.Refresh();
         }
     }
+
+    // The profile in use: set at start-up from the last profile, changed only by a switch (or the first sign-in). Held
+    // here rather than read from profiles.json each time, so a failed write of lastProfileId can't send a later sign-in
+    // or listing to another profile.
+    private string? _profileId;
+
+    /// <summary>The profile in use as <paramref name="snapshot"/> has it; null when there's none.</summary>
+    private Profile? CurrentProfileIn(ProfileSnapshot snapshot) =>
+        _profileId is null ? null : snapshot.Profiles.FirstOrDefault(p => p.Id == _profileId);
+
+    internal string? CurrentProfileId => _profileId;
+
+    /// <summary>The picker in place of a login with nowhere else to go; null with a single profile.</summary>
+    private Action? SwitchProfileFrom(ProfileSnapshot snapshot) =>
+        snapshot.Profiles.Count >= 2 ? () => Root.ShowProfiles(new ProfilesRequest(Manage: false, Back: null)) : null;
 
     /// <summary>An account and the token stored for it.</summary>
     private sealed record StoredSignIn(ServerAccount Account, string Token);
@@ -245,6 +281,7 @@ public sealed class AppServices
     {
         UseSession(account, new JellyfinSession(account.ServerUri, account.UserId, token, account.UserName));
         _accounts.Refresh(); // before the shell is built, so its server button shows this account from the start
+        _profiles.Refresh();
         Root.ShowShell();
     }
 
@@ -280,6 +317,10 @@ public sealed class AppServices
     // Where AppServices was created: the UI thread in the app (none in plain unit tests, where work runs inline).
     private readonly Matinee.Core.Threading.UiContext _ui = Matinee.Core.Threading.UiContext.Capture();
     private readonly AppAccounts _accounts;
+    private readonly AppProfiles _profiles;
+
+    /// <summary>The profiles and the changes between them (the picker and the rail's profile button).</summary>
+    public IProfiles ProfileService => _profiles;
 
     /// <summary>The signed-in accounts and the changes between them (the shell's server button and Settings).</summary>
     public IAccounts Accounts => _accounts;
@@ -288,6 +329,7 @@ public sealed class AppServices
     {
         await _sessionGate.WaitAsync();
         _accounts.SetBusy(true);
+        _profiles.SetBusy(true);
         try
         {
             await change();
@@ -295,7 +337,9 @@ public sealed class AppServices
         finally
         {
             _accounts.SetBusy(false);
+            _profiles.SetBusy(false);
             _accounts.Refresh();
+            _profiles.Refresh();
             _sessionGate.Release();
         }
     }
@@ -305,7 +349,7 @@ public sealed class AppServices
     internal IReadOnlyList<AccountEntry> ListSignedIn()
     {
         var current = _signedIn?.Account;
-        var accounts = Profiles.Load().CurrentProfile?.Accounts ?? [];
+        var accounts = CurrentProfileIn(Profiles.Load())?.Accounts ?? [];
         var list = new List<AccountEntry>();
         foreach (var account in accounts)
         {
@@ -326,7 +370,7 @@ public sealed class AppServices
     internal Task SwitchToAsync(string accountId) => GatedAsync(async () =>
     {
         if (_signedIn?.Account.Id == accountId) return;
-        if (Profiles.Load().CurrentProfile?.Accounts.FirstOrDefault(a => a.Id == accountId) is not { } account) return;
+        if (CurrentProfileIn(Profiles.Load())?.Accounts.FirstOrDefault(a => a.Id == accountId) is not { } account) return;
         if (ReadTokenOf(account) is { } token) await OpenAndRememberAsync(account, token);
         else ShowExpired(account);
     });
@@ -361,10 +405,11 @@ public sealed class AppServices
     private void ShowExpired(ServerAccount account)
     {
         EndSession();
-        Action? cancel = MostRecentSignedIn(Profiles.Load().CurrentProfile, except: account.Id) is { } next
+        var snapshot = Profiles.Load();
+        Action? cancel = MostRecentSignedIn(CurrentProfileIn(snapshot), except: account.Id) is { } next
             ? () => SwitchToAsync(next.Account.Id).Forget()
             : null;
-        Root.ShowLogin(new LoginRequest(SessionGuard.ExpiredMessage, account, cancel));
+        Root.ShowLogin(new LoginRequest(SessionGuard.ExpiredMessage, account, cancel, cancel is null ? SwitchProfileFrom(snapshot) : null));
     }
 
     private static JellyfinClientInfo ClientFor(string deviceId) =>
@@ -379,7 +424,8 @@ public sealed class AppServices
     private ObservableObject CreateLogin(LoginRequest request)
     {
         var prefilled = request.Prefill;
-        var device = new LoginDevice(prefilled, Profiles.Load().CurrentProfile?.Accounts ?? []);
+        var profileId = _profileId; // the sign-in goes to the profile this login was shown for
+        var device = new LoginDevice(prefilled, CurrentProfileIn(Profiles.Load())?.Accounts ?? []);
         // The probe is unauthenticated: any id will do.
         var probe = new ServerProbe(Api, ClientFor(device.DeviceIdFor(prefilled?.ServerUri ?? AnyServer, null)));
         var login = new LoginViewModel(probe, (uri, userName) =>
@@ -391,7 +437,7 @@ public sealed class AppServices
         {
             // Cancelled while the sign-in was in flight: the screen it was for is gone.
             if (!ReferenceEquals(Root.Current, login)) return;
-            (_signingIn = GatedAsync(() => SignedInAsync(session, server, deviceId))).Forget();
+            (_signingIn = GatedAsync(() => SignedInAsync(session, server, deviceId, profileId))).Forget();
         };
         return login;
     }
@@ -407,7 +453,8 @@ public sealed class AppServices
     /// stop the migration for good.
     /// </summary>
     /// <param name="deviceId">The id the attempt sent, so the account stores the device its token was issued to.</param>
-    private async Task SignedInAsync(JellyfinSession session, PublicServerInfo server, string deviceId)
+    /// <param name="profileId">The profile the login was shown for; null before there is any profile.</param>
+    private async Task SignedInAsync(JellyfinSession session, PublicServerInfo server, string deviceId, string? profileId)
     {
         var candidate = new SignInCandidate(ServerTypes.Jellyfin, server.ServerId, server.ServerName, server.ServerUri,
             session.UserId, session.UserName ?? "", deviceId);
@@ -420,7 +467,7 @@ public sealed class AppServices
         SignInPlan? plan;
         try
         {
-            plan = migrationFailed ? null : Profiles.ResolveSignIn(candidate);
+            plan = migrationFailed ? null : Profiles.ResolveSignIn(candidate, profileId);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -441,7 +488,9 @@ public sealed class AppServices
             }
         }
         UseSession(account, session);
+        if (plan is not null) _profileId = plan.ProfileId;
         _accounts.Refresh();
+        _profiles.Refresh();
         Root.ShowShell();
         if (plan is null) return;
         try
@@ -583,7 +632,8 @@ public sealed class AppServices
             Accounts,
             Previews,
             Updates,
-            Platform.Windows.BrowserLink.Open));
+            Platform.Windows.BrowserLink.Open,
+            ProfileService));
     }
 
     /// <summary>The seek-bar thumbnails Matinee makes, kept between plays (<c>trickplay\</c> in the data directory).</summary>
@@ -612,7 +662,7 @@ public sealed class AppServices
         var isCurrent = current?.Account.Id == accountId;
         var account = isCurrent
             ? current!.Account
-            : Profiles.Load().CurrentProfile?.Accounts.FirstOrDefault(a => a.Id == accountId);
+            : CurrentProfileIn(Profiles.Load())?.Accounts.FirstOrDefault(a => a.Id == accountId);
         if (account is null) return;
         _accounts.SetSigningOut(accountId);
         try
@@ -633,16 +683,174 @@ public sealed class AppServices
             }
             if (!isCurrent) return;
             EndSession();
-            if (MostRecentSignedIn(Profiles.Load().CurrentProfile, except: account.Id) is { } next)
+            var snapshot = Profiles.Load();
+            if (MostRecentSignedIn(CurrentProfileIn(snapshot), except: account.Id) is { } next)
                 await OpenAndRememberAsync(next.Account, next.Token);
             else
-                Root.ShowLogin(new LoginRequest(null, account));
+                Root.ShowLogin(new LoginRequest(null, account, SwitchProfile: SwitchProfileFrom(snapshot)));
         }
         finally
         {
             _accounts.SetSigningOut(null);
         }
     });
+
+    // Profiles
+
+    private ObservableObject CreateProfiles(ProfilesRequest request) => new ProfilePickerViewModel(ProfileService, request);
+
+    /// <summary>Every profile in file order, the one in use marked; colours resolved to a palette key.</summary>
+    /// <remarks>Also the last used profile (<c>lastProfileId</c>, else the first), from the same read.</remarks>
+    internal (IReadOnlyList<ProfileEntry> All, string? LastUsedId) ListProfiles()
+    {
+        var snapshot = Profiles.Load();
+        return ([.. snapshot.Profiles.Select(p =>
+            new ProfileEntry(p.Id, p.Name, ProfilePalette.Resolve(p.Color).Key, p.Avatar, p.Id == _profileId))],
+            snapshot.CurrentProfile?.Id);
+    }
+
+    /// <summary>The picker in manage mode over the shell, with Back to it.</summary>
+    internal void ShowPicker() => Root.ShowProfilesOverShell(new ProfilesRequest(Manage: true, Back: Root.RestoreShell));
+
+    /// <summary>Ends the session, makes the profile the one in use (and the one the next start remembers), and opens its
+    /// most recently used signed-in account, else its login.</summary>
+    internal Task SwitchProfileAsync(string profileId) => GatedAsync(async () =>
+    {
+        var snapshot = Profiles.Load();
+        if (snapshot.Profiles.FirstOrDefault(p => p.Id == profileId) is not { } profile) return;
+        EndSession();
+        _profileId = profileId;
+        try
+        {
+            await Profiles.SetLastProfileAsync(profileId, CancellationToken.None);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("profiles", e); // in use for this run; the next start opens on the previous profile or the picker
+        }
+        if (MostRecentSignedIn(profile, except: null) is { } next)
+        {
+            await OpenAndRememberAsync(next.Account, next.Token);
+            return;
+        }
+        var last = profile.Accounts.FirstOrDefault(a => a.Id == profile.LastAccountId)
+            ?? (profile.Accounts.Count > 0 ? profile.Accounts[0] : null);
+        Root.ShowLogin(new LoginRequest(null, last, SwitchProfile: SwitchProfileFrom(snapshot)));
+    });
+
+    private const string SaveFailedNotice = "Couldn't save the profile. Try again.";
+
+    internal async Task<string> CreateProfileAsync(string name, string color, PictureChange picture)
+    {
+        var id = "";
+        await GatedAsync(async () =>
+        {
+            try
+            {
+                id = await Profiles.CreateProfileAsync(name, color, CancellationToken.None);
+                if (picture is PictureChange.Replace replace)
+                    await Profiles.UpdateProfileAsync(id, name, color, Avatars.Save(id, replace.Png), CancellationToken.None);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Write("profiles", e);
+                Root.ShowNotice(SaveFailedNotice);
+            }
+        });
+        return id;
+    }
+
+    /// <summary>Saves the name, colour and picture. A new picture is written before the profile points at it, and the
+    /// old file is deleted only after.</summary>
+    internal Task UpdateProfileAsync(string profileId, string name, string color, PictureChange picture) => GatedAsync(async () =>
+    {
+        if (Profiles.Load().Profiles.FirstOrDefault(p => p.Id == profileId) is not { } profile) return;
+        try
+        {
+            var avatar = picture switch
+            {
+                PictureChange.Replace replace => Avatars.Save(profileId, replace.Png),
+                PictureChange.Remove => null,
+                _ => profile.Avatar,
+            };
+            // A colour key from a newer build shows as the fallback; saving that unchanged keeps the stored key.
+            if (profile.Color is { } stored && ProfilePalette.Colors.All(c => c.Key != stored)
+                && color == ProfilePalette.Resolve(stored).Key)
+                color = stored;
+            await Profiles.UpdateProfileAsync(profileId, name, color, avatar, CancellationToken.None);
+            if (profile.Avatar is { } old && old != avatar) Avatars.Delete(profileId, old);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("profiles", e);
+            Root.ShowNotice(SaveFailedNotice);
+        }
+    });
+
+    /// <summary>Signs every account of the profile out on its server (best effort, all at once, a few seconds at most),
+    /// forgets their tokens, removes the profile, then deletes its folders. The profile in use is never removed.</summary>
+    internal Task RemoveProfileAsync(string profileId) => GatedAsync(async () =>
+    {
+        if (profileId == _profileId) return;
+        if (Profiles.Load().Profiles.FirstOrDefault(p => p.Id == profileId) is not { } profile) return;
+        await Task.WhenAll(profile.Accounts.Select(async account =>
+        {
+            if (ReadTokenOf(account) is { } token)
+                await RevokeAsync(account, new JellyfinSession(account.ServerUri, account.UserId, token, account.UserName));
+        }));
+        foreach (var account in profile.Accounts)
+        {
+            try
+            {
+                Secrets.DeleteToken(account.SignInId);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Write("profiles", e);
+            }
+        }
+        IReadOnlyList<ServerAccount>? removed;
+        try
+        {
+            removed = await Profiles.RemoveProfileAsync(profileId, CancellationToken.None);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("profiles", e);
+            Root.ShowNotice("Couldn't remove the profile. Try again.");
+            return;
+        }
+        foreach (var account in removed ?? profile.Accounts)
+        {
+            try
+            {
+                var folder = Profiles.AccountDirectory(account.Id);
+                if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Write("profiles", e); // a leftover folder is harmless
+            }
+        }
+        Avatars.DeleteProfile(profileId);
+    });
+
+    /// <summary>Gives profiles with no colour one (the first sign-in's profile from before colours, or an older build's).
+    /// Run after the first frame; every failure is logged and swallowed.</summary>
+    public async Task FillProfileColorsAsync()
+    {
+        try
+        {
+            var fill = ProfilePalette.FillMissing(Profiles.Load().Profiles);
+            if (fill.Count == 0) return;
+            await Profiles.FillColorsAsync(fill, CancellationToken.None);
+            _profiles.Refresh();
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Log.Write("profiles", e);
+        }
+    }
 
     private async Task RevokeAsync(ServerAccount account, JellyfinSession session)
     {
@@ -703,6 +911,51 @@ internal sealed class AppAccounts(AppServices services) : IAccounts
         _signedIn = services.ListSignedIn();
         _current = services.CurrentEntry;
         Raise(nameof(SignedIn));
+        Raise(nameof(Current));
+    }
+
+    private void Raise(string name) =>
+        _ui.Run(() => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(name)));
+}
+
+/// <summary>The <see cref="IProfiles"/> the picker and the rail use: list and state here, the changes in
+/// <see cref="AppServices"/>. Change notifications are raised on the UI thread it was created on.</summary>
+internal sealed class AppProfiles(AppServices services) : IProfiles
+{
+    private readonly Matinee.Core.Threading.UiContext _ui = Matinee.Core.Threading.UiContext.Capture();
+    private volatile bool _isBusy;
+    private volatile IReadOnlyList<ProfileEntry> _all = [];
+    private volatile string? _lastUsedId;
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    public IReadOnlyList<ProfileEntry> All => _all;
+    public ProfileEntry? Current => _all.FirstOrDefault(p => p.IsCurrent);
+    public string? LastUsedId => _lastUsedId;
+    public bool IsBusy => _isBusy;
+    public IPictureFilePicker? FilePicker => services.FilePicker;
+
+    public Task SwitchToAsync(string profileId) => services.SwitchProfileAsync(profileId);
+    public Task<string> CreateAsync(string name, string color, PictureChange picture) => services.CreateProfileAsync(name, color, picture);
+    public Task UpdateAsync(string profileId, string name, string color, PictureChange picture) =>
+        services.UpdateProfileAsync(profileId, name, color, picture);
+    public Task RemoveAsync(string profileId) => services.RemoveProfileAsync(profileId);
+    public void ShowPicker() => services.ShowPicker();
+    public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) =>
+        services.Root.ConfirmAsync(title, message, confirmLabel);
+    public Avalonia.Media.Imaging.Bitmap? PictureOf(ProfileEntry entry) => services.Avatars.Load(entry.Id, entry.Avatar);
+
+    internal void SetBusy(bool busy)
+    {
+        _isBusy = busy;
+        Raise(nameof(IsBusy));
+    }
+
+    /// <summary>Re-reads the profiles, then tells listeners.</summary>
+    internal void Refresh()
+    {
+        (_all, _lastUsedId) = services.ListProfiles();
+        Raise(nameof(All));
         Raise(nameof(Current));
     }
 

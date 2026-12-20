@@ -15,6 +15,9 @@ public partial class ShellView : UserControl
     private void OnServerFlyoutClick(object? sender, RoutedEventArgs e) =>
         Dispatcher.UIThread.Post(() => ServerButton.Flyout?.Hide());
 
+    private void OnProfileFlyoutClick(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(() => ProfileButton.Flyout?.Hide());
+
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);

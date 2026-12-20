@@ -229,7 +229,7 @@ public sealed class AccountsTests : IDisposable
 
         await services.Accounts.SwitchToAsync(alex.Id);
 
-        Assert.Equal(("PI", "Pi \u2014 alex", alex.Id), seen);
+        Assert.Equal(("PI", "Server: Pi, signed in as alex", alex.Id), seen);
     }
 
     [AvaloniaFact]
