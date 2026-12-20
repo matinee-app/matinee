@@ -6,8 +6,11 @@ namespace Matinee.Core.Account;
 
 /// <summary>A person using Matinee, and the server accounts they have signed in with.</summary>
 /// <param name="LastUsed">Account id to the time it was last used; only accounts with a readable <c>lastUsed</c>.</param>
+/// <param name="Color">The avatar colour's palette key as stored (<see cref="ProfilePalette"/>); null when none is.</param>
+/// <param name="Avatar">The picture's file name in the profile's folder; null when there is none or the stored name isn't
+/// a Matinee one.</param>
 public sealed record Profile(string Id, string Name, IReadOnlyList<ServerAccount> Accounts, string? LastAccountId,
-    IReadOnlyDictionary<string, DateTimeOffset>? LastUsed = null)
+    IReadOnlyDictionary<string, DateTimeOffset>? LastUsed = null, string? Color = null, string? Avatar = null)
 {
     /// <summary>The accounts, most recently used first: those with a <see cref="LastUsed"/> time (newest first), then the
     /// <see cref="LastAccountId"/> account when it has none, then the rest in file order.</summary>
