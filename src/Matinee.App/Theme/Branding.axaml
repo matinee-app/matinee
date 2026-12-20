@@ -4,6 +4,17 @@
        <Image Source="{StaticResource TicketMark}" Width="84" />. Redrawn from branding/*.svg in that file's own 256x256
        coordinates; when the SVG changes, change this too. The colours are the brand's, not theme tokens. -->
 
+  <!-- A profile without a picture: a head-and-shoulders silhouette on a 256x256 grid, cut off by the avatar's circle, so
+       it reads inside a round avatar at 24, 36 and 120 px (nothing thinner than 8 units). The transparent square keeps the
+       image's bounds the full grid, so it centres like the avatar. Drawn on the profile's colour by AvatarView. -->
+  <DrawingImage x:Key="ProfileGlyph">
+    <DrawingGroup ClipGeometry="M256,128 A128,128 0 1 1 0,128 A128,128 0 1 1 256,128 Z">
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0 H256 V256 H0 Z" />
+      <GeometryDrawing Brush="#E6ECEEF2"
+                       Geometry="M172,100 A44,44 0 1 1 84,100 A44,44 0 1 1 172,100 Z M40,256 C40,196 80,164 128,164 C176,164 216,196 216,256 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+
   <!-- branding/matinee-ticket.svg: the ticket alone, transparent around it. The notches and the dashed tear line are cut
        out of it with Exclude (not painted over), so it sits on any background. The image's bounds are the ticket's own. -->
   <DrawingImage x:Key="TicketMark">

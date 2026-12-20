@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Matinee.App.Features.Profiles"
+             x:Class="Matinee.App.Features.Profiles.ProfileEditorView"
+             x:DataType="vm:ProfileEditorViewModel">
+  <Border Width="480" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="32"
+          CornerRadius="{DynamicResource CardRadius}" Background="{DynamicResource SurfaceBrush}">
+    <StackPanel Spacing="22">
+      <TextBlock Classes="title" Text="{Binding Title}" />
+
+      <!-- The avatar as it will show, and the picture buttons. -->
+      <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="20">
+          <vm:AvatarView Size="120" ColorKey="{Binding SelectedColor}" Picture="{Binding Preview}" />
+          <StackPanel Spacing="8" VerticalAlignment="Center">
+            <Button Background="{DynamicResource SurfaceHoverBrush}" Content="Choose picture…"
+                    Command="{Binding ChoosePictureCommand}" />
+            <Button Background="{DynamicResource SurfaceHoverBrush}" Content="Remove picture"
+                    Command="{Binding RemovePictureCommand}" IsVisible="{Binding HasPicture}" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock x:Name="PictureError" Classes="caption" TextWrapping="Wrap" Foreground="#E5806F" Text="{Binding PictureError}"
+                   IsVisible="{Binding PictureError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
+      <StackPanel Spacing="8">
+        <TextBlock Classes="caption" Text="Name" />
+        <TextBox x:Name="NameBox" Text="{Binding Name}" MaxLength="30">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <TextBlock x:Name="NameError" Classes="caption" Foreground="#E5806F" Text="{Binding NameError}"
+                   IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
+      <StackPanel Spacing="8">
+        <TextBlock Classes="caption" Text="Colour" />
+        <ItemsControl ItemsSource="{Binding Colors}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ColorSwatchViewModel">
+              <Button Classes="swatch" ToolTip.Tip="{Binding Key}"
+                      Command="{Binding $parent[ItemsControl].((vm:ProfileEditorViewModel)DataContext).SelectColorCommand}"
+                      CommandParameter="{Binding}">
+                <Grid Width="34" Height="34">
+                  <Ellipse Width="34" Height="34" Stroke="{DynamicResource TextBrush}" StrokeThickness="2"
+                           IsVisible="{Binding IsSelected}" />
+                  <Ellipse Width="26" Height="26" Fill="{Binding Key, Converter={x:Static vm:ProfileColorConverter.Instance}}" />
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Background="{DynamicResource SurfaceHoverBrush}" Content="Cancel" Command="{Binding CancelCommand}" />
+        <Button Classes="accent" Content="Save" Command="{Binding SaveCommand}" />
+      </StackPanel>
+
+      <Button x:Name="RemoveButton" Classes="danger" HorizontalAlignment="Left" Content="Remove profile"
+              Command="{Binding RemoveProfileCommand}" IsVisible="{Binding CanRemove}" />
+      <TextBlock Classes="caption" TextWrapping="Wrap" Text="Switch to another profile to remove this one."
+                 IsVisible="{Binding ShowsRemoveNote}" />
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -37,6 +37,7 @@ public partial class App : Application
             };
             var window = new MainWindow { DataContext = services.Root, UiState = services.UiState };
             desktop.MainWindow = window;
+            services.FilePicker = new Features.Profiles.StoragePictureFilePicker(window);
             if (OperatingSystem.IsWindows())
             {
                 var mediaControls = new Platform.Windows.WindowsMediaControls(window, services.Log.Write);
