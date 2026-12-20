@@ -48,7 +48,8 @@ public partial class SearchView : UserControl
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || _vm is null) return;
+        // Hidden (the player is up, focus left on a card under it): the keys aren't for this page.
+        if (e.KeyModifiers != KeyModifiers.None || _vm is null || !IsEffectivelyVisible) return;
         var inBox = e.Source is Visual source && (source == QueryBox || QueryBox.IsVisualAncestorOf(source));
         var recent = (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is { } b && b.Classes.Contains("recent") ? b : null;
         switch (e.Key)
@@ -85,6 +86,7 @@ public partial class SearchView : UserControl
     /// alone: it presses the focused button.</summary>
     private void OnTextInput(object? sender, TextInputEventArgs e)
     {
+        if (!IsEffectivelyVisible) return; // under the player: the letter isn't for the search box
         if (e.Source is Visual source && (source == QueryBox || QueryBox.IsVisualAncestorOf(source))) return;
         if (string.IsNullOrWhiteSpace(e.Text) || e.Text.Any(char.IsControl)) return;
         QueryBox.Focus();

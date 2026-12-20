@@ -201,6 +201,23 @@ public sealed class SearchViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task TypingWhileThePageIsHiddenLeavesTheBoxAlone()
+    {
+        // The player hides the shell without moving focus: a letter it doesn't map still arrives at the hidden card.
+        await Show();
+        var card = Card("movie-1");
+        Focus(card);
+        ((Control)_window.Content!).IsVisible = false;
+
+        var e = new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = "q", Source = card };
+        card.RaiseEvent(e);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(e.Handled);
+        Assert.Equal("dune", _vm.Query);
+    }
+
+    [AvaloniaFact]
     public async Task EnterOnRecentRunsIt()
     {
         _f.Context.RecentSearches!.Add("alien");
