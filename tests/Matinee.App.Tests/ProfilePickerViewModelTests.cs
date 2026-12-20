@@ -105,6 +105,14 @@ public sealed class ProfilePickerViewModelTests
     }
 
     [Fact]
+    public void FocusStartsOnTheLastUsedProfileWhenNoneIsInUse()
+    {
+        _profiles.Set(FakeProfiles.Mate with { IsCurrent = false }, FakeProfiles.Jill);
+        _profiles.LastUsedId = "p-jill";
+        Assert.Equal("p-jill", AtStartup().FocusedTile?.Entry.Id);
+    }
+
+    [Fact]
     public void FocusStartsOnTheFirstWithNoCurrent()
     {
         _profiles.Set(FakeProfiles.Jill, FakeProfiles.Mate with { IsCurrent = false });

@@ -98,6 +98,8 @@ public sealed partial class ProfilePickerViewModel : ObservableObject, IBackNavi
     private void Refresh()
     {
         Tiles = [.. _profiles.All.Select(p => new ProfileTileViewModel(p, _profiles.PictureOf(p)))];
-        FocusedTile = Tiles.FirstOrDefault(t => t.IsCurrent) ?? (Tiles.Count > 0 ? Tiles[0] : null);
+        FocusedTile = Tiles.FirstOrDefault(t => t.IsCurrent)
+            ?? Tiles.FirstOrDefault(t => t.Entry.Id == _profiles.LastUsedId)
+            ?? (Tiles.Count > 0 ? Tiles[0] : null);
     }
 }

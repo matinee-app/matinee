@@ -212,15 +212,16 @@ public sealed class AppServices
     {
         LegacyMigration.RunIfNeeded(Environment.DataDirectory, Profiles, Secrets, e => Log.Write("profiles", e));
         var snapshot = Profiles.Load();
-        _profileId = snapshot.CurrentProfile?.Id;
         if (snapshot.Profiles.Count >= 2)
         {
-            // Who's watching? Nothing starts until a profile is picked.
+            // Who's watching? No profile is in use until one is picked (so none reads as "in use" in manage mode); the
+            // picker's focus starts on the last used one (IProfiles.LastUsedId).
             _accounts.Refresh();
             _profiles.Refresh();
             Root.ShowProfiles(new ProfilesRequest(Manage: false, Back: null));
             return;
         }
+        _profileId = snapshot.CurrentProfile?.Id;
         var last = snapshot.Current?.Account;
         var start = last is not null && ReadTokenOf(last) is { } token
             ? new StoredSignIn(last, token)
@@ -699,9 +700,14 @@ public sealed class AppServices
     private ObservableObject CreateProfiles(ProfilesRequest request) => new ProfilePickerViewModel(ProfileService, request);
 
     /// <summary>Every profile in file order, the one in use marked; colours resolved to a palette key.</summary>
-    internal IReadOnlyList<ProfileEntry> ListProfiles() =>
-        [.. Profiles.Load().Profiles.Select(p =>
-            new ProfileEntry(p.Id, p.Name, ProfilePalette.Resolve(p.Color).Key, p.Avatar, p.Id == _profileId))];
+    /// <remarks>Also the last used profile (<c>lastProfileId</c>, else the first), from the same read.</remarks>
+    internal (IReadOnlyList<ProfileEntry> All, string? LastUsedId) ListProfiles()
+    {
+        var snapshot = Profiles.Load();
+        return ([.. snapshot.Profiles.Select(p =>
+            new ProfileEntry(p.Id, p.Name, ProfilePalette.Resolve(p.Color).Key, p.Avatar, p.Id == _profileId))],
+            snapshot.CurrentProfile?.Id);
+    }
 
     /// <summary>The picker in manage mode over the shell, with Back to it.</summary>
     internal void ShowPicker() => Root.ShowProfilesOverShell(new ProfilesRequest(Manage: true, Back: Root.RestoreShell));
@@ -767,6 +773,10 @@ public sealed class AppServices
                 PictureChange.Remove => null,
                 _ => profile.Avatar,
             };
+            // A colour key from a newer build shows as the fallback; saving that unchanged keeps the stored key.
+            if (profile.Color is { } stored && ProfilePalette.Colors.All(c => c.Key != stored)
+                && color == ProfilePalette.Resolve(stored).Key)
+                color = stored;
             await Profiles.UpdateProfileAsync(profileId, name, color, avatar, CancellationToken.None);
             if (profile.Avatar is { } old && old != avatar) Avatars.Delete(profileId, old);
         }
@@ -915,11 +925,13 @@ internal sealed class AppProfiles(AppServices services) : IProfiles
     private readonly Matinee.Core.Threading.UiContext _ui = Matinee.Core.Threading.UiContext.Capture();
     private volatile bool _isBusy;
     private volatile IReadOnlyList<ProfileEntry> _all = [];
+    private volatile string? _lastUsedId;
 
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 
     public IReadOnlyList<ProfileEntry> All => _all;
     public ProfileEntry? Current => _all.FirstOrDefault(p => p.IsCurrent);
+    public string? LastUsedId => _lastUsedId;
     public bool IsBusy => _isBusy;
     public IPictureFilePicker? FilePicker => services.FilePicker;
 
@@ -942,7 +954,7 @@ internal sealed class AppProfiles(AppServices services) : IProfiles
     /// <summary>Re-reads the profiles, then tells listeners.</summary>
     internal void Refresh()
     {
-        _all = services.ListProfiles();
+        (_all, _lastUsedId) = services.ListProfiles();
         Raise(nameof(All));
         Raise(nameof(Current));
     }

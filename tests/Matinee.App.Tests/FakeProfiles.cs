@@ -12,6 +12,7 @@ public sealed partial class FakeProfiles : ObservableObject, IProfiles
 
     public IReadOnlyList<ProfileEntry> All { get; private set; } = [Mate, Jill];
     public ProfileEntry? Current => All.FirstOrDefault(p => p.IsCurrent);
+    public string? LastUsedId { get; set; }
     public bool IsBusy { get; private set; }
     public IPictureFilePicker? FilePicker { get; set; }
 
@@ -70,6 +71,12 @@ public sealed partial class FakeProfiles : ObservableObject, IProfiles
         IsBusy = busy;
         OnPropertyChanged(nameof(IsBusy));
     }
+}
+
+/// <summary>A picked file that can't be read (an offline cloud placeholder, a locked file).</summary>
+public sealed class FailingFilePicker(Exception error) : IPictureFilePicker
+{
+    public Task<Stream?> PickAsync() => Task.FromException<Stream?>(error);
 }
 
 /// <summary>Hands out the given bytes as the picked file, or nothing.</summary>

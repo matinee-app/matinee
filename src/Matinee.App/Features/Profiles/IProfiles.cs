@@ -40,6 +40,9 @@ public interface IProfiles : INotifyPropertyChanged
     /// <summary>The profile in use; null before one is picked.</summary>
     ProfileEntry? Current { get; }
 
+    /// <summary>The profile used last (where the start-up picker's focus begins); null when there is none.</summary>
+    string? LastUsedId { get; }
+
     /// <summary>A change of profile or account is running.</summary>
     bool IsBusy { get; }
 

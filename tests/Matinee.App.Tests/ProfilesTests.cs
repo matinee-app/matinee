@@ -112,6 +112,23 @@ public sealed class ProfilesTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task TheStartUpPickerHasNoProfileInUseYet()
+    {
+        var secrets = new InMemorySecretStore();
+        var (mate, _, _, _) = await SeedTwoProfilesAsync(secrets);
+
+        var services = Create(secrets, new StubHttpHandler());
+
+        Assert.Null(services.ProfileService.Current);
+        Assert.DoesNotContain(services.ProfileService.All, p => p.IsCurrent);
+        Assert.Equal(mate, services.ProfileService.LastUsedId);
+        var picker = Assert.IsType<ProfilePickerViewModel>(services.Root.Current);
+        picker.ToggleManageCommand.Execute(null);
+        picker.PickCommand.Execute(picker.Tiles.Single(t => t.Entry.Id == mate));
+        Assert.True(picker.Editor!.CanRemove);
+    }
+
+    [AvaloniaFact]
     public void NoProfilesShowLogin()
     {
         var services = Create(new InMemorySecretStore(), new StubHttpHandler());
@@ -395,6 +412,24 @@ public sealed class ProfilesTests : IDisposable
     }
 
     // Colours
+
+    [AvaloniaFact]
+    public async Task EditingKeepsAColorKeyFromANewerBuildUnlessAnotherIsPicked()
+    {
+        var secrets = new InMemorySecretStore();
+        await SeedAccountAsync(secrets, null, ServerA, "user-1", "alex", "tok-alex", T0);
+        File.WriteAllText(FilePath, File.ReadAllText(FilePath).Replace("\"color\": \"blue\"", "\"color\": \"chartreuse\"", StringComparison.Ordinal));
+        var services = Create(secrets, new StubHttpHandler());
+        var entry = services.ProfileService.Current!;
+        Assert.Equal(ProfilePalette.FallbackKey, entry.Color);
+
+        await services.ProfileService.UpdateAsync(entry.Id, "Alexa", entry.Color, new PictureChange.Keep());
+        var kept = services.Profiles.Load().Profiles[0];
+        Assert.Equal(("Alexa", "chartreuse"), (kept.Name, kept.Color));
+
+        await services.ProfileService.UpdateAsync(entry.Id, "Alexa", "teal", new PictureChange.Keep());
+        Assert.Equal("teal", services.Profiles.Load().Profiles[0].Color);
+    }
 
     [AvaloniaFact]
     public async Task TheColorFillGivesAProfileWithNoColorOneOnce()

@@ -85,10 +85,10 @@ public sealed partial class ProfileEditorViewModel : ObservableObject
     private async Task ChoosePictureAsync()
     {
         if (_profiles.FilePicker is not { } picker) return;
-        await using var stream = await picker.PickAsync();
-        if (stream is null) return;
         try
         {
+            await using var stream = await picker.PickAsync();
+            if (stream is null) return;
             var png = await Task.Run(() => AvatarPictures.Prepare(stream));
             Preview = AvatarPictures.Decode(png);
             HasPicture = true;
@@ -98,6 +98,10 @@ public sealed partial class ProfileEditorViewModel : ObservableObject
         catch (AvatarPictureException e)
         {
             PictureError = e.Message;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            PictureError = AvatarPictures.UnreadableMessage; // an offline cloud placeholder, a locked file
         }
     }
 

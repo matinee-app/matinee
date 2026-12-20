@@ -126,6 +126,20 @@ public sealed class ProfileEditorViewModelTests
         Assert.Same(before, editor.Preview);
     }
 
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public async Task APictureFileThatCantBeReadShowsThePictureError(Type error)
+    {
+        var editor = Edit(FakeProfiles.Jill);
+        _profiles.FilePicker = new FailingFilePicker((Exception)Activator.CreateInstance(error)!);
+
+        await editor.ChoosePictureCommand.ExecuteAsync(null);
+
+        Assert.Equal("Couldn't open that picture. Try a PNG, JPEG, WebP or BMP file.", editor.PictureError);
+        Assert.False(editor.HasPicture);
+    }
+
     [Fact]
     public async Task CancelledFilePickerChangesNothing()
     {
