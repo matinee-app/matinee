@@ -81,6 +81,10 @@ public sealed class ProfileStore(string dataDirectory)
 
     public ProfileSnapshot Load() => ToSnapshot(AtomicJsonFile.Read(FilePath, ProfilesJsonContext.Default.ProfilesFile));
 
+    /// <summary>As <see cref="Load"/>, but a file that exists and can't be read right now throws
+    /// (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>) instead of reading as empty.</summary>
+    public ProfileSnapshot LoadStrict() => ToSnapshot(AtomicJsonFile.ReadStrict(FilePath, ProfilesJsonContext.Default.ProfilesFile));
+
     private static ProfileSnapshot ToSnapshot(ProfilesFile? file)
     {
         if (file is null) return ProfileSnapshot.Empty;

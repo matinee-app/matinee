@@ -729,14 +729,27 @@ public sealed class AppServices
         }
     });
 
+    private const string RemoveFailedNotice = "Couldn't remove the account. Try again.";
+
     /// <summary>Forgets one of the current profile's signed-out accounts for good: it leaves the profile, and a leftover
     /// token and its folder are deleted. A signed-in account (the current one, or any whose token can be read) is never
     /// removed. When <c>profiles.json</c> can't be written nothing is removed and a notice says so.</summary>
     internal Task RemoveAccountAsync(string accountId) => GatedAsync(async () =>
     {
         if (_signedIn?.Account.Id == accountId || _profileId is not { } profileId) return;
-        if (CurrentProfileIn(Profiles.Load())?.Accounts.FirstOrDefault(a => a.Id == accountId) is not { } account) return;
-        if (ReadTokenOf(account) is not null) return;
+        ServerAccount? account;
+        try
+        {
+            // Strict: a profiles.json that can't be read right now must not look like an account already gone.
+            account = CurrentProfileIn(Profiles.LoadStrict())?.Accounts.FirstOrDefault(a => a.Id == accountId);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("profiles", e);
+            Root.ShowNotice(RemoveFailedNotice);
+            return;
+        }
+        if (account is null || ReadTokenOf(account) is not null) return;
         _accounts.SetRemoving(accountId);
         try
         {
@@ -748,7 +761,7 @@ public sealed class AppServices
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Log.Write("profiles", e);
-                Root.ShowNotice("Couldn't remove the account. Try again.");
+                Root.ShowNotice(RemoveFailedNotice);
                 return;
             }
             if (removed is null) return;

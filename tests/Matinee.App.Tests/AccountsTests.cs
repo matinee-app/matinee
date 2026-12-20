@@ -681,6 +681,20 @@ public sealed class AccountsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task RemovingWhenProfilesJsonCantBeReadShowsTheNotice()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, _) = await SeedTwoAsync(secrets, alexToken: false);
+        var services = Create(secrets, new StubHttpHandler());
+
+        using (new FileStream(ProfilesFile, FileMode.Open, FileAccess.Read, FileShare.None)) // not even reads
+            await services.Accounts.RemoveAsync(alex.Id);
+
+        Assert.Equal("Couldn't remove the account. Try again.", services.Root.Notice);
+        Assert.Equal(2, Assert.Single(services.Profiles.Load().Profiles).Accounts.Count);
+    }
+
+    [AvaloniaFact]
     public async Task TheCurrentOrASignedInAccountIsNeverRemoved()
     {
         var secrets = new InMemorySecretStore();
