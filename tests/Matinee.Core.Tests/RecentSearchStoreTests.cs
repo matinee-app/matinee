@@ -113,4 +113,41 @@ public sealed class RecentSearchStoreTests : IDisposable
         Assert.True(store.Flush(Wait));
         Assert.False(File.Exists(FilePath));
     }
+
+    [Fact]
+    public void RemoveNullChangesNothing()
+    {
+        var store = new RecentSearchStore(_dir);
+        store.Add("Dune");
+
+        Assert.Equal(["Dune"], store.Remove(null));
+        Assert.True(store.Flush(Wait));
+    }
+
+    [Fact]
+    public void RemoveMissingWritesNothing()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """["Dune"]""");
+        var store = new RecentSearchStore(_dir);
+        var written = File.GetLastWriteTimeUtc(FilePath);
+        File.SetLastWriteTimeUtc(FilePath, written.AddDays(-1));
+
+        Assert.Equal(["Dune"], store.Remove("Alien"));
+        Assert.True(store.Flush(Wait));
+        Assert.Equal(written.AddDays(-1), File.GetLastWriteTimeUtc(FilePath));
+    }
+
+    [Fact]
+    public async Task PreloadReadsTheFileAhead()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """["Dune"]""");
+        var store = new RecentSearchStore(_dir);
+
+        await store.PreloadAsync();
+        File.Delete(FilePath);
+
+        Assert.Equal(["Dune"], store.Load());
+    }
 }

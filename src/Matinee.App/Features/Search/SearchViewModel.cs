@@ -22,7 +22,8 @@ public sealed record SearchGroup(string Title, CardShape Shape, IReadOnlyList<Me
 }
 
 /// <summary>Search as you type: 300 ms after the last keystroke, at least 2 characters, a new keystroke cancels the
-/// search in flight. Each kind is its own request with its own cap, so one kind can't crowd out the others. Results are
+/// search in flight. Each kind is its own request with its own cap, so one kind can't crowd out the others; when some
+/// kinds fail and others load, the ones that loaded show and <see cref="SomeFailed"/> says the rest didn't. Results are
 /// grouped Movies, Shows, Episodes, Collections, People.</summary>
 public sealed partial class SearchViewModel(ShellContext context, ShellViewModel shell) : ServerPageViewModel(context)
 {
@@ -115,6 +116,10 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
     [ObservableProperty]
     public partial bool NoResults { get; private set; }
 
+    /// <summary>Some kinds couldn't be searched (the server failed them) while others loaded.</summary>
+    [ObservableProperty]
+    public partial bool SomeFailed { get; private set; }
+
     protected override Task LoadAsync(CancellationToken ct) => Task.CompletedTask;
 
     private List<SearchChip> CreateChips()
@@ -160,6 +165,7 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
         if (query.Length >= MinimumLength) return query;
         Results.Clear();
         NoResults = false;
+        SomeFailed = false;
         IsSearching = false;
         ErrorMessage = null;
         return null;
@@ -170,6 +176,8 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
 
     private async Task RunAsync(string query, SearchFilter filter, CancellationToken ct)
     {
+        // A debounced search is posted from the timer: the box may have changed (and cancelled it) before it runs here.
+        if (ct.IsCancellationRequested) return;
         IsSearching = true;
         ErrorMessage = null;
         try
@@ -187,12 +195,20 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
                     _ => [],
                 };
                 var titles = kinds.Select(kind => Server.SearchAsync(query, kind, limit, ct)).ToList();
-                var people = filter is SearchFilter.All or SearchFilter.People
-                    ? Server.SearchPeopleAsync(query, limit, ct)
-                    : Task.FromResult<IReadOnlyList<Person>>([]);
-                await Task.WhenAll([.. titles, people]);
+                var people = filter is SearchFilter.All or SearchFilter.People ? Server.SearchPeopleAsync(query, limit, ct) : null;
+                Task[] all = people is null ? [.. titles] : [.. titles, people];
+                try
+                {
+                    await Task.WhenAll(all);
+                }
+                catch (Exception) when (!ct.IsCancellationRequested && Array.Exists(all, t => t.IsCompletedSuccessfully)
+                    && all.Where(t => t.IsFaulted).All(t => IsPartialFailure(t.Exception!.InnerException!)))
+                {
+                    // some kinds failed: show the ones that loaded
+                }
                 if (ct.IsCancellationRequested) return;
-                Show(query, titles.SelectMany(t => t.Result).ToList(), people.Result);
+                Show(query, titles.Where(t => t.IsCompletedSuccessfully).SelectMany(t => t.Result).ToList(),
+                    people is { IsCompletedSuccessfully: true } ? people.Result : [], someFailed: !Array.TrueForAll(all, t => t.IsCompletedSuccessfully));
             });
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -202,6 +218,7 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
         {
             Results.Clear();
             NoResults = false;
+            SomeFailed = false;
             ErrorMessage = DescribeError(e);
         }
         finally
@@ -210,7 +227,11 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
         }
     }
 
-    private void Show(string query, IReadOnlyList<MediaItem> items, IReadOnlyList<Person> people)
+    /// <summary>A kind that failed this way leaves the others standing; anything else (an expired session) fails the
+    /// whole search.</summary>
+    private static bool IsPartialFailure(Exception e) => ServerErrors.IsUnreachable(e) || ServerErrors.IsUnexpectedReply(e);
+
+    private void Show(string query, IReadOnlyList<MediaItem> items, IReadOnlyList<Person> people, bool someFailed)
     {
         _shownQuery = query;
         Results.Clear();
@@ -219,7 +240,8 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
         Add("Episodes", CardShape.Landscape, items.Where(i => i.Kind == MediaItemKind.Episode));
         Add("Collections", CardShape.Poster, items.Where(i => i.Kind == MediaItemKind.Collection));
         if (people.Count > 0) Results.Add(SearchGroup.ForPeople("People", people.Select(p => new PersonCardViewModel(p, OpenPerson)).ToList()));
-        NoResults = Results.Count == 0;
+        SomeFailed = someFailed;
+        NoResults = Results.Count == 0 && !someFailed;
     }
 
     private void Add(string title, CardShape shape, IEnumerable<MediaItem> items)

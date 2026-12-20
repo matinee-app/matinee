@@ -4,8 +4,9 @@ namespace Matinee.Core.Settings;
 
 /// <summary>
 /// <c>recent-searches.json</c> in <paramref name="directory"/> (one account's folder): the last <see cref="Max"/>
-/// searches a result was opened from, newest first. Read once, then kept in memory, so the search page never waits on
-/// the disk; each change is written in the background, in call order. Reads are lenient (missing or corrupt = none) and
+/// searches a result was opened from, newest first. Read once (ahead of time on a pool thread with
+/// <see cref="PreloadAsync"/>, at sign-in), then kept in memory, so the search page never waits on the disk; each change
+/// is written in the background, in call order. Reads are lenient (missing or corrupt = none) and
 /// a write that fails is dropped: the list then lives on in memory for the rest of the session.
 /// </summary>
 public sealed class RecentSearchStore(string directory)
@@ -14,6 +15,7 @@ public sealed class RecentSearchStore(string directory)
 
     private readonly Lock _gate = new();
     private List<string>? _queries; // null until the first read
+    private Task<List<string>>? _preload;
     private Task _tail = Task.CompletedTask; // the last queued write
 
     private string FilePath => Path.Combine(directory, "recent-searches.json");
@@ -38,11 +40,24 @@ public sealed class RecentSearchStore(string directory)
         }
     }
 
-    public IReadOnlyList<string> Remove(string query)
+    /// <summary>Starts the first read on a pool thread, so the first <see cref="Load"/> (on the UI thread) finds the
+    /// list in memory. Calling it again, or after a read, does nothing more.</summary>
+    public Task PreloadAsync()
     {
         lock (_gate)
         {
-            Queries.RemoveAll(q => Same(q, query.Trim()));
+            if (_queries is not null) return Task.CompletedTask;
+            return _preload ??= Task.Run(Read);
+        }
+    }
+
+    /// <summary>A null or blank query, or one that isn't in the list, changes nothing (and writes nothing).</summary>
+    public IReadOnlyList<string> Remove(string? query)
+    {
+        var trimmed = query?.Trim() ?? "";
+        lock (_gate)
+        {
+            if (Queries.RemoveAll(q => Same(q, trimmed)) == 0) return [.. Queries];
             return Save();
         }
     }
@@ -66,7 +81,8 @@ public sealed class RecentSearchStore(string directory)
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    private List<string> Queries => _queries ??= Read();
+    // A preload still running is waited for, rather than reading the file a second time.
+    private List<string> Queries => _queries ??= _preload?.GetAwaiter().GetResult() ?? Read();
 
     private List<string> Read()
     {
