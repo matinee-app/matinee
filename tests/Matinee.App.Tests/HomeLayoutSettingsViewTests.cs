@@ -115,6 +115,21 @@ public sealed class HomeLayoutSettingsViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task TheGripDraws()
+    {
+        // Path.toolbar takes its stroke from a parent Button; the grip has none, so it must bring its own.
+        var (window, _, list) = await Shown();
+
+        var grip = list.ContainerFromIndex(0)!.GetVisualDescendants().OfType<Control>().Single(c => c.Classes.Contains("grip"));
+        var path = grip.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+        var stroke = Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(path.Stroke);
+        Assert.NotEqual(0, stroke.Color.A);
+        Assert.True(path.StrokeThickness > 0);
+        Assert.True(path.Bounds.Width > 0 && path.Bounds.Height > 0);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task EveryRowHasAGripAndNoArrowButtons()
     {
         var (window, _, list) = await Shown();
