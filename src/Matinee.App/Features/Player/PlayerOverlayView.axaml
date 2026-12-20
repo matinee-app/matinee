@@ -221,6 +221,39 @@
             </Flyout>
           </Button.Flyout>
         </Button>
+        <!-- The video options: an aspect override, fill screen, deinterlace, save the frame. -->
+        <Button x:Name="VideoButton" Classes="player" ToolTip.Tip="Video (C / W / D / P)">
+          <Path Classes="icon" Data="{StaticResource IconVideo}" />
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="tracks">
+              <Grid ColumnDefinitions="140,240" RowDefinitions="Auto,*">
+                <TextBlock Grid.Column="0" Classes="caption" Text="Aspect ratio" Margin="12,8" />
+                <TextBlock Grid.Column="1" Classes="caption" Text="Picture" Margin="12,8" />
+                <ListBox x:Name="AspectList" Grid.Row="1" Grid.Column="0" Classes="tracks"
+                         ItemsSource="{x:Static p:PlayerViewModel.AspectOptions}"
+                         SelectedItem="{Binding SelectedAspect, Mode=TwoWay}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="p:AspectOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel Grid.Row="1" Grid.Column="1" Margin="12,0,12,8" Spacing="4">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Fill screen" VerticalAlignment="Center" />
+                    <ToggleSwitch x:Name="FillScreenSwitch" Grid.Column="1" OnContent="" OffContent="" Focusable="False"
+                                  IsChecked="{Binding FillScreenSwitch, Mode=TwoWay}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Deinterlace" VerticalAlignment="Center" />
+                    <ToggleSwitch x:Name="DeinterlaceSwitch" Grid.Column="1" OnContent="" OffContent="" Focusable="False"
+                                  IsChecked="{Binding DeinterlaceSwitch, Mode=TwoWay}" />
+                  </Grid>
+                  <Button x:Name="SaveFrameButton" Content="Save frame (P)" Focusable="False" Margin="0,8,0,0"
+                          HorizontalAlignment="Stretch" Command="{Binding SaveFrameCommand}" />
+                </StackPanel>
+              </Grid>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
         <Button x:Name="TracksButton" Classes="player" ToolTip.Tip="Audio and subtitles">
           <Path Classes="icon" Data="{StaticResource IconSubtitles}" />
           <Button.Flyout>

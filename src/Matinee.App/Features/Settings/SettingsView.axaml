@@ -166,6 +166,13 @@
                 </Grid>
                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
                   <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Fill screen" />
+                    <TextBlock Classes="caption" Text="Crops the picture to fill the screen when their shapes differ." />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding FillScreen}" OnContent="" OffContent="" />
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="Seek bar previews" />
                     <TextBlock Classes="caption" Text="Thumbnails when you hover the seek bar. Reads a little extra from the server." />
                   </StackPanel>

@@ -40,6 +40,10 @@ public sealed record AppSettings
     /// button) or in Settings, kept from the last playback like <see cref="Volume"/>.</summary>
     public bool NightMode { get; init; }
 
+    /// <summary>The player crops the picture to fill the screen when their shapes differ (mpv <c>panscan</c>). Toggled in
+    /// the player (W, the Video menu) or in Settings, kept from the last playback like <see cref="NightMode"/>.</summary>
+    public bool FillScreen { get; init; }
+
     /// <summary>Chapter names (lowercase) that mark an intro, when the server has no media segments.</summary>
     public IReadOnlyList<string> IntroKeywords { get; init; } = Segments.ChapterKeywords.Default.Intro;
 
@@ -77,6 +81,7 @@ public sealed record AppSettings
         && PreviewStorageMiB == other.PreviewStorageMiB
         && Volume == other.Volume
         && NightMode == other.NightMode
+        && FillScreen == other.FillScreen
         && IntroKeywords.SequenceEqual(other.IntroKeywords)
         && OutroKeywords.SequenceEqual(other.OutroKeywords)
         && AutoSkip == other.AutoSkip
@@ -85,7 +90,7 @@ public sealed record AppSettings
         && AutomaticUpdateChecks == other.AutomaticUpdateChecks;
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, NightMode);
+        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen));
 }
 
 /// <summary>What the player skips by itself: nothing (the skip button only), intros, or intros and credits.</summary>

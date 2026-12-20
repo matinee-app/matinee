@@ -525,4 +525,16 @@ public sealed class SettingsPageTests : IDisposable
 
         Assert.False((await Saved(page)).NightMode);
     }
+
+    [Fact]
+    public async Task FillScreenLoadsAndSaves()
+    {
+        await _f.Settings.SaveAsync(AppSettings.Default with { FillScreen = true }, CancellationToken.None);
+        var page = await Loaded();
+        Assert.True(page.FillScreen);
+
+        page.FillScreen = false;
+
+        Assert.False((await Saved(page)).FillScreen);
+    }
 }

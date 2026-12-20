@@ -203,4 +203,39 @@ public sealed class ProfileSettingsStoreTests : IDisposable
         Assert.Equal(Playback.VersionPreference.None, Bound("b").Load().Versions);
         Assert.Equal(shared, File.ReadAllText(SharedPath));
     }
+
+    [Fact]
+    public async Task NightModeAndFillScreenArePersonal()
+    {
+        var a = Bound("a");
+        await a.UpdateAsync(s => s with { NightMode = true, FillScreen = true }, CancellationToken.None);
+
+        Assert.Equal((true, true), (a.Load().NightMode, a.Load().FillScreen));
+        Assert.Equal((true, true), (Bound("a").Load().NightMode, Bound("a").Load().FillScreen));
+        Assert.Equal((false, false), (Bound("b").Load().NightMode, Bound("b").Load().FillScreen));
+        Assert.Equal((false, false), (_root.Load().NightMode, _root.Load().FillScreen));
+    }
+
+    /// <summary>Every member of the settings file is carried by the overlay, so a setting added later can't be dropped
+    /// by a profile's store (night mode and fill screen once were).</summary>
+    [Fact]
+    public void TheOverlayCarriesEveryMember()
+    {
+        var shared = new SettingsFile();
+        foreach (var property in typeof(SettingsFile).GetProperties())
+            property.SetValue(shared, Sample(property.PropertyType));
+
+        var overlaid = SettingsMembers.Overlay(shared, null);
+
+        Assert.All(typeof(SettingsFile).GetProperties(), p => Assert.True(p.GetValue(overlaid) is not null, $"{p.Name} is dropped"));
+    }
+
+    private static object Sample(Type type)
+    {
+        var t = Nullable.GetUnderlyingType(type) ?? type;
+        return t == typeof(string) ? "x"
+            : t == typeof(List<string>) ? new List<string>()
+            : t.IsValueType ? Activator.CreateInstance(t)!
+            : System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(t);
+    }
 }
