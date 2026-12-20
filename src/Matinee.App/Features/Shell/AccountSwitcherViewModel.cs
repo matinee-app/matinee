@@ -25,6 +25,10 @@ public sealed partial class AccountSwitcherViewModel : ObservableObject
     [ObservableProperty]
     public partial string Initials { get; private set; } = "?";
 
+    /// <summary>The current server's name, the button's caption ("" while there is none).</summary>
+    [ObservableProperty]
+    public partial string ServerName { get; private set; } = "";
+
     /// <summary>The current server and user, for the button's tooltip.</summary>
     [ObservableProperty]
     public partial string ToolTip { get; private set; } = "Servers";
@@ -63,6 +67,7 @@ public sealed partial class AccountSwitcherViewModel : ObservableObject
         Rows = _accounts.SignedIn;
         var current = _accounts.Current;
         Initials = current is null ? "?" : ServerInitials.For(current.ServerName);
-        ToolTip = current is null ? "Servers" : $"{current.ServerName} \u2014 {current.UserName}";
+        ServerName = current?.ServerName ?? "";
+        ToolTip = current is null ? "Servers" : $"Server: {current.ServerName}, signed in as {current.UserName}";
     }
 }

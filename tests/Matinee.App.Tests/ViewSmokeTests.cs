@@ -197,7 +197,7 @@ public sealed class ViewSmokeTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ServerButton");
-        Assert.Equal("Den \u2014 bob", ToolTip.GetTip(button));
+        Assert.Equal("Server: Den, signed in as bob", ToolTip.GetTip(button));
         Assert.Contains(button.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "DE");
 
         button.Flyout!.ShowAt(button);

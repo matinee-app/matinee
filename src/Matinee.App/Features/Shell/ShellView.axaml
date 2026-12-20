@@ -4,6 +4,7 @@
              xmlns:fmt="using:Matinee.App.Formatting"
              xmlns:nav="using:Matinee.App.Navigation"
              xmlns:upd="using:Matinee.App.Updates"
+             xmlns:prof="using:Matinee.App.Features.Profiles"
              x:Class="Matinee.App.Features.Shell.ShellView"
              x:DataType="vm:ShellViewModel">
   <UserControl.KeyBindings>
@@ -30,7 +31,7 @@
 
   <Grid ColumnDefinitions="72,*">
     <Border Grid.Column="0" Background="{DynamicResource RailBrush}">
-      <DockPanel Margin="0,16">
+      <DockPanel x:Name="Rail" Margin="0,16">
         <ContentControl DockPanel.Dock="Bottom" Content="{Binding SettingsItem}" />
         <!-- Refresh, just above Settings: not a page, so not a RailItem. -->
         <Button x:Name="RefreshButton" DockPanel.Dock="Bottom" Classes="rail" ToolTip.Tip="Refresh (F5)"
@@ -39,30 +40,31 @@
             <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconRefresh}" />
           </Grid>
         </Button>
-        <!-- Back, at the top of the rail, when the system draws the title bar (Linux): the custom title bar's back button
-             isn't there. -->
-        <Button x:Name="RailBackButton" DockPanel.Dock="Top" Classes="rail" ToolTip.Tip="Back (Esc)" Margin="0,0,0,8"
-                Command="{Binding $parent[Window].((nav:RootViewModel)DataContext).GoBackCommand}"
-                IsVisible="{Binding $parent[Window].((nav:RootViewModel)DataContext).ShowsRailBackButton, FallbackValue=False}">
-          <Grid Width="72" Height="48">
-            <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconBack}" />
-          </Grid>
-        </Button>
-        <!-- The server button: the current server's initials in a circle; its flyout lists the signed-in accounts (the
-             current one checked) and adds a server. Absent when the shell has no accounts service. -->
-        <Button x:Name="ServerButton" DockPanel.Dock="Top" Classes="rail" Margin="0,0,0,8"
+        <Border DockPanel.Dock="Bottom" Classes="railDivider" />
+        <!-- Who is using it and where: the server (a rounded square with a server mark) under the profile (a round
+             avatar), each captioned with its name, so the two read apart at a glance. Absent without their service. -->
+        <Button x:Name="ServerButton" DockPanel.Dock="Bottom" Classes="rail railSlot" Margin="0,0,0,8"
                 DataContext="{Binding Switcher}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                 ToolTip.Tip="{Binding ToolTip}" x:DataType="vm:AccountSwitcherViewModel">
-          <Grid Width="72" Height="48">
-            <Border Classes="serverBadge" Width="36" Height="36" CornerRadius="18" HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-              <TextBlock Text="{Binding Initials}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
-                         VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
-            </Border>
-          </Grid>
+          <StackPanel Width="72" Spacing="3">
+            <Grid Width="40" Height="40" HorizontalAlignment="Center">
+              <Border Classes="serverBadge" Width="36" Height="36" CornerRadius="10" HorizontalAlignment="Center"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding Initials}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+              </Border>
+              <Border Width="16" Height="16" CornerRadius="8" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                      Background="{DynamicResource RailBrush}">
+                <Path Classes="icon" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.5"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconServer}" />
+              </Border>
+            </Grid>
+            <TextBlock Classes="railCaption" Text="{Binding ServerName}" />
+          </StackPanel>
           <Button.Flyout>
-            <Flyout Placement="RightEdgeAlignedTop">
+            <Flyout Placement="RightEdgeAlignedBottom">
               <StackPanel Spacing="4" MinWidth="220" Button.Click="OnServerFlyoutClick">
+                <TextBlock Classes="caption" Margin="8,2,8,4" Text="Servers" />
                 <ItemsControl ItemsSource="{Binding Rows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:AccountEntry">
@@ -90,11 +92,62 @@
             </Flyout>
           </Button.Flyout>
         </Button>
-        <ItemsControl ItemsSource="{Binding Rail}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-        </ItemsControl>
+        <Button x:Name="ProfileButton" DockPanel.Dock="Bottom" Classes="rail railSlot" Margin="0,0,0,8"
+                DataContext="{Binding ProfileSwitcher}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
+                ToolTip.Tip="{Binding ToolTip}" x:DataType="vm:ProfileSwitcherViewModel">
+          <StackPanel Width="72" Spacing="3">
+            <prof:AvatarView Size="36" ColorKey="{Binding ColorKey}" Picture="{Binding Picture}" HorizontalAlignment="Center" />
+            <TextBlock Classes="railCaption" Text="{Binding Name}" />
+          </StackPanel>
+          <Button.Flyout>
+            <Flyout Placement="RightEdgeAlignedBottom">
+              <StackPanel Spacing="4" MinWidth="220" Button.Click="OnProfileFlyoutClick">
+                <TextBlock Classes="caption" Margin="8,2,8,4" Text="Who's watching?" />
+                <ItemsControl ItemsSource="{Binding Rows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="prof:ProfileTileViewModel">
+                      <Button Classes="menuItem" HorizontalContentAlignment="Stretch"
+                              Command="{Binding $parent[ItemsControl].((vm:ProfileSwitcherViewModel)DataContext).PickCommand}"
+                              CommandParameter="{Binding}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                          <prof:AvatarView Grid.Column="0" Size="24" ColorKey="{Binding Color}" Picture="{Binding Picture}"
+                                           VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Text="{Binding Name}"
+                                     TextTrimming="CharacterEllipsis" />
+                          <Path Grid.Column="2" Classes="icon" Width="24" Height="24" Margin="12,0,0,0"
+                                Stroke="{DynamicResource AccentBrush}" Data="{StaticResource IconCheck}"
+                                IsVisible="{Binding IsCurrent}" VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Separator />
+                <Button Classes="menuItem" HorizontalContentAlignment="Left" Command="{Binding ManageCommand}">
+                  <TextBlock Text="Manage profiles…" />
+                </Button>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Border DockPanel.Dock="Bottom" Classes="railDivider" />
+        <!-- Back, at the top of the rail, when the system draws the title bar (Linux): the custom title bar's back button
+             isn't there. -->
+        <Button x:Name="RailBackButton" DockPanel.Dock="Top" Classes="rail" ToolTip.Tip="Back (Esc)" Margin="0,0,0,8"
+                Command="{Binding $parent[Window].((nav:RootViewModel)DataContext).GoBackCommand}"
+                IsVisible="{Binding $parent[Window].((nav:RootViewModel)DataContext).ShowsRailBackButton, FallbackValue=False}">
+          <Grid Width="72" Height="48">
+            <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconBack}" />
+          </Grid>
+        </Button>
+        <!-- The pages fill the rest; on a short window they scroll rather than push the bottom section off. -->
+        <ScrollViewer VerticalScrollBarVisibility="Hidden">
+          <ItemsControl ItemsSource="{Binding Rail}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </ScrollViewer>
       </DockPanel>
     </Border>
 

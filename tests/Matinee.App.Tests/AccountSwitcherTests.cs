@@ -49,7 +49,7 @@ public sealed class AccountSwitcherTests
         Assert.Equal([Alex, Bob], vm.Rows);
         Assert.Equal([false, true], vm.Rows.Select(r => r.IsCurrent));
         Assert.Equal("DE", vm.Initials);
-        Assert.Equal("Den \u2014 bob", vm.ToolTip);
+        Assert.Equal("Server: Den, signed in as bob", vm.ToolTip);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class AccountSwitcherTests
 
         Assert.Equal([Alex with { IsCurrent = true }], vm.Rows);
         Assert.Equal("HJ", vm.Initials);
-        Assert.Equal("Home Jellyfin \u2014 alex", vm.ToolTip);
+        Assert.Equal("Server: Home Jellyfin, signed in as alex", vm.ToolTip);
         Assert.Contains(nameof(AccountSwitcherViewModel.Rows), changed);
     }
 
@@ -115,5 +115,27 @@ public sealed class AccountSwitcherTests
 
         Assert.Equal("?", vm.Initials);
         Assert.Empty(vm.Rows);
+    }
+
+    [Fact]
+    public void ToolTipNamesServerAndUser()
+    {
+        var accounts = new Accounts();
+        var vm = new AccountSwitcherViewModel(accounts);
+        Assert.Equal("Server: Den, signed in as bob", vm.ToolTip);
+
+        accounts.Set();
+        Assert.Equal("Servers", vm.ToolTip);
+    }
+
+    [Fact]
+    public void ServerNameIsTheCaption()
+    {
+        var accounts = new Accounts();
+        var vm = new AccountSwitcherViewModel(accounts);
+        Assert.Equal("Den", vm.ServerName);
+
+        accounts.Set();
+        Assert.Equal("", vm.ServerName);
     }
 }

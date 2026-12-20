@@ -225,6 +225,26 @@
     <Setter Property="BorderBrush" Value="{DynamicResource TextMutedBrush}" />
   </Style>
 
+  <!-- Rail sections: a short line between the pages and the profile and server buttons, and between those and
+       Refresh and Settings. -->
+  <Style Selector="Border.railDivider">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Margin" Value="0,8" />
+    <Setter Property="Background" Value="{DynamicResource StrokeBrush}" />
+  </Style>
+  <!-- The name under the profile and server buttons. -->
+  <Style Selector="TextBlock.railCaption">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="MaxWidth" Value="64" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.rail:pointerover TextBlock.railCaption">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+
   <!-- Menu item: a full-width row in a flyout (the server list) that highlights under the pointer. -->
   <Style Selector="Button.menuItem">
     <Setter Property="Background" Value="Transparent" />

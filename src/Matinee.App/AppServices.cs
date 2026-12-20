@@ -631,7 +631,8 @@ public sealed class AppServices
             Accounts,
             Previews,
             Updates,
-            Platform.Windows.BrowserLink.Open));
+            Platform.Windows.BrowserLink.Open,
+            ProfileService));
     }
 
     /// <summary>The seek-bar thumbnails Matinee makes, kept between plays (<c>trickplay\</c> in the data directory).</summary>
