@@ -14,6 +14,8 @@ internal static class SettingsMembers
         && a.AutoplayNext == b.AutoplayNext
         && a.SeekBarPreviews == b.SeekBarPreviews
         && a.AutoSkip == b.AutoSkip
+        && a.MaxResolution == b.MaxResolution
+        && a.PreferSdr == b.PreferSdr
         && a.SubtitleScale.Equals(b.SubtitleScale)
         && a.SubtitleStyle == b.SubtitleStyle
         && a.Volume == b.Volume;
@@ -40,6 +42,8 @@ internal static class SettingsMembers
             AutoplayNext = p.AutoplayNext ?? s.AutoplayNext,
             SeekBarPreviews = p.SeekBarPreviews ?? s.SeekBarPreviews,
             AutoSkip = p.AutoSkip ?? s.AutoSkip,
+            MaxResolution = p.MaxResolution ?? s.MaxResolution,
+            PreferSdr = p.PreferSdr ?? s.PreferSdr,
             SubtitleScale = p.SubtitleScale ?? s.SubtitleScale,
             SubtitleStyle = p.SubtitleStyle ?? s.SubtitleStyle,
             Volume = p.Volume ?? s.Volume,
@@ -77,6 +81,8 @@ internal static class SettingsMembers
         AutoplayNext = updated.AutoplayNext == inherited.AutoplayNext ? null : updated.AutoplayNext,
         SeekBarPreviews = updated.SeekBarPreviews == inherited.SeekBarPreviews ? null : updated.SeekBarPreviews,
         AutoSkip = updated.AutoSkip == inherited.AutoSkip ? null : updated.AutoSkip,
+        MaxResolution = updated.MaxResolution == inherited.MaxResolution ? null : updated.MaxResolution,
+        PreferSdr = updated.PreferSdr == inherited.PreferSdr ? null : updated.PreferSdr,
         SubtitleScale = updated.SubtitleScale.Equals(inherited.SubtitleScale) ? null : updated.SubtitleScale,
         SubtitleStyle = updated.SubtitleStyle == inherited.SubtitleStyle ? null : SubtitleStyleFile.Whole(updated.SubtitleStyle),
         Volume = updated.Volume == inherited.Volume ? null : updated.Volume,

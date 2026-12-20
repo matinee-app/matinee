@@ -47,6 +47,14 @@ public sealed record AppSettings
     /// <summary>Which segments the player skips by itself instead of offering the skip button.</summary>
     public AutoSkipMode AutoSkip { get; init; } = AutoSkipMode.Off;
 
+    /// <summary>The tallest version to prefer when an item has several (see <see cref="Playback.MediaVersions.Preferred"/>).</summary>
+    public Playback.MaxResolution MaxResolution { get; init; } = Playback.MaxResolution.Any;
+
+    /// <summary>Prefer an SDR version over an HDR one when an item has several.</summary>
+    public bool PreferSdr { get; init; }
+
+    public Playback.VersionPreference Versions => new(MaxResolution, PreferSdr);
+
     /// <summary>Check GitHub for a new version by itself (soon after start, then daily). Null until the user picks in
     /// Settings: then setup's "Check for updates automatically" box decides (on without a setup).</summary>
     public bool? AutomaticUpdateChecks { get; init; }
@@ -67,10 +75,12 @@ public sealed record AppSettings
         && IntroKeywords.SequenceEqual(other.IntroKeywords)
         && OutroKeywords.SequenceEqual(other.OutroKeywords)
         && AutoSkip == other.AutoSkip
+        && MaxResolution == other.MaxResolution
+        && PreferSdr == other.PreferSdr
         && AutomaticUpdateChecks == other.AutomaticUpdateChecks;
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks);
+        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr);
 }
 
 /// <summary>What the player skips by itself: nothing (the skip button only), intros, or intros and credits.</summary>

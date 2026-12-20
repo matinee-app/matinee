@@ -190,4 +190,17 @@ public sealed class ProfileSettingsStoreTests : IDisposable
         Assert.True(save.IsCompleted);
         Assert.Equal(30, Bound("a").Load().Volume);
     }
+
+    [Fact]
+    public async Task AVersionPreferenceIsPersonal()
+    {
+        await ShareAsync(s => s with { CacheMiB = 500 });
+        var shared = File.ReadAllText(SharedPath);
+
+        await Bound("a").UpdateAsync(s => s with { MaxResolution = Playback.MaxResolution.Hd, PreferSdr = true }, CancellationToken.None);
+
+        Assert.Equal(new Playback.VersionPreference(Playback.MaxResolution.Hd, true), Bound("a").Load().Versions);
+        Assert.Equal(Playback.VersionPreference.None, Bound("b").Load().Versions);
+        Assert.Equal(shared, File.ReadAllText(SharedPath));
+    }
 }

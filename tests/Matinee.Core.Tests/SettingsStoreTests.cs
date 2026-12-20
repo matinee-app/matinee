@@ -278,4 +278,23 @@ public sealed class SettingsStoreTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_dir, "settings.json"), """{ "AutoSkip": 7 }""");
         Assert.Equal(AutoSkipMode.Off, new SettingsStore(_dir).Load().AutoSkip);
     }
+
+    [Fact]
+    public async Task VersionPreferenceDefaultsRoundTripsAndFallsBackWhenUnknown()
+    {
+        var store = new SettingsStore(_dir);
+        Assert.Equal(Playback.VersionPreference.None, store.Load().Versions);
+
+        await store.SaveAsync(AppSettings.Default with { SeekStepSeconds = 30 }, CancellationToken.None);
+        var written = await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json"));
+        Assert.DoesNotContain("MaxResolution", written);
+        Assert.DoesNotContain("PreferSdr", written);
+
+        await store.SaveAsync(AppSettings.Default with { MaxResolution = Playback.MaxResolution.FullHd, PreferSdr = true }, CancellationToken.None);
+        Assert.Equal(new Playback.VersionPreference(Playback.MaxResolution.FullHd, true), new SettingsStore(_dir).Load().Versions);
+        Assert.NotEqual(AppSettings.Default, new SettingsStore(_dir).Load());
+
+        await File.WriteAllTextAsync(Path.Combine(_dir, "settings.json"), """{ "MaxResolution": 9 }""");
+        Assert.Equal(Playback.MaxResolution.Any, new SettingsStore(_dir).Load().MaxResolution);
+    }
 }
