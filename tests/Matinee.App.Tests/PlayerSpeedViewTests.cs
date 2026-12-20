@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -25,7 +27,8 @@ public sealed class PlayerSpeedViewTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
-    private async Task<(PlayerViewModel Vm, Button Button)> Show()
+    /// <param name="post">The view model's post; the app's defers to the UI thread (inline by default here).</param>
+    private async Task<(PlayerViewModel Vm, Button Button)> Show(Action<Action>? post = null)
     {
         var memory = new TrackMemoryStore(_dir.Path);
         var settings = new SettingsStore(_dir.Path);
@@ -35,7 +38,7 @@ public sealed class PlayerSpeedViewTests : IDisposable
         var vm = new PlayerViewModel(new PlayRequest(Movie, source, new TrackSelection(1, null), TimeSpan.Zero),
             p => new PlaybackSession(p, _server, new PlaybackPlanner(_server, memory, () => AppSettings.Default.DefaultTracks),
                 memory, settings.Load, time, a => a()),
-            settings, time, a => a());
+            settings, time, post ?? (a => a()));
         await vm.StartAsync(_player);
         var view = new PlayerOverlayView { DataContext = vm };
         new Window { Width = 1280, Height = 720, Content = view }.Show();
@@ -87,5 +90,46 @@ public sealed class PlayerSpeedViewTests : IDisposable
 
         Assert.Equal(1.5, _player.State.Speed);
         Assert.False(flyout.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public async Task ClickingTheCheckedSpeedClosesTheMenu()
+    {
+        var (_, button) = await Show();
+        var flyout = (Flyout)button.Flyout!;
+        flyout.ShowAt(button);
+        Pump();
+        var list = Assert.IsType<ListBox>(flyout.Content);
+        var checkedItem = list.GetVisualDescendants().OfType<ListBoxItem>().Single(i => i.IsSelected);
+        var root = TopLevel.GetTopLevel(checkedItem)!;
+        var at = checkedItem.TranslatePoint(new Point(checkedItem.Bounds.Width / 2, checkedItem.Bounds.Height / 2), root)!.Value;
+
+        root.MouseDown(at, MouseButton.Left);
+        root.MouseUp(at, MouseButton.Left);
+        Pump();
+
+        Assert.False(flyout.IsOpen);
+        Assert.Equal(1, _player.State.Speed);
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlClickingTheCheckedSpeedLeavesItChecked()
+    {
+        // Posting as the app does (deferred, on the UI thread): the re-check lands after the list's own click handling.
+        var (vm, button) = await Show(a => Dispatcher.UIThread.Post(a));
+        var flyout = (Flyout)button.Flyout!;
+        flyout.ShowAt(button);
+        Pump();
+        var list = Assert.IsType<ListBox>(flyout.Content);
+        var checkedItem = list.GetVisualDescendants().OfType<ListBoxItem>().Single(i => i.IsSelected);
+        var root = TopLevel.GetTopLevel(checkedItem)!;
+        var at = checkedItem.TranslatePoint(new Point(checkedItem.Bounds.Width / 2, checkedItem.Bounds.Height / 2), root)!.Value;
+
+        root.MouseDown(at, MouseButton.Left, RawInputModifiers.Control);
+        root.MouseUp(at, MouseButton.Left, RawInputModifiers.Control);
+        Pump();
+
+        Assert.Equal(1, vm.SelectedSpeed?.Value);
+        Assert.Same(vm.SelectedSpeed, list.SelectedItem);
     }
 }

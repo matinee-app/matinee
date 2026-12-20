@@ -59,6 +59,12 @@ public partial class PlayerOverlayView : UserControl
         {
             if (speedMenuShown && e.AddedItems.Count > 0) SpeedFlyout.Hide();
         };
+        // A click on the speed already checked changes nothing, so no SelectionChanged: it closes the menu too.
+        SpeedList.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left && e.Source is Visual source
+                && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null) SpeedFlyout.Hide();
+        }, handledEventsToo: true);
     }
 
     // Whether the pointer is pressed on the volume slider without Shift, so the value it sets sticks to 100%.

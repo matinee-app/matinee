@@ -128,6 +128,20 @@ public sealed class PlayerSpeedTests : IDisposable
     }
 
     [Fact]
+    public async Task UncheckingTheSpeedInTheMenuKeepsItChecked()
+    {
+        // Ctrl+click deselects in a ListBox; the speed doesn't change, so the menu must still show it.
+        var vm = await Started();
+        AtSpeed(1.5);
+
+        vm.SelectedSpeed = null;
+
+        Assert.Equal(1.5, vm.SelectedSpeed?.Value);
+        Assert.Equal(1.5, _player.State.Speed);
+        Assert.Null(vm.Notice);
+    }
+
+    [Fact]
     public async Task OffGridStepsOntoTheGrid()
     {
         var vm = await Started();

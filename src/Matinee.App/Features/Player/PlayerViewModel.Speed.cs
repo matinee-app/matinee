@@ -29,7 +29,11 @@ public sealed partial class PlayerViewModel
 
     partial void OnSelectedSpeedChanged(SpeedOption? value)
     {
-        if (!_syncing && value is not null) ApplySpeed(value.Value);
+        if (_syncing) return;
+        if (value is not null) ApplySpeed(value.Value);
+        // Ctrl+click unchecks in a list, but the speed stays: check it again (quietly, it's no pick), once the list is
+        // done with the click.
+        else if (_player is { } p) _post(() => SyncSpeed(p.State));
     }
 
     /// <summary>Tells the player and says so; the notice names the target at once (mpv reports back a moment later),
@@ -41,10 +45,20 @@ public sealed partial class PlayerViewModel
         ShowNotice($"Speed {PlaybackSpeed.Label(speed)}");
     }
 
+    /// <summary>The label and the menu from the player's speed; never sets the speed back.</summary>
     private void SyncSpeed(PlayerState state)
     {
-        SpeedLabel = PlaybackSpeed.Label(state.Speed);
-        SelectedSpeed = OptionFor(state.Speed);
+        var wasSyncing = _syncing;
+        _syncing = true;
+        try
+        {
+            SpeedLabel = PlaybackSpeed.Label(state.Speed);
+            SelectedSpeed = OptionFor(state.Speed);
+        }
+        finally
+        {
+            _syncing = wasSyncing;
+        }
     }
 
     private static SpeedOption? OptionFor(double speed) =>
