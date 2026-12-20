@@ -238,6 +238,42 @@ public sealed class LayoutBehaviourTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task CtrlLOnSearchFocusesTheBoxWithTextSelected()
+    {
+        var shell = new ShellViewModel(_f.Context);
+        var window = Show(new ShellView { DataContext = shell });
+        await shell.StartAsync();
+        shell.SelectCommand.Execute(shell.Search);
+        Dispatcher.UIThread.RunJobs();
+        var box = window.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "QueryBox");
+        box.Text = "blade";
+        window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("rail")).Focus();
+        Assert.False(box.IsFocused);
+
+        window.KeyPress(Avalonia.Input.Key.L, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.L, "l");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(box.IsFocused);
+        Assert.Equal((0, 5), (Math.Min(box.SelectionStart, box.SelectionEnd), Math.Max(box.SelectionStart, box.SelectionEnd)));
+        Assert.Same(shell.Search, shell.Selected);
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlLElsewhereDoesNothing()
+    {
+        var shell = new ShellViewModel(_f.Context);
+        var window = Show(new ShellView { DataContext = shell });
+        await shell.StartAsync();
+        var home = shell.Pages.Current;
+
+        window.KeyPress(Avalonia.Input.Key.L, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.L, "l");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(home, shell.Pages.Current);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBox>(), t => t.Name == "QueryBox");
+    }
+
+    [AvaloniaFact]
     public void ScalingChangeReloadsPostersAtTheNewSize()
     {
         var http = new Matinee.Jellyfin.Tests.StubHttpHandler();

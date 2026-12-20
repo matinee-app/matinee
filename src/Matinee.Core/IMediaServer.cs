@@ -24,7 +24,11 @@ public interface IMediaServer
     Task<IReadOnlyList<MediaItem>> GetSimilarAsync(string itemId, int limit, CancellationToken ct);
     /// <summary>The trailer files that sit next to an item, each playable like any item.</summary>
     Task<IReadOnlyList<MediaItem>> GetLocalTrailersAsync(string itemId, CancellationToken ct);
-    Task<IReadOnlyList<MediaItem>> SearchAsync(string query, int limit, CancellationToken ct);
+    /// <summary>Titles of one <paramref name="kind"/> matching <paramref name="query"/>, best match first.</summary>
+    Task<IReadOnlyList<MediaItem>> SearchAsync(string query, SearchKind kind, int limit, CancellationToken ct);
+    /// <summary>People matching <paramref name="query"/>, each with their photo; no role (<see cref="Person.Role"/> is
+    /// null).</summary>
+    Task<IReadOnlyList<Person>> SearchPeopleAsync(string query, int limit, CancellationToken ct);
     /// <summary>Every version (media source) of an item, in the server's order, the default first. Throws
     /// <see cref="InvalidDataException"/> when there's none.</summary>
     Task<IReadOnlyList<PlaybackSource>> GetPlaybackSourcesAsync(string itemId, CancellationToken ct);

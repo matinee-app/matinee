@@ -62,7 +62,7 @@ public sealed record AppEnvironment(
 /// info, and the account's own stores. Always set and cleared as one, so nothing signed-in can be half there.
 /// A class, not a record: a <c>with</c> would copy <see cref="Images"/> and keep the old account's cache key.</summary>
 public sealed class SignedIn(ServerAccount account, JellyfinSession session, JellyfinServer server, JellyfinClientInfo client,
-    TrackMemoryStore trackMemory, GridStateStore grids)
+    TrackMemoryStore trackMemory, GridStateStore grids, RecentSearchStore recentSearches)
 {
     public ServerAccount Account { get; } = account;
     public JellyfinSession Session { get; } = session;
@@ -70,6 +70,7 @@ public sealed class SignedIn(ServerAccount account, JellyfinSession session, Jel
     public JellyfinClientInfo Client { get; } = client;
     public TrackMemoryStore TrackMemory { get; } = trackMemory;
     public GridStateStore Grids { get; } = grids;
+    public RecentSearchStore RecentSearches { get; } = recentSearches;
 
     /// <summary>The images' server and cache key, made once per session (the key is a hash).</summary>
     public ImageSource Images { get; } = new(server, account.CacheKey);
@@ -155,6 +156,7 @@ public sealed class AppServices
     public void OnExit(bool sessionEnding, bool closingForSetup)
     {
         _signedIn?.Grids.Flush(TimeSpan.FromSeconds(2)); // a queued grid choice gets a moment to land before the process ends
+        _signedIn?.RecentSearches.Flush(TimeSpan.FromSeconds(2));
         if (!sessionEnding && !closingForSetup) Updates?.InstallOnClose();
     }
 
@@ -314,7 +316,7 @@ public sealed class AppServices
         var client = ClientFor(account.DeviceId);
         var folder = Profiles.AccountDirectory(account.Id);
         _signedIn = new SignedIn(account, session, new JellyfinServer(Api, session, client), client,
-            new TrackMemoryStore(folder), new GridStateStore(folder));
+            new TrackMemoryStore(folder), new GridStateStore(folder), new RecentSearchStore(folder));
         // A 401 can surface on a pool thread (a page fetch resumed there); the expiry runs on the UI thread, like every
         // other change of session, so it can't race a switch or the UI's reads of the session.
         Guard = new SessionGuard(() => _ui.Run(() => SessionExpiredAsync(session).Forget()), Secrets, account.SignInId);
@@ -328,6 +330,7 @@ public sealed class AppServices
     {
         Guard.Retire();
         _signedIn?.Grids.Flush(GridFlushTimeout);
+        _signedIn?.RecentSearches.Flush(GridFlushTimeout);
         _signedIn = null;
     }
 
@@ -550,7 +553,7 @@ public sealed class AppServices
             await Profiles.SetServerIdAsync(signedIn.Account.Id, id, CancellationToken.None);
             if (!ReferenceEquals(_signedIn, signedIn)) return;
             _signedIn = new SignedIn(signedIn.Account with { ServerId = id }, signedIn.Session, signedIn.Server, signedIn.Client,
-                signedIn.TrackMemory, signedIn.Grids);
+                signedIn.TrackMemory, signedIn.Grids, signedIn.RecentSearches);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -666,7 +669,8 @@ public sealed class AppServices
             Previews,
             Updates,
             Platform.Windows.BrowserLink.Open,
-            ProfileService));
+            ProfileService,
+            signedIn.RecentSearches));
     }
 
     /// <summary>The seek-bar thumbnails Matinee makes, kept between plays (<c>trickplay\</c> in the data directory).</summary>

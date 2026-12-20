@@ -28,6 +28,7 @@ public sealed class FakeMediaServer : IMediaServer
 
     public Func<string, IReadOnlyList<SkipSegment>> Segments { get; set; } = _ => [];
     public Func<string, IReadOnlyList<MediaItem>> Search { get; set; } = _ => [];
+    public Func<string, IReadOnlyList<Person>> SearchPeople { get; set; } = _ => [];
     public Func<string, LibraryQuery, int, int, PagedResult<MediaItem>> PersonPage { get; set; } = (_, _, _, _) => new([], 0);
     public Func<string, IReadOnlyList<MediaItem>> Similar { get; set; } = _ => [];
     public Func<string, IReadOnlyList<MediaItem>> LocalTrailers { get; set; } = _ => [];
@@ -73,8 +74,17 @@ public sealed class FakeMediaServer : IMediaServer
         Run(nameof(GetSimilarAsync), $"{itemId}, {limit}", () => Similar(itemId), ct);
     public Task<IReadOnlyList<MediaItem>> GetLocalTrailersAsync(string itemId, CancellationToken ct) =>
         Run(nameof(GetLocalTrailersAsync), itemId, () => LocalTrailers(itemId), ct);
-    public Task<IReadOnlyList<MediaItem>> SearchAsync(string query, int limit, CancellationToken ct) =>
-        Run(nameof(SearchAsync), $"{query}, {limit}", () => Search(query), ct);
+    /// <summary><see cref="Search"/>'s items of the one kind asked for.</summary>
+    public Task<IReadOnlyList<MediaItem>> SearchAsync(string query, SearchKind kind, int limit, CancellationToken ct) =>
+        Run(nameof(SearchAsync), $"{query}, {kind}, {limit}", () => (IReadOnlyList<MediaItem>)Search(query).Where(i => i.Kind == kind switch
+        {
+            SearchKind.Movie => MediaItemKind.Movie,
+            SearchKind.Series => MediaItemKind.Series,
+            SearchKind.Episode => MediaItemKind.Episode,
+            _ => MediaItemKind.Collection,
+        }).ToList(), ct);
+    public Task<IReadOnlyList<Person>> SearchPeopleAsync(string query, int limit, CancellationToken ct) =>
+        Run(nameof(SearchPeopleAsync), $"{query}, {limit}", () => SearchPeople(query), ct);
     public Task<IReadOnlyList<PlaybackSource>> GetPlaybackSourcesAsync(string itemId, CancellationToken ct) =>
         Run(nameof(GetPlaybackSourcesAsync), itemId, () => Versions(itemId), ct);
     public Task<IReadOnlyList<SkipSegment>> GetSegmentsAsync(string itemId, CancellationToken ct) =>

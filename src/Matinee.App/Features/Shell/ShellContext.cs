@@ -28,7 +28,8 @@ public sealed record ShellContext(
     PreviewDiskCache? Previews = null,
     Updates.UpdateService? Updates = null,
     Func<Uri, bool>? OpenUrl = null,
-    Profiles.IProfiles? Profiles = null);
+    Profiles.IProfiles? Profiles = null,
+    RecentSearchStore? RecentSearches = null);
 
 /// <summary>A page that talks to the server: 401s go through the session guard, and network failures read
 /// "Can't reach {server}." above Retry.</summary>
