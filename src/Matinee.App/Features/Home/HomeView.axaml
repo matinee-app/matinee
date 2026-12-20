@@ -13,7 +13,15 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:HomeRow">
             <StackPanel Spacing="12">
-              <TextBlock Classes="title" Text="{Binding Title}" />
+              <!-- Transparent so a right-click anywhere on the title opens its menu. -->
+              <TextBlock Classes="title" Text="{Binding Title}" Background="Transparent" HorizontalAlignment="Left">
+                <TextBlock.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Hide this row" CommandParameter="{Binding}"
+                              Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).HideRowCommand}" />
+                  </ContextMenu>
+                </TextBlock.ContextMenu>
+              </TextBlock>
               <cards:CardRow IsVisible="{Binding IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="320" ImageHeight="180">
                 <cards:CardRow.ItemTemplate>
                   <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:LandscapeCard /></DataTemplate>

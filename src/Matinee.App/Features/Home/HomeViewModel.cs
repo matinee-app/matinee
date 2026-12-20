@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Matinee.App.Features.Cards;
 using Matinee.App.Features.Shell;
 using Matinee.Core;
@@ -77,6 +78,19 @@ public sealed partial class HomeViewModel(ShellContext context, ShellViewModel s
             Rows.Add(new HomeRow(row.Row.Id, row.Row.Title, shape, [.. found.Select(i => new MediaCardViewModel(i, shape, shell))]));
         }
         IsEmpty = !layout.Any(r => r.Visible);
+    }
+
+    /// <summary>"Hide this row" on a row's title: saved at once with the whole layout (so Settings › Home lists it
+    /// unchecked) and taken off the page without a reload.</summary>
+    [RelayCommand]
+    private void HideRow(HomeRow row)
+    {
+        if (Store is not { } store) return;
+        Layout = [.. Layout.Select(r => r.Row.Id == row.Id ? r with { Visible = false } : r)];
+        store.Save(HomeLayout.Merge(Layout, store.Load()));
+        _layoutAt = store.Version; // the page already shows this change
+        Rows.Remove(row);
+        IsEmpty = !Layout.Any(r => r.Visible);
     }
 
     private static Task<IReadOnlyList<MediaItem>> None() => Task.FromResult<IReadOnlyList<MediaItem>>([]);

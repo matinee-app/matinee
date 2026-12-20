@@ -408,6 +408,44 @@ public sealed class HomeViewModelTests : IDisposable
 
         Assert.Equal(["latest:lib-movies", "next-up"], home.Rows.Select(r => r.Id));
     }
+    [Fact]
+    public async Task HideRowSavesAndRemovesIt()
+    {
+        _f.Server.Libraries = [MoviesLib];
+        _f.Server.NextUp = [ShellFixture.Item("ep-1", MediaItemKind.Episode, seriesId: "s")];
+        _f.Server.Latest = _ => [ShellFixture.Item("movie-3")];
+        var shell = new ShellViewModel(_f.Context);
+        var home = new HomeViewModel(_f.Context, shell);
+        shell.Pages.Push(home);
+        await home.CurrentLoad!;
+        var calls = _f.Server.Calls.Count;
+
+        home.HideRowCommand.Execute(home.Rows.Single(r => r.Id == "latest:lib-movies"));
+
+        Assert.Equal(["next-up"], home.Rows.Select(r => r.Id));
+        Assert.Equal(["next-up", "continue-watching", "latest:lib-movies", "favorites:lib-movies"], Store.Load().Select(c => c.Id));
+        Assert.False(Store.Load().Single(c => c.Id == "latest:lib-movies").Visible);
+        Assert.Equal(calls, _f.Server.Calls.Count);
+
+        shell.Pages.Push(new HomeViewModel(_f.Context, shell));
+        await shell.Pages.Current!.CurrentLoad!;
+        calls = _f.Server.Calls.Count;
+        shell.Pages.GoBack();
+        await home.CurrentLoad!;
+        Assert.Equal(calls, _f.Server.Calls.Count); // the page already shows the change: no reload for it
+    }
+
+    [Fact]
+    public async Task HidingTheLastRowShowsTheEmptyState()
+    {
+        _f.Server.NextUp = [ShellFixture.Item("ep-1", MediaItemKind.Episode, seriesId: "s")];
+        Store.Save([new("continue-watching", false)]);
+        var home = await Loaded();
+
+        home.HideRowCommand.Execute(home.Rows.Single());
+
+        Assert.True(home.IsEmpty);
+    }
 }
 
 internal static class HomeRows
