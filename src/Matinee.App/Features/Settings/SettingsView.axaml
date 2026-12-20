@@ -441,6 +441,50 @@
         </Grid>
       </ScrollViewer>
 
+      <ScrollViewer x:Name="HomePage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Home}}">
+        <Grid>
+          <!-- Reading width, every card as wide. -->
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="704" /></Grid.ColumnDefinitions>
+          <StackPanel Classes="settingsPage">
+            <!-- Home: the signed-in account's rows, in order; each saved at once. -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Home" />
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding HomeLayout.Owner}" />
+                <ItemsControl ItemsSource="{Binding HomeLayout.Rows}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HomeRowSetting">
+                      <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                          <Button Classes="quiet" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up"
+                                  AutomationProperties.Name="{Binding Title, StringFormat='Move {0} up'}">
+                            <Path Classes="toolbar" Data="{StaticResource IconSortUp}" />
+                          </Button>
+                          <Button Classes="quiet" Command="{Binding MoveDownCommand}" ToolTip.Tip="Move down"
+                                  AutomationProperties.Name="{Binding Title, StringFormat='Move {0} down'}">
+                            <Path Classes="toolbar" Data="{StaticResource IconSortDown}" />
+                          </Button>
+                        </StackPanel>
+                        <CheckBox VerticalAlignment="Center" Content="{Binding Title}" IsChecked="{Binding Visible}" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Spacing="8" IsVisible="{Binding HomeLayout.ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Classes="muted" Text="{Binding HomeLayout.ErrorMessage}" />
+                  <Button HorizontalAlignment="Left" Content="Retry" Command="{Binding HomeLayout.LoadCommand}" />
+                </StackPanel>
+                <Button HorizontalAlignment="Left" Content="Reset to default" Command="{Binding HomeLayout.ResetCommand}"
+                        IsVisible="{Binding HomeLayout.Rows.Count}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
       <ScrollViewer x:Name="AccountsPage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Accounts}}">
         <Grid>
           <!-- Reading width, every card as wide. -->

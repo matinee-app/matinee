@@ -59,7 +59,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         _context = context;
         Home = new RailItem("Home", "IconHome", () => new HomeViewModel(_context, this));
         Search = new RailItem("Search", "IconSearch", () => new SearchViewModel(_context, this));
-        SettingsItem = new RailItem("Settings", "IconSettings", () => new SettingsViewModel(_context, _settingsMemory));
+        SettingsItem = new RailItem("Settings", "IconSettings", () => new SettingsViewModel(_context, _settingsMemory, GetLibrariesAsync));
         Rail = [Home, Search];
         if (context.Accounts is { } accounts) Switcher = new AccountSwitcherViewModel(accounts);
         if (context.Profiles is { } profiles) ProfileSwitcher = new ProfileSwitcherViewModel(profiles);
