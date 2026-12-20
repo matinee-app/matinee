@@ -601,6 +601,26 @@ public sealed class AccountsTests : IDisposable
 
     private string ProfilesFile => Path.Combine(_dir.Path, "profiles.json");
 
+    /// <summary>Keeps <paramref name="path"/> readable but makes writing it fail, on Windows and Linux alike. Windows
+    /// refuses to replace a file another handle has open; Linux allows it (locks are advisory), so there the folder is
+    /// made read-only instead, which stops the write's temporary file from being created.</summary>
+    private static IDisposable BlockWrites(string path)
+    {
+        if (OperatingSystem.IsWindows()) return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var folder = Path.GetDirectoryName(path)!;
+        var mode = File.GetUnixFileMode(folder);
+        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        return new Restore(() =>
+        {
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(folder, mode);
+        });
+    }
+
+    private sealed class Restore(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
+
     [AvaloniaFact]
     public async Task NotSignedInListsTheProfilesAccountsWithoutATokenInFileOrder()
     {
@@ -670,7 +690,7 @@ public sealed class AccountsTests : IDisposable
         var folder = services.Profiles.AccountDirectory(alex.Id);
         Directory.CreateDirectory(folder);
 
-        using (new FileStream(ProfilesFile, FileMode.Open, FileAccess.Read, FileShare.Read)) // reads work, writes fail
+        using (BlockWrites(ProfilesFile)) // reads work, writes fail
             await services.Accounts.RemoveAsync(alex.Id);
 
         Assert.Equal("Couldn't remove the account. Try again.", services.Root.Notice);
