@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.0](https://github.com/mtfarkas/matinee/compare/v0.20.0...v0.21.0) (2026-12-20)
+
+
+### Features
+
+* **home:** reorder and hide Home rows, favorites rows ([#127](https://github.com/mtfarkas/matinee/issues/127)) ([00d128d](https://github.com/mtfarkas/matinee/commit/00d128dcc051853bc53ace077f7e0680b875dd5f))
+* **playlists:** browse, play, add to and create playlists ([#128](https://github.com/mtfarkas/matinee/issues/128)) ([95c073a](https://github.com/mtfarkas/matinee/commit/95c073a4a7163ff7dc3b453e2013e06c9d04bf92))
+
 ## [0.20.0](https://github.com/mtfarkas/matinee/compare/v0.19.0...v0.20.0) (2026-12-20)
 
 
