@@ -93,6 +93,16 @@ public sealed class FakeMediaServer : IMediaServer
     public Func<string, int, byte[]> TrickplayTile { get; set; } = (_, _) => throw new InvalidOperationException("No tile");
     public Task<byte[]> GetTrickplayTileAsync(string itemId, string mediaSourceId, int width, int tileIndex, CancellationToken ct) =>
         Run(nameof(GetTrickplayTileAsync), $"{itemId}, {width}, {tileIndex}", () => TrickplayTile(itemId, tileIndex), ct);
+    public Func<string, IReadOnlyList<MediaItem>> PlaylistItems { get; set; } = _ => [];
+    public IReadOnlyList<MediaItem> Playlists { get; set; } = [];
+    public string CreatedPlaylistId { get; set; } = "new-playlist";
+    public Task<IReadOnlyList<MediaItem>> GetPlaylistItemsAsync(string playlistId, CancellationToken ct) =>
+        Run(nameof(GetPlaylistItemsAsync), playlistId, () => PlaylistItems(playlistId), ct);
+    public Task<IReadOnlyList<MediaItem>> GetPlaylistsAsync(CancellationToken ct) => Run(nameof(GetPlaylistsAsync), "", () => Playlists, ct);
+    public Task<string> CreatePlaylistAsync(string name, IReadOnlyList<string> itemIds, CancellationToken ct) =>
+        Run(nameof(CreatePlaylistAsync), $"{name}, {string.Join('|', itemIds)}", () => CreatedPlaylistId, ct);
+    public Task AddToPlaylistAsync(string playlistId, IReadOnlyList<string> itemIds, CancellationToken ct) =>
+        Run(nameof(AddToPlaylistAsync), $"{playlistId}, {string.Join('|', itemIds)}", () => 0, ct);
     public Task SetPlayedAsync(string itemId, bool played, CancellationToken ct) => Run(nameof(SetPlayedAsync), $"{itemId}, {played}", () => 0, ct);
     public Task SetFavoriteAsync(string itemId, bool favorite, CancellationToken ct) => Run(nameof(SetFavoriteAsync), $"{itemId}, {favorite}", () => 0, ct);
 

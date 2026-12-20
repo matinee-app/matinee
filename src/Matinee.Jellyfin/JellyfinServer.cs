@@ -185,6 +185,38 @@ public sealed class JellyfinServer(HttpClient http, JellyfinSession session, Jel
         return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
     }
 
+    private static readonly HashSet<string> PlaylistVideoTypes = new(["Movie", "Episode", "Video"], StringComparer.Ordinal);
+
+    /// <summary>The playlist endpoint lists the entries in the playlist's order (the Items endpoint with the playlist as
+    /// parent would sort them).</summary>
+    public async Task<IReadOnlyList<MediaItem>> GetPlaylistItemsAsync(string playlistId, CancellationToken ct)
+    {
+        var result = await GetAsync($"Playlists/{Esc(playlistId)}/Items?userId={UserId}&fields=UserData{ImageParams}",
+            JellyfinJsonContext.Default.ItemsResultDto, ct).ConfigureAwait(false);
+        return ItemMapper.ToItems(result.Items?.Where(i => i.Type is { } type && PlaylistVideoTypes.Contains(type)));
+    }
+
+    public async Task<IReadOnlyList<MediaItem>> GetPlaylistsAsync(CancellationToken ct) =>
+        await GetItemsAsync($"Items?userId={UserId}&includeItemTypes=Playlist&recursive=true&mediaTypes=Video&sortBy=SortName", ct)
+            .ConfigureAwait(false);
+
+    public async Task<string> CreatePlaylistAsync(string name, IReadOnlyList<string> itemIds, CancellationToken ct)
+    {
+        var body = JellyfinHttp.Json(new CreatePlaylistRequest(name, itemIds, session.UserId, "Video"),
+            JellyfinJsonContext.Default.CreatePlaylistRequest);
+        using var request = JellyfinHttp.Request(HttpMethod.Post, session.ServerUri, "Playlists", client, session.AccessToken, body);
+        var result = await JellyfinHttp.SendAsync(http, request, JellyfinJsonContext.Default.CreatePlaylistResultDto, ct).ConfigureAwait(false);
+        return result.Id;
+    }
+
+    public async Task AddToPlaylistAsync(string playlistId, IReadOnlyList<string> itemIds, CancellationToken ct)
+    {
+        var ids = string.Join(',', itemIds.Select(Esc));
+        using var request = JellyfinHttp.Request(HttpMethod.Post, session.ServerUri,
+            $"Playlists/{Esc(playlistId)}/Items?ids={ids}&userId={UserId}", client, session.AccessToken);
+        await JellyfinHttp.SendAsync(http, request, ct).ConfigureAwait(false);
+    }
+
     /// <summary>For a series or season Jellyfin marks every episode in it.</summary>
     public Task SetPlayedAsync(string itemId, bool played, CancellationToken ct) =>
         SendUserDataAsync(played, $"UserPlayedItems/{Esc(itemId)}?userId={UserId}", ct);
