@@ -317,4 +317,23 @@ public sealed class ShellViewModelTests : IDisposable
         shell.Pages.Reset(entry.Create()); // a page opened from the entry from now on uses the new name
         Assert.Equal("Films", Assert.IsType<Features.Library.LibraryViewModel>(shell.Pages.Current).Title);
     }
+
+    private void TwoVersions(string id) => _f.Server.Versions = _ =>
+    [
+        ShellFixture.Source(id) with { MediaSourceId = "ms-4k", Version = new MediaVersion(null, 3840, 2160, "hevc", "HDR10", null, "mkv") },
+        ShellFixture.Source(id) with { MediaSourceId = "ms-hd", Version = new MediaVersion(null, 1920, 1080, "h264", "SDR", null, "mp4") },
+    ];
+
+    [Fact]
+    public async Task CardPlayFollowsTheVersionPreference()
+    {
+        await _f.Settings.SaveAsync(Core.Settings.AppSettings.Default with { MaxResolution = Core.Playback.MaxResolution.FullHd }, CancellationToken.None);
+        TwoVersions("m1");
+        var shell = new ShellViewModel(_f.Context);
+
+        await shell.PlayAsync(ShellFixture.Item("m1"));
+        await shell.PlayQueueAsync(_ => Task.FromResult(Core.Playback.PlayQueue.Of([ShellFixture.Item("m1")], shuffle: false)));
+
+        Assert.Equal(["ms-hd", "ms-hd"], _f.Launcher.Requests.Select(r => r.Source.MediaSourceId));
+    }
 }

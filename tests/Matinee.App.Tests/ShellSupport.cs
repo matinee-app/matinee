@@ -45,7 +45,7 @@ public sealed class ShellFixture : IDisposable
             Server,
             "Pi",
             guard,
-            new PlaybackPlanner(Server, Memory, () => Settings.Load().DefaultTracks),
+            new PlaybackPlanner(Server, Memory, () => Settings.Load().DefaultTracks, () => Settings.Load().Versions),
             Launcher,
             Memory,
             Settings,
