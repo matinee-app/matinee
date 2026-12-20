@@ -86,7 +86,7 @@ public sealed class AppServices
         Environment = env;
         Log = new ErrorLog(Path.Combine(env.DataDirectory, "logs"), env.Time);
         Profiles = new ProfileStore(env.DataDirectory);
-        Settings = new SettingsStore(env.DataDirectory);
+        _sharedSettings = new SettingsStore(env.DataDirectory);
         Previews = new Playback.PreviewDiskCache(Path.Combine(env.DataDirectory, "trickplay"));
         UiState = new UiStateStore(env.DataDirectory);
         Secrets = env.Secrets;
@@ -167,7 +167,24 @@ public sealed class AppServices
     public RootViewModel Root { get; }
     /// <summary>The only <see cref="ProfileStore"/> over the data directory: its writes are gated per instance.</summary>
     public ProfileStore Profiles { get; }
-    public SettingsStore Settings { get; }
+    private readonly SettingsStore _sharedSettings;
+    private (string Id, SettingsStore Store)? _profileSettings;
+
+    /// <summary>The settings of the profile in use: its personal settings over the shared ones (see
+    /// <see cref="SettingsStore.ForProfile"/>). Unbound (the shared file alone) while no profile is in use. Whatever holds
+    /// a store keeps that profile's: a player's volume save after a switch lands in the profile the video started in.</summary>
+    public SettingsStore Settings
+    {
+        get
+        {
+            if (_profileId is not { } id) return _sharedSettings;
+            if (_profileSettings is { } bound && bound.Id == id) return bound.Store;
+            var store = _sharedSettings.ForProfile(Profiles.ProfileDirectory(id),
+                () => Profiles.Load().Profiles.Any(p => p.Id == id));
+            _profileSettings = (id, store);
+            return store;
+        }
+    }
 
     /// <summary>The window's placement (grid choices are per account, in <see cref="SignedIn.Grids"/>).</summary>
     public UiStateStore UiState { get; }
@@ -537,10 +554,11 @@ public sealed class AppServices
         var server = signedIn.Server;
         var serverKey = signedIn.Images.CacheKey;
         var trackMemory = signedIn.TrackMemory;
-        var planner = new PlaybackPlanner(server, trackMemory, () => Settings.Load().DefaultTracks);
+        var settings = Settings; // the whole video stays with the profile it started in
+        var planner = new PlaybackPlanner(server, trackMemory, () => settings.Load().DefaultTracks);
         var player = new PlayerViewModel(request,
-            p => new PlaybackSession(p, server, planner, trackMemory, Settings.Load, Time),
-            Settings, Time)
+            p => new PlaybackSession(p, server, planner, trackMemory, settings.Load, Time),
+            settings, Time)
         {
             PlayerFactory = CreateMpvPlayer,
             ShowsBackButton = Root.UseSystemTitleBar,
@@ -616,14 +634,15 @@ public sealed class AppServices
     {
         var signedIn = _signedIn ?? throw new InvalidOperationException("The shell needs a signed-in session.");
         var (account, server) = (signedIn.Account, signedIn.Server);
+        var settings = Settings; // this shell's profile, for as long as the shell lives
         return new ShellViewModel(new ShellContext(
             server,
             account.ServerName,
             Guard,
-            new PlaybackPlanner(server, signedIn.TrackMemory, () => Settings.Load().DefaultTracks),
+            new PlaybackPlanner(server, signedIn.TrackMemory, () => settings.Load().DefaultTracks),
             Launcher,
             signedIn.TrackMemory,
-            Settings,
+            settings,
             Time,
             Root.ShowNotice,
             new Core.UserData.UserDataHub(server),

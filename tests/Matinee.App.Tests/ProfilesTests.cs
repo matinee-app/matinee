@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using Matinee.App.Features.Login;
 using Matinee.App.Features.Profiles;
+using Matinee.App.Features.Shell;
 using Matinee.App.Navigation;
 using Matinee.Core.Account;
 using Matinee.Jellyfin;
@@ -146,6 +147,96 @@ public sealed class ProfilesTests : IDisposable
         var services = Create(secrets, new StubHttpHandler());
 
         Assert.Equal(RootScreen.Profiles, services.Root.Screen);
+    }
+
+    // Settings
+
+    [AvaloniaFact]
+    public async Task EachProfileKeepsItsOwnPersonalSettings()
+    {
+        var secrets = new InMemorySecretStore();
+        var (mate, jill, _, _) = await SeedTwoProfilesAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        await services.ProfileService.SwitchToAsync(mate);
+
+        await services.Settings.UpdateAsync(s => s with { SubtitleScale = 1.5 }, CancellationToken.None);
+        await services.ProfileService.SwitchToAsync(jill);
+        Assert.Equal(1.0, services.Settings.Load().SubtitleScale);
+        await services.ProfileService.SwitchToAsync(mate);
+
+        Assert.Equal(1.5, services.Settings.Load().SubtitleScale);
+    }
+
+    [AvaloniaFact]
+    public async Task ApplicationSettingsAreSharedAcrossProfiles()
+    {
+        var secrets = new InMemorySecretStore();
+        var (mate, jill, _, _) = await SeedTwoProfilesAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        await services.ProfileService.SwitchToAsync(mate);
+
+        await services.Settings.UpdateAsync(s => s with { HardwareDecoding = false }, CancellationToken.None);
+        await services.ProfileService.SwitchToAsync(jill);
+
+        Assert.False(services.Settings.Load().HardwareDecoding);
+    }
+
+    [AvaloniaFact]
+    public async Task ANewShellReadsTheNewProfilesSettings()
+    {
+        var secrets = new InMemorySecretStore();
+        var (mate, jill, _, _) = await SeedTwoProfilesAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        await services.ProfileService.SwitchToAsync(mate);
+
+        await services.ProfileService.SwitchToAsync(jill);
+
+        var shell = Assert.IsType<ShellViewModel>(services.Root.Current);
+        Assert.Equal(services.Profiles.ProfileDirectory(jill), shell.Context.Settings.ProfileDirectory);
+    }
+
+    [AvaloniaFact]
+    public async Task AVolumeSavedAfterASwitchLandsInTheProfileTheVideoStartedIn()
+    {
+        var secrets = new InMemorySecretStore();
+        var (mate, jill, _, _) = await SeedTwoProfilesAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        await services.ProfileService.SwitchToAsync(mate);
+        var mates = services.Settings; // what a player started in Mate holds
+
+        await services.ProfileService.SwitchToAsync(jill);
+        await mates.UpdateAsync(s => s with { Volume = 40 }, CancellationToken.None);
+
+        Assert.Equal(100, services.Settings.Load().Volume);
+        await services.ProfileService.SwitchToAsync(mate);
+        Assert.Equal(40, services.Settings.Load().Volume);
+    }
+
+    [AvaloniaFact]
+    public async Task BeforeAPickTheStoreIsUnbound()
+    {
+        var secrets = new InMemorySecretStore();
+        await SeedTwoProfilesAsync(secrets);
+
+        var services = Create(secrets, new StubHttpHandler());
+
+        Assert.Null(services.Settings.ProfileDirectory);
+    }
+
+    [AvaloniaFact]
+    public async Task AVolumeSaveForARemovedProfileDoesNotRecreateItsFolder()
+    {
+        var secrets = new InMemorySecretStore();
+        var (mate, jill, _, _) = await SeedTwoProfilesAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        await services.ProfileService.SwitchToAsync(jill);
+        var jills = services.Settings;
+        await services.ProfileService.SwitchToAsync(mate);
+        await services.ProfileService.RemoveAsync(jill);
+
+        await jills.UpdateAsync(s => s with { Volume = 40 }, CancellationToken.None);
+
+        Assert.False(Directory.Exists(services.Profiles.ProfileDirectory(jill)));
     }
 
     // Switching
