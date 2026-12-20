@@ -33,12 +33,16 @@ public sealed class GridRowViewModel(GridRow row, LibraryViewModel owner)
 /// <summary>One entry of the sort dropdown.</summary>
 public sealed record SortOption(LibrarySort Sort, string Label);
 
-/// <summary>A genre or rating checkbox in the filter flyout.</summary>
-public sealed partial class FilterChoice(string label, bool isChecked, Action<FilterChoice> toggled) : ObservableObject
+/// <summary>A genre or rating checkbox in the filter flyout. <see cref="Values"/> are the raw server values it
+/// stands for: a genre is just itself, a rating also its country variants ("PG-13" and "US-PG-13").</summary>
+public sealed partial class FilterChoice(string label, IReadOnlyList<string> values, bool isChecked, Action<FilterChoice> toggled)
+    : ObservableObject
 {
     private bool _syncing;
 
     public string Label { get; } = label;
+
+    public IReadOnlyList<string> Values { get; } = values;
 
     [ObservableProperty]
     public partial bool IsChecked { get; set; } = isChecked;
@@ -266,11 +270,13 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         BuildChoices(options);
     }
 
-    /// <summary>The server's values, with any chosen value it no longer lists first, so it can still be unchecked.</summary>
+    /// <summary>The server's values, with any chosen value it no longer lists first, so it can still be unchecked.
+    /// Ratings are grouped with their country variants; a saved filter that has only some of a group's values (saved
+    /// before ratings were grouped) is widened to the whole group, and the grid reloads with it.</summary>
     private void BuildChoices(LibraryFilterOptions options)
     {
-        Fill(GenreChoices, options.Genres, _genres);
-        Fill(RatingChoices, options.OfficialRatings, _ratings);
+        Fill(GenreChoices, [.. Offered(options.Genres, _genres).Select(g => new OfficialRatingGroup(g, [g]))], _genres);
+        var widened = Fill(RatingChoices, OfficialRatingGroups.Group(Offered(options.OfficialRatings, _ratings)), _ratings);
 
         var choices = new List<YearChoice> { new("Any year", null) };
         foreach (var decade in options.Years.GroupBy(y => YearRange.Decade(y)).OrderByDescending(g => g.Key.From))
@@ -287,21 +293,37 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         OnPropertyChanged(nameof(HasGenreChoices));
         OnPropertyChanged(nameof(HasRatingChoices));
         OnPropertyChanged(nameof(HasYearChoices));
+        if (widened) QueryChanged();
     }
 
-    private void Fill(ObservableCollection<FilterChoice> choices, IReadOnlyList<string> offered, List<string> chosen)
+    private static IEnumerable<string> Offered(IReadOnlyList<string> offered, List<string> chosen) =>
+        chosen.Where(v => !offered.Contains(v)).Concat(offered);
+
+    /// <summary>True when a partly chosen entry's other values were added to <paramref name="chosen"/>.</summary>
+    private bool Fill(ObservableCollection<FilterChoice> choices, IReadOnlyList<OfficialRatingGroup> entries, List<string> chosen)
     {
+        var widened = false;
         choices.Clear();
-        foreach (var value in chosen.Where(v => !offered.Contains(v)).Concat(offered))
-            choices.Add(new FilterChoice(value, chosen.Contains(value), choice => Toggle(chosen, choice)));
+        foreach (var entry in entries)
+        {
+            var isChecked = entry.Values.Any(chosen.Contains);
+            if (isChecked) widened |= Add(chosen, entry.Values);
+            choices.Add(new FilterChoice(entry.Label, entry.Values, isChecked, choice => Toggle(chosen, choice)));
+        }
+        return widened;
     }
 
     private void Toggle(List<string> chosen, FilterChoice choice)
     {
-        if (choice.IsChecked && !chosen.Contains(choice.Label)) chosen.Add(choice.Label);
-        else if (!choice.IsChecked) chosen.Remove(choice.Label);
-        else return;
-        QueryChanged();
+        var changed = choice.IsChecked ? Add(chosen, choice.Values) : chosen.RemoveAll(choice.Values.Contains) > 0;
+        if (changed) QueryChanged();
+    }
+
+    private static bool Add(List<string> chosen, IReadOnlyList<string> values)
+    {
+        var missing = values.Where(v => !chosen.Contains(v)).ToList();
+        chosen.AddRange(missing);
+        return missing.Count > 0;
     }
 
     /// <summary>Drops every genre, rating and year in one reload; sort and the toolbar toggles stay.</summary>

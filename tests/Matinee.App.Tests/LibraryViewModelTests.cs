@@ -274,6 +274,44 @@ public sealed class LibraryViewModelTests : IDisposable
         Assert.Equal(LibraryQuery.Default with { Genres = ["Drama", "Western"], Years = YearRange.Single(1994) }, _queries[0]);
     }
 
+    private static readonly LibraryFilterOptions CountryRatings = new([], ["PG-13", "R", "US-PG-13"], []);
+
+    [Fact]
+    public async Task CountryVariantsOfARatingAreOneChoice()
+    {
+        _f.Server.FilterOptions = _ => CountryRatings;
+        var vm = await Loaded(Create());
+        await vm.PendingFilterOptions!;
+        Assert.Equal(["PG-13", "R"], vm.RatingChoices.Select(c => c.Label));
+
+        vm.RatingChoices[0].IsChecked = true;
+        await vm.CurrentLoad!;
+        Assert.Equal(["PG-13", "US-PG-13"], _queries[^1].OfficialRatings);
+        Assert.Equal(["PG-13", "US-PG-13"], _f.Context.Grids.QueryFor("lib-movies").OfficialRatings);
+        Assert.Equal(1, vm.FilterCount);
+
+        vm.RatingChoices[0].IsChecked = false;
+        await vm.CurrentLoad!;
+        Assert.Empty(_queries[^1].OfficialRatings);
+    }
+
+    [Theory]
+    [InlineData("PG-13")]
+    [InlineData("US-PG-13")]
+    public async Task ASavedVariantChecksItsChoiceAndBringsInTheRest(string saved)
+    {
+        _f.Server.FilterOptions = _ => CountryRatings;
+        await _f.Context.Grids.SaveQuery("lib-movies", LibraryQuery.Default with { OfficialRatings = [saved] });
+
+        var vm = await Loaded(Create());
+        await vm.PendingFilterOptions!;
+        await vm.CurrentLoad!;
+
+        Assert.Equal(["PG-13", "R"], vm.RatingChoices.Select(c => c.Label));
+        Assert.Equal([true, false], vm.RatingChoices.Select(c => c.IsChecked));
+        Assert.Equal(["PG-13", "US-PG-13"], _queries[^1].OfficialRatings.Order());
+    }
+
     [Fact]
     public async Task ClearFiltersKeepsSortAndToggles()
     {

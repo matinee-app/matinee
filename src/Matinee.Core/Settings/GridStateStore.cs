@@ -6,6 +6,10 @@ namespace Matinee.Core.Settings;
 /// <c>grid-state.json</c> in <paramref name="directory"/>: each library grid's sort and filter, by grid key. Reads are
 /// lenient (missing or corrupt = the default query); a write that fails is dropped, because remembering a toolbar
 /// choice must never break the toolbar.
+/// <para>A key "family:id" (<see cref="MemberKey"/>, one person's page) is a member of the family "family": until the
+/// member has a choice of its own it gets the family's entry, so an entry saved under the bare family key (every
+/// person's page used to share "person") seeds them all. Only the <see cref="MembersKept"/> members saved last are
+/// kept per family, so visiting many people never grows the file without bound.</para>
 /// </summary>
 public sealed class GridStateStore(string directory)
 {
@@ -19,18 +23,33 @@ public sealed class GridStateStore(string directory)
     /// <summary>Test hook: runs on the write queue just before each grid choice is written.</summary>
     internal Action? BeforeQueryWrite { get; set; }
 
+    /// <summary>How many members of one family keep their own choice on disk; the least recently saved go first.</summary>
+    internal int MembersKept { get; init; } = 200;
+
+    /// <summary>The key of one member of a family of grids ("person" + "p-1" = "person:p-1").</summary>
+    public static string MemberKey(string family, string id) => family + ":" + id;
+
+    private static string? FamilyOf(string key) => key.IndexOf(':') is var at and > 0 ? key[..at] : null;
+
     private string FilePath => Path.Combine(directory, "grid-state.json");
 
-    /// <summary>What's on disk for the grid, unless a newer choice is still queued.</summary>
+    /// <summary>What's on disk for the grid, unless a newer choice is still queued; a member without its own falls back
+    /// to its family's.</summary>
     public LibraryQuery QueryFor(string key)
     {
         lock (_gate)
         {
-            if (_pending.TryGetValue(key, out var pending)) return pending.Query;
+            if (_pending.TryGetValue(key, out var own)) return own.Query;
             var file = AtomicJsonFile.Read(FilePath, SettingsJsonContext.Default.DictionaryStringLibraryQueryFile);
-            return file is not null && file.TryGetValue(key, out var entry) && entry is not null ? ToQuery(entry) : LibraryQuery.Default;
+            if (Entry(file, key) is { } entry) return ToQuery(entry);
+            if (FamilyOf(key) is not { } family) return LibraryQuery.Default;
+            if (_pending.TryGetValue(family, out var shared)) return shared.Query;
+            return Entry(file, family) is { } familyEntry ? ToQuery(familyEntry) : LibraryQuery.Default;
         }
     }
+
+    private static LibraryQueryFile? Entry(Dictionary<string, LibraryQueryFile>? file, string key) =>
+        file is not null && file.TryGetValue(key, out var entry) ? entry : null;
 
     /// <summary>Waits up to <paramref name="timeout"/> for the queued grid writes; false if they're still running.</summary>
     public bool Flush(TimeSpan timeout)
@@ -76,7 +95,15 @@ public sealed class GridStateStore(string directory)
             try
             {
                 var current = AtomicJsonFile.ReadStrict(FilePath, SettingsJsonContext.Default.DictionaryStringLibraryQueryFile);
-                var queries = new Dictionary<string, LibraryQueryFile>(current ?? []) { [key] = ToFile(query) };
+                // Rebuilt in order with this key last, so the file's order is the order of the latest saves.
+                var queries = new Dictionary<string, LibraryQueryFile>();
+                foreach (var (k, v) in current ?? []) if (k != key) queries[k] = v;
+                queries[key] = ToFile(query);
+                if (FamilyOf(key) is { } family)
+                {
+                    var members = queries.Keys.Where(k => FamilyOf(k) == family).ToList();
+                    foreach (var oldest in members.Take(members.Count - MembersKept)) queries.Remove(oldest);
+                }
                 AtomicJsonFile.Write(FilePath, queries, SettingsJsonContext.Default.DictionaryStringLibraryQueryFile);
                 return true;
             }

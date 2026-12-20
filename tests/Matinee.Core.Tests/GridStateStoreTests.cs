@@ -148,4 +148,44 @@ public sealed class GridStateStoreTests : IDisposable
         await last;
         Assert.Equal(on, store.QueryFor("lib-1"));
     }
+
+    [Fact]
+    public async Task MemberKeyStartsFromItsFamilysEntry()
+    {
+        await new GridStateStore(_dir).SaveQuery("person", Query); // the one entry every person's page used to share
+
+        var store = new GridStateStore(_dir);
+        Assert.Equal(Query, store.QueryFor("person:p-1"));
+        Assert.Equal(LibraryQuery.Default, store.QueryFor("genre:p-1"));
+    }
+
+    [Fact]
+    public async Task MemberKeysAreSavedApart()
+    {
+        var store = new GridStateStore(_dir);
+        await store.SaveQuery("person", Query);
+        await store.SaveQuery("person:p-1", Query with { Sort = LibrarySort.Runtime });
+
+        var reread = new GridStateStore(_dir);
+        Assert.Equal(LibrarySort.Runtime, reread.QueryFor("person:p-1").Sort);
+        Assert.Equal(Query, reread.QueryFor("person:p-2"));
+        Assert.Equal(Query, reread.QueryFor("person"));
+    }
+
+    [Fact]
+    public async Task OnlyTheLatestSavedMembersOfAFamilyAreKept()
+    {
+        var store = new GridStateStore(_dir) { MembersKept = 2 };
+        await store.SaveQuery("lib-1", Query);
+        await store.SaveQuery("person:a", Query with { Sort = LibrarySort.Runtime });
+        await store.SaveQuery("person:b", Query with { Sort = LibrarySort.Runtime });
+        await store.SaveQuery("person:a", Query with { Sort = LibrarySort.Rating }); // a is the latest again
+        await store.SaveQuery("person:c", Query with { Sort = LibrarySort.Runtime });
+
+        var reread = new GridStateStore(_dir);
+        Assert.Equal(LibrarySort.Rating, reread.QueryFor("person:a").Sort);
+        Assert.Equal(LibrarySort.Runtime, reread.QueryFor("person:c").Sort);
+        Assert.Equal(LibraryQuery.Default, reread.QueryFor("person:b")); // dropped: back to the family's (none saved)
+        Assert.Equal(Query, reread.QueryFor("lib-1"));
+    }
 }

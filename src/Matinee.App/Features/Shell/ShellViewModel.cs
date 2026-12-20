@@ -224,12 +224,13 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     public void OpenSeries(string seriesId, string? seriesName) =>
         Open(new MediaItem(seriesId, seriesName ?? "", MediaItemKind.Series, null, null, null, null, null, null, false));
 
-    /// <summary>A person's movies and shows in the library, as a grid with the usual sort and filters (one saved choice
-    /// shared by every person's page).</summary>
-    public void OpenPerson(Person person) => Pages.Push(new LibraryViewModel(person.Name, PersonGridKey,
+    /// <summary>A person's movies and shows in the library, as a grid with the usual sort and filters. Each person's
+    /// page remembers its own choice; one without a choice yet starts from the one all of them used to share.</summary>
+    public void OpenPerson(Person person) => Pages.Push(new LibraryViewModel(person.Name,
+        Core.Settings.GridStateStore.MemberKey(PersonGridFamily, person.Id),
         (query, start, count, ct) => _context.Server.GetPersonItemsAsync(person.Id, query, start, count, ct), _context, this));
 
-    internal const string PersonGridKey = "person";
+    internal const string PersonGridFamily = "person";
 
     /// <summary>An episode's season page. The season is looked up among its show's seasons first, so the page gets the
     /// real item (its watched and favorite buttons start right). Does nothing without both IDs, or when the user has
