@@ -75,6 +75,10 @@ To run a second, throwaway Matinee next to your everyday one, set `MATINEE_DATA_
 sign-in, settings, caches and logs there instead of `%LOCALAPPDATA%\Matinee`. The
 [screenshot lab](build/screenshots/README.md) uses this.
 
+`build/dev/run-dev.ps1` does this for you. It builds the checkout it sits in (the main checkout or any git worktree)
+and starts it on a data folder of its own: a copy of your installed Matinee's data with `-Copy`, an empty one with
+`-Fresh`, or whatever the last run left. For every option, run `Get-Help .\build\dev\run-dev.ps1 -Full`.
+
 ### Measuring
 
 - `MATINEE_TRACE=1` writes the startup timings to `%LOCALAPPDATA%\Matinee\trace.log`.

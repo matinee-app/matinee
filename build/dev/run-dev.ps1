@@ -17,6 +17,25 @@
     The installed Matinee's own folder is never written. The script refuses a -Data that is that folder, and stops if
     this checkout's build is already running (its files would be locked); it never stops a running Matinee itself.
 
+.PARAMETER Data
+    The data folder the dev build uses (its profiles, accounts, settings, sign-ins and caches). Defaults to
+    %LOCALAPPDATA%\Matinee-dev\<checkout folder name>. Can't be the installed Matinee's folder, %LOCALAPPDATA%\Matinee.
+
+.PARAMETER Copy
+    Replace the data folder with a copy of the installed Matinee's data, leaving out the images, trickplay, updates and
+    logs caches. The copy uses your real sign-ins: signing out, or removing a profile that has accounts, in the dev
+    build ends them for the installed Matinee too. Not with -Fresh.
+
+.PARAMETER Fresh
+    Empty the data folder first, for a first-run Matinee with no profiles or accounts. Not with -Copy.
+
+.PARAMETER Configuration
+    Debug (the default) or Release. Each has its own build, so use the other one while this checkout's build of one is
+    already running: a running build's files are locked.
+
+.PARAMETER NoBuild
+    Run the last build of -Configuration without building first.
+
 .EXAMPLE
     .\build\dev\run-dev.ps1 -Copy
     A copy of your real data, to try a change against your own profiles, accounts and settings.
