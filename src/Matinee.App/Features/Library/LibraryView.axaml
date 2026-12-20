@@ -9,7 +9,7 @@
     <!-- Title on the left; a quiet sort and filter toolbar on the right. -->
     <DockPanel Grid.Row="0" Margin="40,32,40,16" LastChildFill="True">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <ComboBox ItemsSource="{x:Static vm:LibraryViewModel.SortOptions}" MinWidth="150"
+        <ComboBox ItemsSource="{Binding SortChoices}" MinWidth="150"
                   SelectedItem="{Binding SelectedSortOption}" ToolTip.Tip="Sort by">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="vm:SortOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
@@ -21,10 +21,10 @@
             <Path Classes="toolbar" Data="{StaticResource IconSortUp}" IsVisible="{Binding !Descending}" />
           </Panel>
         </ToggleButton>
-        <ToggleButton Classes="quiet" Content="Unwatched" IsChecked="{Binding UnwatchedOnly}" />
-        <ToggleButton Classes="quiet" Content="Favorites" IsChecked="{Binding FavoritesOnly}" />
+        <ToggleButton Classes="quiet" Content="Unwatched" IsChecked="{Binding UnwatchedOnly}" IsVisible="{Binding ShowsFilters}" />
+        <ToggleButton Classes="quiet" Content="Favorites" IsChecked="{Binding FavoritesOnly}" IsVisible="{Binding ShowsFilters}" />
         <!-- Genre, year and rating, chosen in a flyout; each change reloads the grid. -->
-        <Button x:Name="FilterButton" Classes="quiet" Classes.on="{Binding HasFilters}" ToolTip.Tip="Filter by genre, year or rating">
+        <Button x:Name="FilterButton" Classes="quiet" Classes.on="{Binding HasFilters}" IsVisible="{Binding ShowsFilters}" ToolTip.Tip="Filter by genre, year or rating">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <Path Classes="toolbar" Data="{StaticResource IconFilter}" Width="14" Height="9" VerticalAlignment="Center" />
             <TextBlock Text="Filter" VerticalAlignment="Center" />
