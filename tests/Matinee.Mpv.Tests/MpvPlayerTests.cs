@@ -128,6 +128,34 @@ public sealed class MpvPlayerTests : IDisposable
     }
 
     [Fact]
+    public async Task SpeedSetBeforeTheNextLoadSticks()
+    {
+        // One player plays every episode in a row: the speed must survive loadfile.
+        await using var player = CreatePlayer();
+        await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
+        player.SetSpeed(1.5);
+        await Wait.Until(() => player.State.Speed == 1.5, "speed 1.5");
+
+        await player.LoadAsync(Media(TimeSpan.FromSeconds(1)), CancellationToken.None).WaitAsync(Timeout);
+
+        await Task.Delay(200);
+        Assert.Equal(1.5, player.State.Speed);
+    }
+
+    [Fact]
+    public async Task SpeedClampsToTheRange()
+    {
+        await using var player = CreatePlayer();
+        await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
+
+        player.SetSpeed(2);
+        await Wait.Until(() => player.State.Speed == 2, "speed 2");
+        player.SetSpeed(4);
+        await Task.Delay(200);
+        Assert.Equal(2, player.State.Speed);
+    }
+
+    [Fact]
     public async Task EndOfFileRaisesEndedOnce()
     {
         await using var player = CreatePlayer();

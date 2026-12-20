@@ -57,6 +57,8 @@ public sealed class FakePlayer : IPlayer
 
     public void SetMuted(bool muted) => Emit(State with { IsMuted = muted });
 
+    public void SetSpeed(double speed) => Emit(State with { Speed = PlaybackSpeed.Clamp(speed) });
+
     public void SelectAudio(int? serverIndex) => SelectedAudio = serverIndex;
 
     public void SelectSubtitle(int? serverIndex) => SelectedSubtitle = serverIndex;

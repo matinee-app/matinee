@@ -35,6 +35,9 @@ public sealed record PlayerState(
     bool IsMuted)
 {
     public static PlayerState Initial { get; } = new(TimeSpan.Zero, null, true, false, null, null, null, 100, false);
+
+    /// <summary>mpv <c>speed</c>: 1 is normal. The player keeps it across files.</summary>
+    public double Speed { get; init; } = PlaybackSpeed.Normal;
 }
 
 public static class PlayerStateExtensions
@@ -79,6 +82,10 @@ public interface IPlayer : IAsyncDisposable
     void SetVolume(int percent);
 
     void SetMuted(bool muted);
+
+    /// <summary>mpv <c>speed</c>, clamped to <see cref="PlaybackSpeed.Min"/>–<see cref="PlaybackSpeed.Max"/>. Kept
+    /// across files: a new player starts at normal speed.</summary>
+    void SetSpeed(double speed);
 
     void SelectAudio(int? serverIndex);
 

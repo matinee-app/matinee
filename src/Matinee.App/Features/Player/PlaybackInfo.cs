@@ -35,6 +35,7 @@ public static class PlaybackInfo
                 stats.AudioChannels is { } ch and > 0 ? $"{ch} ch" : null)),
             new("Bitrate", Bitrate(stats, source)),
             new("Cache", Cache(state)),
+            new("Speed", PlaybackSpeed.Label(state.Speed)),
         ];
     }
 

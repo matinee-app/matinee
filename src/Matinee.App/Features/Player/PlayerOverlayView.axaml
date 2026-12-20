@@ -300,7 +300,7 @@
         <p:SeekBar Value="{Binding Progress}" Buffered="{Binding BufferedUntil}" Marks="{Binding Marks}"
                    x:Name="SeekBarControl" HoverCommand="{Binding SeekHoverCommand}"
                    DurationSeconds="{Binding DurationSeconds}" SeekCommand="{Binding SeekToCommand}" />
-        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
           <Button Grid.Column="0" Classes="player" Command="{Binding TogglePauseCommand}" ToolTip.Tip="Play/pause (Space)">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconPlay}" IsVisible="{Binding IsPaused}" />
@@ -335,7 +335,23 @@
             <!-- One text, so the position and the duration share a baseline; tabular digits keep it from jittering. -->
             <TextBlock Classes="onVideo" FontFeatures="+tnum"><Run Text="{Binding PositionLabel}" /><Run Text=" / " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding DurationLabel}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
           </StackPanel>
-          <Button Grid.Column="8" Classes="player" Command="{Binding ToggleMuteCommand}" ToolTip.Tip="Mute (M)">
+          <!-- The speed as text; its menu lists the steps. Wide enough for "0.75×", so the bar doesn't shift. -->
+          <Button x:Name="SpeedButton" Grid.Column="8" Classes="player" MinWidth="56" HorizontalContentAlignment="Center"
+                  ToolTip.Tip="Playback speed ([ / ])">
+            <TextBlock Classes="onVideo" FontFeatures="+tnum" Text="{Binding SpeedLabel}" />
+            <Button.Flyout>
+              <Flyout Placement="TopEdgeAlignedRight">
+                <ListBox x:Name="SpeedList" Classes="tracks" Width="120"
+                         ItemsSource="{x:Static p:PlayerViewModel.SpeedOptions}"
+                         SelectedItem="{Binding SelectedSpeed, Mode=TwoWay}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="p:SpeedOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Button Grid.Column="9" Classes="player" Command="{Binding ToggleMuteCommand}" ToolTip.Tip="Mute (M)">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconVolume}" IsVisible="{Binding !IsMuted}" />
               <Path Classes="icon" Data="{StaticResource IconMute}" IsVisible="{Binding IsMuted}" />
@@ -343,11 +359,11 @@
           </Button>
           <!-- Above 100 is a software boost; the tick marks normal level. A drag sticks to it (Shift drags freely),
                a double-click resets to it, the wheel steps by 5: see the code-behind. -->
-          <Slider x:Name="VolumeSlider" Grid.Column="9" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}" Focusable="False"
+          <Slider x:Name="VolumeSlider" Grid.Column="10" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}" Focusable="False"
                   VerticalAlignment="Center" Ticks="100" TickPlacement="BottomRight"
                   ToolTip.Tip="{Binding Volume, StringFormat={}{0}% · double-click for 100%}"
                   Value="{Binding Volume, Mode=TwoWay}" Margin="4,0,12,0" />
-          <Button Grid.Column="10" Classes="player" Command="{Binding ToggleFullscreenCommand}" ToolTip.Tip="Fullscreen (F)">
+          <Button Grid.Column="11" Classes="player" Command="{Binding ToggleFullscreenCommand}" ToolTip.Tip="Fullscreen (F)">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconFullscreen}" IsVisible="{Binding !IsFullscreen}" />
               <Path Classes="icon" Data="{StaticResource IconExitFullscreen}" IsVisible="{Binding IsFullscreen}" />

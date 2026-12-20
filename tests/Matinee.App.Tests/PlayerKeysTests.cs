@@ -100,6 +100,30 @@ public class PlayerKeysTests
         Assert.Null(PlayerKeys.Map(Key.OemComma, KeyModifiers.Shift, ";"));
     }
 
+    [Theory]
+    [InlineData(Key.OemOpenBrackets, PlayerCommand.SpeedDown)]
+    [InlineData(Key.OemCloseBrackets, PlayerCommand.SpeedUp)]
+    [InlineData(Key.Back, PlayerCommand.SpeedReset)]
+    public void SpeedKeysMap(Key key, PlayerCommand expected) => Assert.Equal(expected, PlayerKeys.Map(key, KeyModifiers.None));
+
+    [Fact]
+    public void SpeedKeysMatchTheTypedBracket()
+    {
+        // Layouts that type brackets with AltGr (Hungarian AltGr+F / AltGr+G, German AltGr+8 / AltGr+9) report Ctrl+Alt.
+        const KeyModifiers altGr = KeyModifiers.Control | KeyModifiers.Alt;
+        Assert.Equal(PlayerCommand.SpeedDown, PlayerKeys.Map(Key.D8, altGr, "["));
+        Assert.Equal(PlayerCommand.SpeedUp, PlayerKeys.Map(Key.D9, altGr, "]"));
+    }
+
+    [Fact]
+    public void SpeedKeysInTheHelp()
+    {
+        var help = PlayerKeys.Help();
+        Assert.Contains(new PlayerKeyHelp("[", "Slower"), help);
+        Assert.Contains(new PlayerKeyHelp("]", "Faster"), help);
+        Assert.Contains(new PlayerKeyHelp("Backspace", "Normal speed"), help);
+    }
+
     [Fact]
     public void MapAgreesWithTheTable()
     {
