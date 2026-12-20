@@ -24,10 +24,11 @@ public class PlayerKeysTests
     public void KeysMapToCommands(Key key, PlayerCommand expected) => Assert.Equal(expected, PlayerKeys.Map(key, KeyModifiers.None));
 
     [Fact]
-    public void ShiftNIsNextEpisode()
+    public void ShiftNIsNextEpisodeAndPlainNIsNightMode()
     {
         Assert.Equal(PlayerCommand.NextEpisode, PlayerKeys.Map(Key.N, KeyModifiers.Shift));
-        Assert.Null(PlayerKeys.Map(Key.N, KeyModifiers.None));
+        Assert.Equal(PlayerCommand.ToggleNightMode, PlayerKeys.Map(Key.N, KeyModifiers.None));
+        Assert.Contains(new PlayerKeyHelp("N", "Night mode"), PlayerKeys.Help());
     }
 
     [Fact]

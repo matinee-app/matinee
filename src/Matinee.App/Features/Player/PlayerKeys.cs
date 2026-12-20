@@ -22,6 +22,8 @@ public enum PlayerCommand
     ToggleInfo,
     /// <summary>A playback speed step down or up (<see cref="Core.Playback.PlaybackSpeed"/>), or back to normal.</summary>
     SpeedDown, SpeedUp, SpeedReset,
+    /// <summary>Night mode on or off: a filter that levels loud and quiet passages.</summary>
+    ToggleNightMode,
 }
 
 /// <summary>One key of the player's map: a key with modifiers, or, with <see cref="Symbol"/> (and <see cref="Key.None"/>),
@@ -72,6 +74,7 @@ public static class PlayerKeys
             PlayerKeyBinding.Typed("[", PlayerCommand.SpeedDown),
             PlayerKeyBinding.Typed("]", PlayerCommand.SpeedUp),
             new(Key.Back, none, PlayerCommand.SpeedReset),
+            new(Key.N, none, PlayerCommand.ToggleNightMode),
             new(Key.S, none, PlayerCommand.CycleSubtitles),
             new(Key.A, none, PlayerCommand.CycleAudio),
             new(Key.Z, none, PlayerCommand.SubtitleDelayDown),
@@ -135,6 +138,7 @@ public static class PlayerKeys
         [PlayerCommand.SpeedDown] = "Slower",
         [PlayerCommand.SpeedUp] = "Faster",
         [PlayerCommand.SpeedReset] = "Normal speed",
+        [PlayerCommand.ToggleNightMode] = "Night mode",
         [PlayerCommand.CycleSubtitles] = "Next subtitle track",
         [PlayerCommand.CycleAudio] = "Next audio track",
         [PlayerCommand.SubtitleDelayDown] = "Subtitle delay −100 ms",
