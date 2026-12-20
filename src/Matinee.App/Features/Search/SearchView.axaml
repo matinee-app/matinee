@@ -28,9 +28,12 @@
             <Button Grid.Column="1" Classes="quiet" Content="Clear all" Command="{Binding ClearRecentCommand}" />
           </Grid>
           <ItemsControl ItemsSource="{Binding RecentSearches}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:RecentSearchViewModel">
-                <Grid ColumnDefinitions="*,Auto">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
                   <Button Classes="quiet recent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                           Content="{Binding Text}" Command="{Binding RunCommand}" />
                   <!-- Not a focus stop: on the keyboard, Delete removes the focused search. -->
