@@ -315,6 +315,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         LibraryKind.Movies => "IconMovies",
         LibraryKind.Shows => "IconShows",
         LibraryKind.Collections => "IconCollections",
+        LibraryKind.Playlists => "IconPlaylists",
         _ => "IconFolder",
     };
 }

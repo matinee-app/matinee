@@ -34,6 +34,7 @@ public class JellyfinServerBrowsingTests
                 new MediaLibrary("lib-shows", "Shows", LibraryKind.Shows),
                 new MediaLibrary("lib-home", "Home Videos", LibraryKind.Other),
                 new MediaLibrary("lib-boxsets", "Collections", LibraryKind.Collections),
+                new MediaLibrary("lib-playlists", "Playlists", LibraryKind.Playlists),
             ],
             libraries);
         var request = Assert.Single(stub.Requests);
@@ -83,6 +84,22 @@ public class JellyfinServerBrowsingTests
         Assert.Equal(2, items.Count);
         Assert.Equal("/jellyfin/UserItems/Resume", stub.Requests[0].Path);
         Assert.Equal("?userId=user-1&limit=8&mediaTypes=Video&enableImageTypes=Primary,Backdrop,Thumb&imageTypeLimit=1", stub.Requests[0].Query);
+    }
+
+    [Fact]
+    public async Task PlaylistsGridAsksForVideoPlaylists()
+    {
+        var (server, stub) = Create();
+        stub.EnqueueOk("""{"Items":[{"Id":"p1","Type":"Playlist","Name":"Marathon"}],"TotalRecordCount":1}""");
+
+        var page = await server.GetLibraryItemsAsync(new MediaLibrary("pl-view", "Playlists", LibraryKind.Playlists),
+            LibraryQuery.Default, 0, 50, CancellationToken.None);
+
+        Assert.Equal(MediaItemKind.Playlist, Assert.Single(page.Items).Kind);
+        var query = Assert.Single(stub.Requests).Query;
+        Assert.Contains("parentId=pl-view", query);
+        Assert.Contains("includeItemTypes=Playlist&", query);
+        Assert.Contains("mediaTypes=Video", query);
     }
 
     [Fact]

@@ -72,8 +72,9 @@ public sealed partial class MediaCardViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(FavoriteLabel))]
     public partial bool IsFavorite { get; private set; }
 
-    /// <summary>Marking a collection watched would mark every member, whole shows included: too much for one click.</summary>
-    public bool CanMarkWatched => Item.Kind != MediaItemKind.Collection;
+    /// <summary>Marking a collection or a playlist watched would mark every member, whole shows included: too much for
+    /// one click.</summary>
+    public bool CanMarkWatched => Item.Kind is not (MediaItemKind.Collection or MediaItemKind.Playlist);
 
     public string WatchedLabel => Played ? "Mark as unwatched" : "Mark as watched";
     public string FavoriteLabel => IsFavorite ? "Remove from favorites" : "Add to favorites";
@@ -83,6 +84,7 @@ public sealed partial class MediaCardViewModel : ObservableObject
     {
         MediaItemKind.Movie => "IconMovies",
         MediaItemKind.Series or MediaItemKind.Season or MediaItemKind.Episode => "IconShows",
+        MediaItemKind.Playlist => "IconPlaylists",
         _ => "IconFolder",
     };
 

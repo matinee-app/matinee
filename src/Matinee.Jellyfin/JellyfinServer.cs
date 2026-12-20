@@ -38,8 +38,14 @@ public sealed class JellyfinServer(HttpClient http, JellyfinSession session, Jel
             LibraryQueryParams.Build(library.Kind, query), startIndex, limit, ct);
     }
 
-    /// <summary>Video: home-video ("Other") libraries. A collections library lists the collections themselves.</summary>
-    private static string LibraryTypes(LibraryKind kind) => kind == LibraryKind.Collections ? "BoxSet" : "Movie,Series,Video";
+    /// <summary>Video: home-video ("Other") libraries. A collections library lists the collections themselves, the
+    /// playlists view its video playlists (audio ones are left out).</summary>
+    private static string LibraryTypes(LibraryKind kind) => kind switch
+    {
+        LibraryKind.Collections => "BoxSet",
+        LibraryKind.Playlists => "Playlist&mediaTypes=Video",
+        _ => "Movie,Series,Video",
+    };
 
     /// <summary>Movies and shows from every library (a genre's grid).</summary>
     public Task<PagedResult<MediaItem>> GetItemsAsync(LibraryQuery query, int startIndex, int limit, CancellationToken ct) =>
