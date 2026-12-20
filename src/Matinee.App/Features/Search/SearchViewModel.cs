@@ -33,6 +33,8 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
     public static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(300);
     /// <summary>The cap of each kind's request when every kind is searched.</summary>
     public const int AllLimit = 24;
+    /// <summary>The cap of the one request when a single kind's chip is selected.</summary>
+    public const int KindLimit = 100;
     private const int MinimumLength = 2;
 
     private readonly UiContext _ui = UiContext.Capture();
@@ -41,6 +43,15 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
     private Task? _inFlight;
 
     public ObservableCollection<SearchGroup> Results { get; } = [];
+
+    /// <summary>All, Movies, Shows, Episodes, People, Collections; every visit starts at All.</summary>
+    public IReadOnlyList<SearchChip> Chips => field ??= CreateChips();
+
+    [ObservableProperty]
+    public partial SearchFilter Filter { get; private set; }
+
+    /// <summary>The chips show while a search is on (2+ characters); an empty box shows recent searches instead.</summary>
+    public bool ShowChips => Query.Trim().Length >= MinimumLength;
 
     protected override IEnumerable<MediaCardViewModel> Cards => Results.SelectMany(g => g.Items);
 
@@ -55,29 +66,57 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
 
     protected override Task LoadAsync(CancellationToken ct) => Task.CompletedTask;
 
+    private List<SearchChip> CreateChips()
+    {
+        var chips = new List<SearchChip>
+        {
+            new(SearchFilter.All, "All", f => Filter = f), new(SearchFilter.Movies, "Movies", f => Filter = f),
+            new(SearchFilter.Shows, "Shows", f => Filter = f), new(SearchFilter.Episodes, "Episodes", f => Filter = f),
+            new(SearchFilter.People, "People", f => Filter = f), new(SearchFilter.Collections, "Collections", f => Filter = f),
+        };
+        chips[0].IsSelected = true;
+        return chips;
+    }
+
     partial void OnQueryChanged(string value)
+    {
+        OnPropertyChanged(nameof(ShowChips));
+        if (Cancel() is not { } query) return;
+        var search = _search = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
+        var filter = Filter;
+        _timer = Context.Time.CreateTimer(_ => OnUi(() => _inFlight = RunAsync(query, filter, search.Token)), null, Debounce,
+            Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>A chip change searches again at once, for the query in the box.</summary>
+    partial void OnFilterChanged(SearchFilter value)
+    {
+        foreach (var chip in Chips) chip.IsSelected = chip.Filter == value;
+        if (Cancel() is not { } query) return;
+        var search = _search = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
+        _inFlight = RunAsync(query, value, search.Token);
+    }
+
+    /// <summary>Stops the pending and running search. Returns the trimmed query when it's long enough to search;
+    /// otherwise clears the results and returns null.</summary>
+    private string? Cancel()
     {
         _timer?.Dispose();
         _search?.Cancel();
         _search = null;
-        var query = value.Trim();
-        if (query.Length < MinimumLength)
-        {
-            Results.Clear();
-            NoResults = false;
-            IsSearching = false;
-            ErrorMessage = null;
-            return;
-        }
-
-        var search = _search = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
-        _timer = Context.Time.CreateTimer(_ => OnUi(() => _inFlight = RunAsync(query, search.Token)), null, Debounce, Timeout.InfiniteTimeSpan);
+        var query = Query.Trim();
+        if (query.Length >= MinimumLength) return query;
+        Results.Clear();
+        NoResults = false;
+        IsSearching = false;
+        ErrorMessage = null;
+        return null;
     }
 
     /// <summary>Test hook: the search in flight, if any.</summary>
     internal Task SearchSettled() => _inFlight ?? Task.CompletedTask;
 
-    private async Task RunAsync(string query, CancellationToken ct)
+    private async Task RunAsync(string query, SearchFilter filter, CancellationToken ct)
     {
         IsSearching = true;
         ErrorMessage = null;
@@ -85,8 +124,20 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
         {
             await Context.Guard.RunAsync(async () =>
             {
-                var titles = Enum.GetValues<SearchKind>().Select(kind => Server.SearchAsync(query, kind, AllLimit, ct)).ToList();
-                var people = Server.SearchPeopleAsync(query, AllLimit, ct);
+                var limit = filter == SearchFilter.All ? AllLimit : KindLimit;
+                var kinds = filter switch
+                {
+                    SearchFilter.All => Enum.GetValues<SearchKind>(),
+                    SearchFilter.Movies => [SearchKind.Movie],
+                    SearchFilter.Shows => [SearchKind.Series],
+                    SearchFilter.Episodes => [SearchKind.Episode],
+                    SearchFilter.Collections => [SearchKind.Collection],
+                    _ => [],
+                };
+                var titles = kinds.Select(kind => Server.SearchAsync(query, kind, limit, ct)).ToList();
+                var people = filter is SearchFilter.All or SearchFilter.People
+                    ? Server.SearchPeopleAsync(query, limit, ct)
+                    : Task.FromResult<IReadOnlyList<Person>>([]);
                 await Task.WhenAll([.. titles, people]);
                 if (ct.IsCancellationRequested) return;
                 Show(titles.SelectMany(t => t.Result).ToList(), people.Result);

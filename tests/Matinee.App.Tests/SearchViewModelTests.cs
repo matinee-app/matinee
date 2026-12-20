@@ -207,4 +207,127 @@ public sealed class SearchViewModelTests : IDisposable
         Assert.Equal("Can't reach Pi.", vm.ErrorMessage);
         Assert.False(vm.NoResults);
     }
+
+    private static SearchChip Chip(SearchViewModel vm, SearchFilter filter) => vm.Chips.Single(c => c.Filter == filter);
+
+    private static async Task Pick(SearchViewModel vm, SearchFilter filter)
+    {
+        Chip(vm, filter).SelectCommand.Execute(null);
+        await vm.SearchSettled();
+    }
+
+    [Fact]
+    public void StartsAtAll()
+    {
+        var vm = Create();
+
+        Assert.Equal(SearchFilter.All, vm.Filter);
+        Assert.Equal(["All", "Movies", "Shows", "Episodes", "People", "Collections"], vm.Chips.Select(c => c.Label));
+        Assert.Equal([SearchFilter.All], vm.Chips.Where(c => c.IsSelected).Select(c => c.Filter));
+    }
+
+    [Theory]
+    [InlineData(SearchFilter.Movies, "SearchAsync(dune, Movie, 100)", "Movies")]
+    [InlineData(SearchFilter.Shows, "SearchAsync(dune, Series, 100)", "Shows")]
+    [InlineData(SearchFilter.Episodes, "SearchAsync(dune, Episode, 100)", "Episodes")]
+    [InlineData(SearchFilter.Collections, "SearchAsync(dune, Collection, 100)", "Collections")]
+    [InlineData(SearchFilter.People, "SearchPeopleAsync(dune, 100)", "People")]
+    public async Task SingleChipAsksForOneKindWithBigCap(SearchFilter filter, string call, string group)
+    {
+        _f.Server.Search = _ =>
+        [
+            ShellFixture.Item("m"), ShellFixture.Item("s", MediaItemKind.Series), ShellFixture.Item("e", MediaItemKind.Episode, seriesId: "s"),
+            ShellFixture.Item("c", MediaItemKind.Collection),
+        ];
+        _f.Server.SearchPeople = _ => [Person("Dune Person")];
+        var vm = Create();
+        vm.Query = "dune";
+        await Settle(vm);
+        var before = _f.Server.Calls.Count;
+
+        await Pick(vm, filter);
+
+        Assert.Equal([call], _f.Server.Calls.Skip(before));
+        Assert.Equal([group], vm.Results.Select(g => g.Title));
+        Assert.Equal([filter], vm.Chips.Where(c => c.IsSelected).Select(c => c.Filter));
+    }
+
+    [Fact]
+    public async Task BackToAllSearchesEveryKind()
+    {
+        var vm = Create();
+        vm.Query = "dune";
+        await Settle(vm);
+        await Pick(vm, SearchFilter.Movies);
+        var before = _f.Server.Calls.Count;
+
+        await Pick(vm, SearchFilter.All);
+
+        Assert.Equal(AllKinds("dune").Order(), _f.Server.Calls.Skip(before).Order());
+    }
+
+    [Fact]
+    public async Task ChipChangeDuringDebounceSearchesOnce()
+    {
+        var vm = Create();
+        vm.Query = "dune";
+        _time.Advance(TimeSpan.FromMilliseconds(100));
+
+        await Pick(vm, SearchFilter.Shows);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await vm.SearchSettled();
+
+        Assert.Equal(["SearchAsync(dune, Series, 100)"], _f.Server.Calls);
+    }
+
+    [Fact]
+    public async Task TypingWithAChipSearchesThatKind()
+    {
+        var vm = Create();
+        await Pick(vm, SearchFilter.Movies);
+
+        vm.Query = "dune";
+        await Settle(vm);
+
+        Assert.Equal(["SearchAsync(dune, Movie, 100)"], _f.Server.Calls);
+    }
+
+    [Fact]
+    public async Task ChipWithShortQueryDoesNotSearch()
+    {
+        var vm = Create();
+
+        await Pick(vm, SearchFilter.Movies);
+
+        Assert.Equal(0, Searches);
+        Assert.Equal(SearchFilter.Movies, vm.Filter);
+    }
+
+    [Fact]
+    public async Task NothingFoundForChip()
+    {
+        _f.Server.Search = _ => [ShellFixture.Item("s", MediaItemKind.Series)];
+        var vm = Create();
+        vm.Query = "dune";
+        await Settle(vm);
+
+        await Pick(vm, SearchFilter.Movies);
+
+        Assert.True(vm.NoResults);
+        Assert.Empty(vm.Results);
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("a", false)]
+    [InlineData(" a ", false)]
+    [InlineData("ab", true)]
+    public void ShowChipsFollowsQueryLength(string query, bool shown)
+    {
+        var vm = Create();
+
+        vm.Query = query;
+
+        Assert.Equal(shown, vm.ShowChips);
+    }
 }
