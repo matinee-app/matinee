@@ -19,7 +19,8 @@ Multi-version items are rare, so when they do turn up the right one should play 
 
 ## Rules
 - Versions are ranked as follows. First come those at or under the cap; above the cap, the smaller the better. Then,
-  with Prefer SDR on, SDR comes before HDR. Then the tallest one. Ties keep the server's order.
+  with Prefer SDR on, SDR comes before HDR. Then, when a cap is set, the tallest one. Ties keep the server's order,
+  so with the defaults the server's first still plays.
 - The resolution bucket is by width, the same as the version label: ≥3200 is 4K, ≥1800 is 1080p, ≥1200 is 720p,
   otherwise by height. So a 1920×800 scope file counts as 1080p.
 - When a version's size is unknown, it counts as fitting the cap. When its range is unknown, empty or "Unknown", it
