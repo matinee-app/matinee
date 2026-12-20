@@ -150,6 +150,8 @@ internal sealed class SettingsFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? IntroKeywords { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? OutroKeywords { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AutoSkipMode? AutoSkip { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Playback.MaxResolution? MaxResolution { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? PreferSdr { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AutomaticUpdateChecks { get; set; }
 
     /// <summary>Sparse: a member equal to its default is left out (null, not written), so the file pins only what the
@@ -172,6 +174,8 @@ internal sealed class SettingsFile
             IntroKeywords = s.IntroKeywords.SequenceEqual(d.IntroKeywords) ? null : [.. s.IntroKeywords],
             OutroKeywords = s.OutroKeywords.SequenceEqual(d.OutroKeywords) ? null : [.. s.OutroKeywords],
             AutoSkip = s.AutoSkip == d.AutoSkip ? null : s.AutoSkip,
+            MaxResolution = s.MaxResolution == d.MaxResolution ? null : s.MaxResolution,
+            PreferSdr = s.PreferSdr == d.PreferSdr ? null : s.PreferSdr,
             AutomaticUpdateChecks = s.AutomaticUpdateChecks, // its default is null (not picked yet)
         };
     }
@@ -198,6 +202,8 @@ internal sealed class SettingsFile
             IntroKeywords = IntroKeywords is null ? d.IntroKeywords : Segments.ChapterKeywords.Normalize(IntroKeywords),
             OutroKeywords = OutroKeywords is null ? d.OutroKeywords : Segments.ChapterKeywords.Normalize(OutroKeywords),
             AutoSkip = AutoSkip is { } skip && Enum.IsDefined(skip) ? skip : d.AutoSkip,
+            MaxResolution = MaxResolution is { } max && Enum.IsDefined(max) ? max : d.MaxResolution,
+            PreferSdr = PreferSdr ?? d.PreferSdr,
             AutomaticUpdateChecks = AutomaticUpdateChecks,
         };
     }

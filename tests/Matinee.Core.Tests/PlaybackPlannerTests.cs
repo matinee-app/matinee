@@ -123,4 +123,41 @@ public sealed class PlaybackPlannerTests : IDisposable
 
         Assert.Equal(new TrackSelection(2, 3), request.Tracks);
     }
+
+    private static PlaybackSource Version(string id, int width, int height, string range, string? name = null) =>
+        Source with { MediaSourceId = id, Version = new MediaVersion(name, width, height, "hevc", range, null, "mkv") };
+
+    [Fact]
+    public async Task PlanAsyncPlaysThePreferredVersion()
+    {
+        _server.Versions = _ => [Version("4k", 3840, 2160, "HDR10"), Version("hd", 1920, 1080, "SDR")];
+        var preference = new VersionPreference(MaxResolution.FullHd, false);
+        var planner = new PlaybackPlanner(_server, _memory, () => _defaults, () => preference);
+
+        Assert.Equal("hd", (await planner.PlanAsync(Movie(), ResumeChoice.Resume, CancellationToken.None)).Source.MediaSourceId);
+
+        preference = VersionPreference.None;
+        Assert.Equal("4k", (await planner.PlanAsync(Movie(), ResumeChoice.Resume, CancellationToken.None)).Source.MediaSourceId);
+    }
+
+    [Fact]
+    public async Task PlanAsyncHintBeatsThePreference()
+    {
+        _server.Versions = _ => [Version("4k", 3840, 2160, "HDR10", "4K Remux"), Version("hd", 1920, 1080, "SDR")];
+        var planner = new PlaybackPlanner(_server, _memory, () => _defaults, () => new VersionPreference(MaxResolution.FullHd, false));
+
+        var request = await planner.PlanAsync(Episode(), ResumeChoice.Resume, CancellationToken.None,
+            like: Version("prev", 3840, 2160, "HDR10", "4K Remux"));
+
+        Assert.Equal("4k", request.Source.MediaSourceId);
+    }
+
+    [Fact]
+    public void PreferredUsesTheCurrentPreference()
+    {
+        var planner = new PlaybackPlanner(_server, _memory, () => _defaults, () => new VersionPreference(MaxResolution.Any, true));
+
+        Assert.Equal("hd", planner.Preferred([Version("4k", 3840, 2160, "DOVI"), Version("hd", 1920, 1080, "SDR")]).MediaSourceId);
+        Assert.Equal("4k", Planner().Preferred([Version("4k", 3840, 2160, "DOVI"), Version("hd", 1920, 1080, "SDR")]).MediaSourceId);
+    }
 }

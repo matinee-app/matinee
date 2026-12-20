@@ -101,14 +101,12 @@ public static class Labels
             FileSize(version.Size),
         }.Where(p => !string.IsNullOrEmpty(p)));
 
-    // By width first, so wide (scope) frames still read as the resolution people know them by.
-    private static string? Resolution(int? width, int? height) => (width, height) switch
+    // By width first (MediaVersions.NominalHeight), so wide (scope) frames still read as the resolution people know them by.
+    private static string? Resolution(int? width, int? height) => Matinee.Core.Playback.MediaVersions.NominalHeight(width, height) switch
     {
-        ( >= 3200, _) => "4K",
-        ( >= 1800, _) => "1080p",
-        ( >= 1200, _) => "720p",
-        (_, { } h and > 0) => $"{h}p",
-        _ => null,
+        2160 => "4K",
+        { } h => $"{h}p",
+        null => null,
     };
 
     internal static string? DynamicRange(string? range) => range switch
@@ -172,6 +170,18 @@ public static class Labels
 
     /// <summary>For XAML: an auto-skip mode's label.</summary>
     public static Avalonia.Data.Converters.FuncValueConverter<Core.Settings.AutoSkipMode, string> AutoSkipModeLabel { get; } = new(AutoSkipMode);
+
+    /// <summary>"Any", "4K", "1080p", "720p".</summary>
+    public static string MaxResolution(Core.Playback.MaxResolution max) => max switch
+    {
+        Core.Playback.MaxResolution.Uhd => "4K",
+        Core.Playback.MaxResolution.FullHd => "1080p",
+        Core.Playback.MaxResolution.Hd => "720p",
+        _ => "Any",
+    };
+
+    /// <summary>For XAML: a highest-resolution choice's label.</summary>
+    public static Avalonia.Data.Converters.FuncValueConverter<Core.Playback.MaxResolution, string> MaxResolutionLabel { get; } = new(MaxResolution);
 
     /// <summary>Watched fraction for a progress bar, or null when there's no resume point or runtime.</summary>
     public static double? Progress(MediaItem item) =>

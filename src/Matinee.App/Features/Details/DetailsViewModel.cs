@@ -393,10 +393,11 @@ public sealed partial class DetailsViewModel : ServerPageViewModel
         foreach (var name in new[] { nameof(Title), nameof(Subtitle), nameof(SeriesName), nameof(SeasonLabel), nameof(EpisodeCode),
                      nameof(HasEpisodeCode), nameof(SeasonRowTitle), nameof(HasSeriesLink), nameof(HasSeasonLink), nameof(PlainSubtitle) })
             OnPropertyChanged(name);
-        // A reload (coming back from the player, say) keeps the version the user chose while the server still lists it.
+        // A reload (coming back from the player, say) keeps the version the user chose while the server still lists it;
+        // otherwise the one their version preference picks.
         var playable = details.Playable;
         var chosen = _source is { } previous ? playable.FirstOrDefault(s => s.MediaSourceId == previous.MediaSourceId) : null;
-        _source = chosen ?? (playable.Count > 0 ? playable[0] : null);
+        _source = chosen ?? (playable.Count > 0 ? Context.Planner.Preferred(playable) : null);
         FillVersions(playable);
         OnPropertyChanged(nameof(Backdrop));
         Meta = MetaLine(details, _source);

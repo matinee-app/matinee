@@ -570,7 +570,7 @@ public sealed class AppServices
         var serverKey = signedIn.Images.CacheKey;
         var trackMemory = signedIn.TrackMemory;
         var settings = Settings; // the whole video stays with the profile it started in
-        var planner = new PlaybackPlanner(server, trackMemory, () => settings.Load().DefaultTracks);
+        var planner = new PlaybackPlanner(server, trackMemory, () => settings.Load().DefaultTracks, () => settings.Load().Versions);
         var player = new PlayerViewModel(request,
             p => new PlaybackSession(p, server, planner, trackMemory, settings.Load, Time),
             settings, Time)
@@ -653,7 +653,7 @@ public sealed class AppServices
             server,
             account.ServerName,
             Guard,
-            new PlaybackPlanner(server, signedIn.TrackMemory, () => settings.Load().DefaultTracks),
+            new PlaybackPlanner(server, signedIn.TrackMemory, () => settings.Load().DefaultTracks, () => settings.Load().Versions),
             Launcher,
             signedIn.TrackMemory,
             settings,

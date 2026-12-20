@@ -620,4 +620,15 @@ public sealed class DetailsViewModelTests : IDisposable
 
         Assert.Equal(["b", "c", "d"], vm.SeasonEpisodes.Select(c => c.Item.Id));
     }
+
+    [Fact]
+    public async Task DefaultVersionFollowsThePreference()
+    {
+        await _f.Settings.SaveAsync(Core.Settings.AppSettings.Default with { PreferSdr = true }, CancellationToken.None);
+
+        var vm = await LoadedWithVersions(Movie());
+
+        Assert.Equal("ms-hd", vm.SelectedVersion?.Source.MediaSourceId);
+        Assert.Equal(["Remux · 4K · HDR10 · HEVC · 58.2 GB", "1080p · H.264 · 9.8 GB"], vm.Versions.Select(v => v.Label));
+    }
 }
