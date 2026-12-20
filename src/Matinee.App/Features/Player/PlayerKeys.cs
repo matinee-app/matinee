@@ -20,6 +20,8 @@ public enum PlayerCommand
     CycleSubtitles, CycleAudio, ShowKeyHelp,
     /// <summary>Show or hide the playback info overlay (codecs, decoder, dropped frames).</summary>
     ToggleInfo,
+    /// <summary>A playback speed step down or up (<see cref="Core.Playback.PlaybackSpeed"/>), or back to normal.</summary>
+    SpeedDown, SpeedUp, SpeedReset,
 }
 
 /// <summary>One key of the player's map.</summary>
@@ -31,7 +33,8 @@ public sealed record PlayerKeyHelp(string Keys, string Action);
 /// <summary>The player's keyboard map, as a table (<see cref="Bindings"/>) that <see cref="Map"/> looks keys up in and
 /// <see cref="Help"/> describes. Keys with modifiers are left alone (Alt+Tab, Ctrl+…) unless the table lists them:
 /// Alt+Left, which is "back" everywhere in the app and closes the player, Ctrl+Z / Ctrl+X, the audio delay, Shift+N, the
-/// next episode, and Shift+/ (?), the key help. The media keys: play/pause, next track (next episode), stop, and
+/// next episode, and Shift+/ (?), the key help. "?", "[" and "]" also match by the typed symbol, for layouts that type
+/// them with other keys (AltGr reports Ctrl+Alt). The media keys: play/pause, next track (next episode), stop, and
 /// previous track (restart this video; the player has no previous episode).
 /// To add a key, add a row here and, ideally, a line to <see cref="Descriptions"/>; the help picks it up either way.</summary>
 public static class PlayerKeys
@@ -61,6 +64,9 @@ public static class PlayerKeys
             new(Key.Up, none, PlayerCommand.VolumeUp),
             new(Key.Down, none, PlayerCommand.VolumeDown),
             new(Key.M, none, PlayerCommand.ToggleMute),
+            new(Key.OemOpenBrackets, none, PlayerCommand.SpeedDown),
+            new(Key.OemCloseBrackets, none, PlayerCommand.SpeedUp),
+            new(Key.Back, none, PlayerCommand.SpeedReset),
             new(Key.S, none, PlayerCommand.CycleSubtitles),
             new(Key.A, none, PlayerCommand.CycleAudio),
             new(Key.Z, none, PlayerCommand.SubtitleDelayDown),
@@ -84,12 +90,17 @@ public static class PlayerKeys
     private static readonly Dictionary<(Key, KeyModifiers), PlayerCommand> ByKey =
         Bindings.ToDictionary(b => (b.Key, b.Modifiers), b => b.Command);
 
-    /// <param name="symbol">The text the key types, when known (<c>KeyEventArgs.KeySymbol</c>): "?" opens the key help on
-    /// layouts where it isn't Shift+/.</param>
+    /// <param name="symbol">The text the key types, when known (<c>KeyEventArgs.KeySymbol</c>): "?", "[" and "]" work on
+    /// layouts where they aren't Shift+/ and the bracket keys.</param>
     public static PlayerCommand? Map(Key key, KeyModifiers modifiers, string? symbol = null) =>
         ByKey.TryGetValue((key, modifiers), out var command) ? command
-        : symbol == "?" ? PlayerCommand.ShowKeyHelp
-        : null;
+        : symbol switch
+        {
+            "?" => PlayerCommand.ShowKeyHelp,
+            "[" => PlayerCommand.SpeedDown,
+            "]" => PlayerCommand.SpeedUp,
+            _ => null,
+        };
 
     /// <summary>The keyboard's media keys, which Windows' media controls may also deliver (see <see cref="MediaCommandGate"/>).</summary>
     public static bool IsMediaKey(Key key) =>
@@ -116,6 +127,9 @@ public static class PlayerKeys
         [PlayerCommand.VolumeUp] = "Volume up",
         [PlayerCommand.VolumeDown] = "Volume down",
         [PlayerCommand.ToggleMute] = "Mute",
+        [PlayerCommand.SpeedDown] = "Slower",
+        [PlayerCommand.SpeedUp] = "Faster",
+        [PlayerCommand.SpeedReset] = "Normal speed",
         [PlayerCommand.CycleSubtitles] = "Next subtitle track",
         [PlayerCommand.CycleAudio] = "Next audio track",
         [PlayerCommand.SubtitleDelayDown] = "Subtitle delay −100 ms",
@@ -192,6 +206,9 @@ public static class PlayerKeys
             Key.MediaPreviousTrack => "Media previous",
             Key.MediaStop => "Media stop",
             Key.OemQuestion => "/",
+            Key.OemOpenBrackets => "[",
+            Key.OemCloseBrackets => "]",
+            Key.Back => "Backspace",
             _ => key.ToString(),
         };
         var prefix = new StringBuilder();
