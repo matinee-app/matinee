@@ -29,6 +29,14 @@ public sealed class HomeLayoutTests
     }
 
     [Fact]
+    public void PlaylistsGetNoRows()
+    {
+        var available = HomeLayout.Available([new("p", "Playlists", LibraryKind.Playlists), Movies]);
+
+        Assert.Equal(["next-up", "continue-watching", "latest:m", "favorites:m"], available.Select(r => r.Id));
+    }
+
+    [Fact]
     public void NoSavedChoicesGivesDefault()
     {
         var available = HomeLayout.Available([Movies]);

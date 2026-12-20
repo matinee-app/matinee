@@ -33,7 +33,8 @@ public static class HomeLayout
     public static string FavoritesId(string libraryId) => "favorites:" + libraryId;
 
     /// <summary>Every row this server can show, in default order: Next Up, Continue Watching, then each library in
-    /// server order with its Recently added row (shown) and its Favorites row (hidden). Collections get none.</summary>
+    /// server order with its Recently added row (shown) and its Favorites row (hidden). Collections and playlists get
+    /// none.</summary>
     public static IReadOnlyList<HomeRowSpec> Available(IReadOnlyList<MediaLibrary> libraries)
     {
         List<HomeRowSpec> rows =
@@ -41,7 +42,8 @@ public static class HomeLayout
             new(NextUpId, HomeRowKind.NextUp, null, true),
             new(ContinueWatchingId, HomeRowKind.ContinueWatching, null, true),
         ];
-        foreach (var library in libraries.Where(l => l.Kind != LibraryKind.Collections))
+        // Collections and playlists get no rows: a request at every start for little use.
+        foreach (var library in libraries.Where(l => l.Kind is not (LibraryKind.Collections or LibraryKind.Playlists)))
         {
             rows.Add(new(LatestId(library.Id), HomeRowKind.Latest, library, true));
             rows.Add(new(FavoritesId(library.Id), HomeRowKind.Favorites, library, false));
