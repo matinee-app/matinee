@@ -244,6 +244,9 @@ public sealed partial class PlayerViewModel : ObservableObject
             case PlayerCommand.CycleSubtitles: CycleSubtitles(); break;
             case PlayerCommand.CycleAudio: CycleAudio(); break;
             case PlayerCommand.ShowKeyHelp: ToggleKeyHelp(); break;
+            case PlayerCommand.SpeedDown: StepSpeed(-1); break;
+            case PlayerCommand.SpeedUp: StepSpeed(1); break;
+            case PlayerCommand.SpeedReset: ResetSpeed(); break;
         }
     }
 
@@ -415,6 +418,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             IsPaused = state.IsPaused;
             Volume = state.Volume;
             IsMuted = state.IsMuted;
+            SyncSpeed(state);
             UpdateKeepAwake();
             TryStartPreviews();
         }

@@ -25,7 +25,7 @@ public class PlaybackInfoTests
     {
         var lines = Lines(Hevc4K);
 
-        Assert.Equal(["Source", "Container", "Video", "HDR", "Decoder", "Frames", "Audio", "Bitrate", "Cache"], lines.Keys);
+        Assert.Equal(["Source", "Container", "Video", "HDR", "Decoder", "Frames", "Audio", "Bitrate", "Cache", "Speed"], lines.Keys);
         Assert.Equal("MKV", lines["Container"]);
         Assert.Equal("HEVC · 3840×2160 · 23.976 fps", lines["Video"]);
         Assert.Equal("HDR (PQ)", lines["HDR"]);
@@ -33,6 +33,13 @@ public class PlaybackInfoTests
         Assert.Equal("3 dropped · 1 dropped by decoder · 7 delayed", lines["Frames"]);
         Assert.Equal("E-AC-3 · 5.1 · 6 ch", lines["Audio"]);
         Assert.Equal("Video 18.2 Mbps · Audio 640 kbps", lines["Bitrate"]);
+    }
+
+    [Fact]
+    public void SpeedRowShowsTheLabel()
+    {
+        Assert.Equal("1×", Lines(Hevc4K)["Speed"]);
+        Assert.Equal("1.5×", Lines(Hevc4K, PlayerState.Initial with { Speed = 1.5 })["Speed"]);
     }
 
     [Theory]
