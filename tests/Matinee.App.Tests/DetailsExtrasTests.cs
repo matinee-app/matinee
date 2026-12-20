@@ -91,6 +91,27 @@ public sealed class DetailsExtrasTests : IDisposable
     }
 
     [Fact]
+    public async Task EachPersonsPageRemembersItsOwnSort()
+    {
+        _f.Server.PersonPage = (_, _, _, _) => new([ShellFixture.Item("movie-2")], 1);
+        await _f.Context.Grids.SaveQuery("person", LibraryQuery.Default with { UnwatchedOnly = true }); // the old shared choice
+        var shell = new ShellViewModel(Context);
+
+        shell.OpenPerson(Emily);
+        var emily = Assert.IsType<LibraryViewModel>(shell.Pages.Current);
+        Assert.True(emily.UnwatchedOnly); // a person without a choice of their own starts from the shared one
+        emily.Sort = LibrarySort.Runtime;
+        shell.OpenPerson(John);
+        var john = Assert.IsType<LibraryViewModel>(shell.Pages.Current);
+        shell.OpenPerson(Emily);
+        var again = Assert.IsType<LibraryViewModel>(shell.Pages.Current);
+
+        Assert.Equal((LibrarySort.Name, true), (john.Sort, john.UnwatchedOnly));
+        Assert.Equal(LibrarySort.Runtime, again.Sort);
+        Assert.Equal(LibrarySort.Runtime, _f.Context.Grids.QueryFor("person:p-emily").Sort);
+    }
+
+    [Fact]
     public async Task TaglineAndFactsAreShown()
     {
         var (page, _) = await Load(Movie());

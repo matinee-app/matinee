@@ -41,8 +41,8 @@ public sealed record LibraryQuery(LibrarySort Sort, bool Descending, bool Unwatc
     /// <summary>A genre, rating or year is chosen (the flyout's filters; the toolbar toggles aren't counted).</summary>
     public bool HasFilters => FilterCount > 0;
 
-    /// <summary>How many flyout values are chosen, for the Filter button's badge.</summary>
-    public int FilterCount => Genres.Count + OfficialRatings.Count + (Years is null ? 0 : 1);
+    /// <summary>How many flyout entries are chosen, for the Filter button's badge (a rating's country variants count once).</summary>
+    public int FilterCount => Genres.Count + OfficialRatingGroups.Group(OfficialRatings).Count + (Years is null ? 0 : 1);
 
     /// <summary>The same sort and toolbar toggles, no genre, rating or year.</summary>
     public LibraryQuery WithoutFilters() => this with { Genres = [], OfficialRatings = [], Years = null };
