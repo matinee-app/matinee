@@ -206,6 +206,28 @@ public sealed class ProfileStore(string dataDirectory)
         return removed;
     }
 
+    /// <summary>Removes the account from the profile and returns it (so the caller can forget its token and folder); null,
+    /// with nothing written, when the profile or the account in it isn't there. Other profiles are never changed, and the
+    /// profile's last account is cleared when it was this one.</summary>
+    public async Task<ServerAccount?> RemoveAccountAsync(string profileId, string accountId, CancellationToken ct)
+    {
+        ServerAccount? removed = null;
+        await UpdateAsync(file =>
+        {
+            if (FindProfile(file, profileId) is not { } p) return false;
+            var profile = UsableProfile(file.Profiles![p])!;
+            var accounts = profile.Accounts ?? [];
+            var a = accounts.FindIndex(e => UsableAccount(e)?.Id == accountId);
+            if (a < 0) return false;
+            removed = UsableAccount(accounts[a]);
+            accounts.RemoveAt(a);
+            if (profile.LastAccountId == accountId) profile.LastAccountId = null;
+            file.Profiles[p] = Serialize(profile, ProfilesJsonContext.Default.ProfileFile);
+            return true;
+        }, ct).ConfigureAwait(false);
+        return removed;
+    }
+
     /// <summary>Makes the profile the one the next start opens; nothing is written for an unknown id.</summary>
     public Task SetLastProfileAsync(string profileId, CancellationToken ct) =>
         UpdateAsync(file =>

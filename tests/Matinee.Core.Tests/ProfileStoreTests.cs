@@ -103,6 +103,88 @@ public sealed class ProfileStoreTests : IDisposable
     private static string[] Order(ProfileStore store) =>
         [.. store.Load().Profiles[0].ByRecency().Select(a => a.Id)];
 
+    // Removing one account
+
+    private static readonly string OtherProfileId = Guid.NewGuid().ToString("N");
+
+    private static string TwoProfileFile() => $$"""
+        {
+          "version": 1,
+          "lastProfileId": "{{ProfileId}}",
+          "profiles": [
+            { "id": "{{ProfileId}}", "name": "Mate", "lastAccountId": "{{IdA}}", "futureProfile": true,
+              "accounts": [ {{AccountJson(IdA, null)}}, {{AccountJson(IdB, null).Replace("\"deviceId\"", "\"futureAccount\": 7, \"deviceId\"", StringComparison.Ordinal)}} ] },
+            { "id": "{{OtherProfileId}}", "name": "Jill", "accounts": [ {{AccountJson(IdC, null)}} ] }
+          ]
+        }
+        """;
+
+    [Fact]
+    public async Task RemovingAnAccountTakesItOutOfItsProfileOnly()
+    {
+        WriteFile(TwoProfileFile());
+        var store = new ProfileStore(_dir);
+
+        var removed = await store.RemoveAccountAsync(ProfileId, IdB, CancellationToken.None);
+
+        Assert.Equal(IdB, removed?.Id);
+        var profiles = store.Load().Profiles;
+        Assert.Equal([IdA], profiles.Single(p => p.Id == ProfileId).Accounts.Select(a => a.Id));
+        Assert.Equal([IdC], profiles.Single(p => p.Id == OtherProfileId).Accounts.Select(a => a.Id));
+        Assert.Equal(IdA, profiles.Single(p => p.Id == ProfileId).LastAccountId);
+    }
+
+    [Fact]
+    public async Task RemovingAnAccountFromAnotherProfileFindsNothing()
+    {
+        WriteFile(TwoProfileFile());
+        var before = File.ReadAllBytes(FilePath);
+
+        Assert.Null(await new ProfileStore(_dir).RemoveAccountAsync(OtherProfileId, IdA, CancellationToken.None));
+        Assert.Equal(before, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public async Task RemovingTheLastUsedAccountClearsTheProfilesLastAccount()
+    {
+        WriteFile(TwoProfileFile());
+        var store = new ProfileStore(_dir);
+
+        await store.RemoveAccountAsync(ProfileId, IdA, CancellationToken.None);
+
+        var mate = store.Load().Profiles.Single(p => p.Id == ProfileId);
+        Assert.Null(mate.LastAccountId);
+        Assert.Equal([IdB], mate.Accounts.Select(a => a.Id));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RemovingAnUnknownAccountWritesNothing(bool unknownProfile)
+    {
+        WriteFile(TwoProfileFile());
+        var before = File.ReadAllBytes(FilePath);
+
+        var removed = await new ProfileStore(_dir).RemoveAccountAsync(
+            unknownProfile ? Guid.NewGuid().ToString("N") : ProfileId, unknownProfile ? IdA : Guid.NewGuid().ToString("N"),
+            CancellationToken.None);
+
+        Assert.Null(removed);
+        Assert.Equal(before, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public async Task RemovingAnAccountKeepsUnknownMembers()
+    {
+        WriteFile(TwoProfileFile());
+
+        await new ProfileStore(_dir).RemoveAccountAsync(ProfileId, IdA, CancellationToken.None);
+
+        var text = File.ReadAllText(FilePath);
+        Assert.Contains("\"futureProfile\": true", text);
+        Assert.Contains("\"futureAccount\": 7", text);
+    }
+
     [Fact]
     public void ByRecencyPutsNewestFirstThenLastAccountThenFileOrder()
     {
