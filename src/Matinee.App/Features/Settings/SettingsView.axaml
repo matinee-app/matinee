@@ -4,6 +4,7 @@
              xmlns:fmt="using:Matinee.App.Formatting"
              xmlns:core="using:Matinee.Core"
              xmlns:settings="using:Matinee.Core.Settings"
+             xmlns:playback="using:Matinee.Core.Playback"
              x:Class="Matinee.App.Features.Settings.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <UserControl.Styles>
@@ -135,6 +136,26 @@
                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
                   <TextBlock Text="Play the next episode automatically" VerticalAlignment="Center" />
                   <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoplayNext}" OnContent="" OffContent="" />
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Highest resolution" />
+                    <TextBlock Classes="caption" Text="Plays the version that fits when an item has several." />
+                  </StackPanel>
+                  <ComboBox x:Name="MaxResolutionBox" Grid.Column="1" Width="140" ItemsSource="{Binding MaxResolutions}" SelectedItem="{Binding MaxResolution}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="playback:MaxResolution">
+                        <TextBlock Text="{Binding Converter={x:Static fmt:Labels.MaxResolutionLabel}}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Prefer SDR over HDR" />
+                    <TextBlock Classes="caption" Text="For screens or PCs that can't show HDR." />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding PreferSdr}" OnContent="" OffContent="" />
                 </Grid>
                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
                   <StackPanel VerticalAlignment="Center" Spacing="2">

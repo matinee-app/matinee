@@ -171,6 +171,18 @@ public static class Labels
     /// <summary>For XAML: an auto-skip mode's label.</summary>
     public static Avalonia.Data.Converters.FuncValueConverter<Core.Settings.AutoSkipMode, string> AutoSkipModeLabel { get; } = new(AutoSkipMode);
 
+    /// <summary>"Any", "4K", "1080p", "720p".</summary>
+    public static string MaxResolution(Core.Playback.MaxResolution max) => max switch
+    {
+        Core.Playback.MaxResolution.Uhd => "4K",
+        Core.Playback.MaxResolution.FullHd => "1080p",
+        Core.Playback.MaxResolution.Hd => "720p",
+        _ => "Any",
+    };
+
+    /// <summary>For XAML: a highest-resolution choice's label.</summary>
+    public static Avalonia.Data.Converters.FuncValueConverter<Core.Playback.MaxResolution, string> MaxResolutionLabel { get; } = new(MaxResolution);
+
     /// <summary>Watched fraction for a progress bar, or null when there's no resume point or runtime.</summary>
     public static double? Progress(MediaItem item) =>
         item is { ResumePosition: { } resume, Runtime: { } runtime } && resume > TimeSpan.Zero && runtime > TimeSpan.Zero

@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Matinee.App.Features.Settings;
 using Matinee.App.Formatting;
 using Matinee.Core;
+using Matinee.Core.Playback;
 using Matinee.Core.Segments;
 using Matinee.Core.Settings;
 
@@ -496,5 +497,20 @@ public sealed class SettingsPageTests : IDisposable
         Assert.Equal(AutoSkipMode.IntroAndCredits, (await Saved(page)).AutoSkip);
         Assert.Equal("Intro and credits", Labels.AutoSkipMode(AutoSkipMode.IntroAndCredits));
         Assert.Equal("Off", Labels.AutoSkipMode(AutoSkipMode.Off));
+    }
+
+    [Fact]
+    public async Task VersionPreferenceLoadsAndSaves()
+    {
+        await _f.Settings.SaveAsync(AppSettings.Default with { MaxResolution = MaxResolution.FullHd, PreferSdr = true }, CancellationToken.None);
+        var page = await Loaded();
+        Assert.Equal((MaxResolution.FullHd, true), (page.MaxResolution, page.PreferSdr));
+        Assert.Equal([MaxResolution.Any, MaxResolution.Uhd, MaxResolution.FullHd, MaxResolution.Hd], page.MaxResolutions);
+
+        page.MaxResolution = MaxResolution.Hd;
+        page.PreferSdr = false;
+
+        Assert.Equal(new VersionPreference(MaxResolution.Hd, false), (await Saved(page)).Versions);
+        Assert.Equal(["Any", "4K", "1080p", "720p"], page.MaxResolutions.Select(Labels.MaxResolution));
     }
 }
