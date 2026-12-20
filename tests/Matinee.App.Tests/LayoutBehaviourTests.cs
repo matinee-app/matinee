@@ -335,7 +335,7 @@ public sealed class LayoutBehaviourTests : IDisposable
             page.Category = category;
             Dispatcher.UIThread.RunJobs();
             var rows = view.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("settingRow") && g.IsEffectivelyVisible).ToList();
-            if (category is not SettingsCategory.Accounts) Assert.NotEmpty(rows);
+            if (category is not (SettingsCategory.Accounts or SettingsCategory.Home)) Assert.NotEmpty(rows); // lists, not setting rows
             foreach (var row in rows) yield return row;
         }
     }

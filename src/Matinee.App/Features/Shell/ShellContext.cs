@@ -32,7 +32,8 @@ public sealed record ShellContext(
     Func<Uri, bool>? OpenUrl = null,
     Profiles.IProfiles? Profiles = null,
     RecentSearchStore? RecentSearches = null,
-    Func<string, string, string, Task<string?>>? Prompt = null);
+    Func<string, string, string, Task<string?>>? Prompt = null,
+    HomeLayoutStore? HomeLayout = null);
 
 /// <summary>A page that talks to the server: 401s go through the session guard, and network failures read
 /// "Can't reach {server}." above Retry.</summary>

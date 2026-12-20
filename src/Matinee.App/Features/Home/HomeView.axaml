@@ -6,44 +6,40 @@
              x:DataType="vm:HomeViewModel">
   <Grid>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="32" Margin="40,32,0,40">
-        <StackPanel Spacing="12" IsVisible="{Binding HasNextUp}">
-          <TextBlock Classes="title" Text="Next Up" />
-          <cards:CardRow ItemsSource="{Binding NextUp}" ItemWidth="320" ImageHeight="180">
-            <cards:CardRow.ItemTemplate>
-              <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:LandscapeCard /></DataTemplate>
-            </cards:CardRow.ItemTemplate>
-          </cards:CardRow>
-        </StackPanel>
-
-        <StackPanel Spacing="12" IsVisible="{Binding HasContinueWatching}">
-          <TextBlock Classes="title" Text="Continue Watching" />
-          <cards:CardRow ItemsSource="{Binding ContinueWatching}" ItemWidth="320" ImageHeight="180">
-            <cards:CardRow.ItemTemplate>
-              <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:LandscapeCard /></DataTemplate>
-            </cards:CardRow.ItemTemplate>
-          </cards:CardRow>
-        </StackPanel>
-
-        <ItemsControl ItemsSource="{Binding RecentlyAdded}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Spacing="32" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:HomeRow">
-              <StackPanel Spacing="12">
-                <TextBlock Classes="title" Text="{Binding Title}" />
-                <cards:CardRow ItemsSource="{Binding Items}" ItemWidth="150" ImageHeight="225">
-                  <cards:CardRow.ItemTemplate>
-                    <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:PosterCard /></DataTemplate>
-                  </cards:CardRow.ItemTemplate>
-                </cards:CardRow>
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
+      <ItemsControl Margin="40,32,0,40" ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="32" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:HomeRow">
+            <StackPanel Spacing="12">
+              <!-- Transparent so a right-click anywhere on the title opens its menu. -->
+              <TextBlock Classes="title" Text="{Binding Title}" Background="Transparent" HorizontalAlignment="Left">
+                <TextBlock.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Hide this row" CommandParameter="{Binding}"
+                              Command="{Binding $parent[UserControl].((vm:HomeViewModel)DataContext).HideRowCommand}" />
+                  </ContextMenu>
+                </TextBlock.ContextMenu>
+              </TextBlock>
+              <cards:CardRow IsVisible="{Binding IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="320" ImageHeight="180">
+                <cards:CardRow.ItemTemplate>
+                  <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:LandscapeCard /></DataTemplate>
+                </cards:CardRow.ItemTemplate>
+              </cards:CardRow>
+              <cards:CardRow IsVisible="{Binding !IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="150" ImageHeight="225">
+                <cards:CardRow.ItemTemplate>
+                  <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:PosterCard /></DataTemplate>
+                </cards:CardRow.ItemTemplate>
+              </cards:CardRow>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </ScrollViewer>
+
+    <TextBlock Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}"
+               Text="Nothing on Home. Choose rows in Settings › Home." />
 
     <!-- Load failure: inline message with Retry. -->
     <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center"

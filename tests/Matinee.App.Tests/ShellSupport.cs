@@ -59,7 +59,8 @@ public sealed class ShellFixture : IDisposable
             {
                 Prompts.Add(title);
                 return Task.FromResult(PromptAnswer);
-            });
+            },
+            HomeLayout: new HomeLayoutStore(_dir.Path));
     }
 
     /// <summary>What the name prompt answers (null: cancelled), and the titles it was asked with.</summary>
@@ -78,6 +79,7 @@ public sealed class ShellFixture : IDisposable
     {
         Context.Grids.Flush(TimeSpan.FromSeconds(5)); // a queued grid write must not hold a file in the folder
         Context.RecentSearches?.Flush(TimeSpan.FromSeconds(5));
+        Context.HomeLayout?.Flush(TimeSpan.FromSeconds(5));
         _dir.Dispose();
     }
 }

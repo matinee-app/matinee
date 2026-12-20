@@ -29,14 +29,19 @@ public sealed partial class SettingsViewModel : PageViewModel
     private static readonly LanguageOption FileDefault = new(null, "File default");
     private static readonly LanguageOption NoLanguage = new(null, "None");
 
-    public SettingsViewModel(ShellContext context, SettingsMemory? memory = null)
+    /// <param name="libraries">The server's libraries for Settings › Home: the shell's cached list (the one Home uses);
+    /// the server's own list when null.</param>
+    public SettingsViewModel(ShellContext context, SettingsMemory? memory = null,
+        Func<CancellationToken, Task<IReadOnlyList<MediaLibrary>>>? libraries = null)
     {
         this.context = context;
         _memory = memory;
+        _libraries = libraries ?? context.Server.GetLibrariesAsync;
         Categories =
         [
             new(SettingsCategory.Playback, "Playback", PersonalHeading, isPersonal: true),
             new(SettingsCategory.AudioAndSubtitles, "Audio & subtitles", null, isPersonal: true),
+            new(SettingsCategory.Home, "Home", null, isPersonal: true),
             new(SettingsCategory.Accounts, "Accounts", null, isPersonal: true),
             new(SettingsCategory.Player, "Player", ApplicationHeading, isPersonal: false),
             new(SettingsCategory.NetworkAndStorage, "Network & storage", null, isPersonal: false),
@@ -45,6 +50,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         Category = memory?.Category ?? SettingsCategory.Playback;
         Categories.Single(c => c.Category == Category).IsSelected = true;
         UpdatePageNote();
+        LoadHomeIfShown();
         if (context.Accounts is not { } accounts) return;
         _accounts = accounts;
         accounts.PropertyChanged += OnAccountsChanged;
@@ -52,6 +58,20 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 
     private readonly SettingsMemory? _memory;
+    private readonly Func<CancellationToken, Task<IReadOnlyList<MediaLibrary>>> _libraries;
+
+    /// <summary>Settings › Home, for the signed-in account; its rows load the first time the category shows.</summary>
+    public HomeLayoutSettings HomeLayout => field ??= new HomeLayoutSettings(context.HomeLayout, _libraries,
+        context.ServerName, context.Accounts?.Current?.UserName);
+
+    private bool _homeLoaded;
+
+    private void LoadHomeIfShown()
+    {
+        if (Category != SettingsCategory.Home || _homeLoaded) return;
+        _homeLoaded = true;
+        HomeLayout.LoadCommand.Execute(null);
+    }
 
     private const string PersonalHeading = "Personal settings", ApplicationHeading = "Application settings";
 
@@ -75,6 +95,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         foreach (var item in Categories) item.IsSelected = item.Category == value;
         if (_memory is not null) _memory.Category = value;
         UpdatePageNote();
+        LoadHomeIfShown();
     }
 
     [RelayCommand]
@@ -355,7 +376,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
 /// <summary>The groups of settings, each its own page: first the personal ones (the profile in use keeps its own), then
 /// the application's (shared by everyone on the PC).</summary>
-public enum SettingsCategory { Playback, AudioAndSubtitles, Accounts, Player, NetworkAndStorage, About }
+public enum SettingsCategory { Playback, AudioAndSubtitles, Home, Accounts, Player, NetworkAndStorage, About }
 
 /// <summary>One entry in the category list.</summary>
 public sealed partial class SettingsCategoryItem(SettingsCategory category, string label, string? heading, bool isPersonal)
