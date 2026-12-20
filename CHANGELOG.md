@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.20.0](https://github.com/mtfarkas/matinee/compare/v0.19.0...v0.20.0) (2026-12-20)
+
+
+### Features
+
+* **search:** filter by type, recent searches and keyboard use ([#123](https://github.com/mtfarkas/matinee/issues/123)) ([3b83152](https://github.com/mtfarkas/matinee/commit/3b831528cd7132130207450dcd88580e04301ea9))
+
+
+### Bug fixes
+
+* **nav:** back button on the screens without the rail ([#125](https://github.com/mtfarkas/matinee/issues/125)) ([fc1cc7b](https://github.com/mtfarkas/matinee/commit/fc1cc7b6b0b746b02664b859835ec7c6507f6c1b))
+* **search:** partial results under All, a Searching state that can't stick, recent-search fixes ([#126](https://github.com/mtfarkas/matinee/issues/126)) ([bff617b](https://github.com/mtfarkas/matinee/commit/bff617b97f67ee8a3b75856fddd5207c5691f944))
+
 ## [0.19.0](https://github.com/mtfarkas/matinee/compare/v0.18.0...v0.19.0) (2026-12-20)
 
 

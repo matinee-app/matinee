@@ -47,6 +47,7 @@
 
         <TextBlock Classes="muted" Text="Searching…" IsVisible="{Binding IsSearching}" />
         <TextBlock Classes="muted" Text="Nothing found." IsVisible="{Binding NoResults}" />
+        <TextBlock Classes="muted" Text="Some results couldn't load." IsVisible="{Binding SomeFailed}" />
         <TextBlock Classes="muted" Text="{Binding ErrorMessage}"
                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
 

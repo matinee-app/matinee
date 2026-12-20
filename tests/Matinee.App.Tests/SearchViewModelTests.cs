@@ -200,6 +200,7 @@ public sealed class SearchViewModelTests : IDisposable
     {
         _f.Server.Throws["SearchAsync"] = new HttpRequestException("down");
         var vm = Create();
+        await Pick(vm, SearchFilter.Movies);
 
         vm.Query = "blade";
         _time.Advance(TimeSpan.FromMilliseconds(300));
@@ -207,6 +208,123 @@ public sealed class SearchViewModelTests : IDisposable
 
         Assert.Equal("Can't reach Pi.", vm.ErrorMessage);
         Assert.False(vm.NoResults);
+    }
+
+    [Fact]
+    public async Task OneFailedKindKeepsTheOthers()
+    {
+        _f.Server.Search = _ => [ShellFixture.Item("movie-1")];
+        _f.Server.Throws["SearchPeopleAsync"] = new HttpRequestException("down");
+        var vm = Create();
+
+        vm.Query = "dune";
+        await Settle(vm);
+
+        Assert.Equal(["Movies"], vm.Results.Select(g => g.Title));
+        Assert.True(vm.SomeFailed);
+        Assert.Null(vm.ErrorMessage);
+        Assert.False(vm.IsSearching);
+    }
+
+    [Fact]
+    public async Task OneFailedKindAndNothingElseIsNotNothingFound()
+    {
+        _f.Server.Throws["SearchPeopleAsync"] = new HttpRequestException("down");
+        var vm = Create();
+
+        vm.Query = "dune";
+        await Settle(vm);
+
+        Assert.Empty(vm.Results);
+        Assert.True(vm.SomeFailed);
+        Assert.False(vm.NoResults);
+    }
+
+    [Fact]
+    public async Task NextSearchClearsSomeFailed()
+    {
+        _f.Server.Throws["SearchPeopleAsync"] = new HttpRequestException("down");
+        var vm = Create();
+        vm.Query = "dune";
+        await Settle(vm);
+
+        _f.Server.Throws.Clear();
+        vm.Query = "alien";
+        await Settle(vm);
+
+        Assert.False(vm.SomeFailed);
+    }
+
+    [Fact]
+    public async Task ClearingTheBoxClearsSomeFailed()
+    {
+        _f.Server.Throws["SearchPeopleAsync"] = new HttpRequestException("down");
+        var vm = Create();
+        vm.Query = "dune";
+        await Settle(vm);
+
+        vm.Query = "";
+
+        Assert.False(vm.SomeFailed);
+    }
+
+    [Fact]
+    public async Task EveryKindFailedShowsTheMessage()
+    {
+        _f.Server.Throws["SearchAsync"] = new HttpRequestException("down");
+        _f.Server.Throws["SearchPeopleAsync"] = new HttpRequestException("down");
+        var vm = Create();
+
+        vm.Query = "dune";
+        await Settle(vm);
+
+        Assert.Equal("Can't reach Pi.", vm.ErrorMessage);
+        Assert.False(vm.SomeFailed);
+    }
+
+    private sealed class QueueContext : SynchronizationContext
+    {
+        private readonly Queue<Action> _queued = [];
+        public override void Post(SendOrPostCallback d, object? state) { lock (_queued) _queued.Enqueue(() => d(state)); }
+
+        public void RunAll()
+        {
+            while (true)
+            {
+                Action next;
+                lock (_queued) { if (!_queued.TryDequeue(out next!)) return; }
+                next();
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("dunes")]
+    public void ChangingTheBoxAsTheDebouncedSearchStartsEndsSearching(string next)
+    {
+        var previous = SynchronizationContext.Current;
+        var ui = new QueueContext();
+        SynchronizationContext.SetSynchronizationContext(ui);
+        try
+        {
+            var gate = new TaskCompletionSource();
+            _f.Server.BeforeCall = async (_, ct) => await gate.Task.WaitAsync(ct);
+            var vm = Create();
+            vm.Query = "dune";
+            var tick = new Thread(() => _time.Advance(SearchViewModel.Debounce)); // the tick fires off the UI thread: its search is posted
+            tick.Start();
+            tick.Join();
+
+            vm.Query = next; // before the posted search runs
+            ui.RunAll();
+
+            Assert.False(vm.IsSearching);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
     }
 
     private static SearchChip Chip(SearchViewModel vm, SearchFilter filter) => vm.Chips.Single(c => c.Filter == filter);

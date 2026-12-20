@@ -320,6 +320,7 @@ public sealed class AppServices
         _signedIn = new SignedIn(account, session, new JellyfinServer(Api, session, client), client,
             new TrackMemoryStore(folder), new GridStateStore(folder), new RecentSearchStore(folder),
             new HomeLayoutStore(folder));
+        _signedIn.RecentSearches.PreloadAsync().Forget(); // off the UI thread, long before the search page asks for it
         // A 401 can surface on a pool thread (a page fetch resumed there); the expiry runs on the UI thread, like every
         // other change of session, so it can't race a switch or the UI's reads of the session.
         Guard = new SessionGuard(() => _ui.Run(() => SessionExpiredAsync(session).Forget()), Secrets, account.SignInId);
