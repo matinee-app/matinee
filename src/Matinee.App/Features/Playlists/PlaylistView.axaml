@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Matinee.App.Features.Playlists"
+             xmlns:cards="using:Matinee.App.Features.Cards"
+             xmlns:img="using:Matinee.App.Images"
+             xmlns:fmt="using:Matinee.App.Formatting"
+             x:Class="Matinee.App.Features.Playlists.PlaylistView"
+             x:DataType="vm:PlaylistViewModel">
+  <Grid>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="40,32,40,40" Spacing="24">
+        <TextBlock Classes="display" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+
+        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding CanPlayAll}">
+          <Button Classes="accent" Command="{Binding PlayAllCommand}" ToolTip.Tip="Play the playlist in order">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Fill="{DynamicResource OnAccentBrush}" Data="{StaticResource IconPlay}" Width="16" Height="16" Stretch="Uniform" />
+              <TextBlock Foreground="{DynamicResource OnAccentBrush}" Text="Play all" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding ShuffleCommand}" ToolTip.Tip="Play the playlist in a random order">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="toolbar" Data="{StaticResource IconShuffle}" />
+              <TextBlock Text="Shuffle" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <TextBlock Classes="muted" Text="{x:Static vm:PlaylistViewModel.EmptyMessage}" IsVisible="{Binding IsEmpty}" />
+
+        <!-- One row per entry in the playlist's order: number, 16:9 thumb, title and episode, then the time. -->
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PlaylistRowViewModel">
+              <Button Classes="bare card" Command="{Binding Card.OpenCommand}" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch" Margin="0,0,0,12">
+                <Button.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="{Binding Card.WatchedLabel}" Command="{Binding Card.ToggleWatchedCommand}"
+                              IsVisible="{Binding Card.CanMarkWatched}" />
+                    <MenuItem Header="{Binding Card.FavoriteLabel}" Command="{Binding Card.ToggleFavoriteCommand}" />
+                  </ContextMenu>
+                </Button.ContextMenu>
+                <Grid ColumnDefinitions="40,Auto,*,Auto">
+                  <TextBlock Grid.Column="0" Classes="muted" Text="{Binding Number}" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Classes="card" Width="192" Height="108">
+                    <Grid>
+                      <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Data="{Binding Card.PlaceholderIcon, Converter={x:Static fmt:IconConverter.Instance}}" />
+                      <Image Classes="remote" img:RemoteImage.Source="{Binding Card.Image}" img:RemoteImage.DecodeWidth="192" />
+                      <cards:CardBadges DataContext="{Binding Card}" />
+                      <Button Classes="playOverlay" Command="{Binding Card.PlayCommand}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Path Fill="{DynamicResource OnAccentBrush}" Data="{StaticResource IconPlay}" Width="20" Height="20" />
+                      </Button>
+                      <ProgressBar Classes="thin" VerticalAlignment="Bottom" Minimum="0" Maximum="1"
+                                   Value="{Binding Card.Progress}" IsVisible="{Binding Card.HasProgress}" />
+                    </Grid>
+                  </Border>
+                  <StackPanel Grid.Column="2" Spacing="2" Margin="16,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Card.Title}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="caption" Text="{Binding Card.Subtitle}" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding Card.Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="3" Classes="caption" Text="{Binding Duration}" VerticalAlignment="Center" />
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+
+    <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Classes="title" HorizontalAlignment="Center" Text="{Binding ErrorMessage}" />
+      <Button HorizontalAlignment="Center" Content="Retry" Command="{Binding RetryCommand}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

@@ -218,6 +218,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         MediaItemKind.Season => new SeasonViewModel(item, _context, this,
             ct => _context.Server.GetEpisodesAsync(item.SeriesId ?? item.Id, ct)),
         MediaItemKind.Collection => LibraryViewModel.ForCollection(item, _context, this),
+        MediaItemKind.Playlist => new Features.Playlists.PlaylistViewModel(item, _context, this),
         _ => new DetailsViewModel(item, _context, this, this),
     });
 
