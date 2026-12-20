@@ -21,6 +21,7 @@ public partial class PlayerOverlayView : UserControl
 
     private Flyout EpisodesFlyout => (Flyout)EpisodesButton.Flyout!;
     private Flyout TracksFlyout => (Flyout)TracksButton.Flyout!;
+    private Flyout SpeedFlyout => (Flyout)SpeedButton.Flyout!;
 
     public PlayerOverlayView()
     {
@@ -37,7 +38,7 @@ public partial class PlayerOverlayView : UserControl
             bar.PointerEntered += (_, _) => SetOverControls(true);
             bar.PointerExited += (_, _) => SetOverControls(false);
         }
-        foreach (var flyout in new[] { EpisodesFlyout, TracksFlyout })
+        foreach (var flyout in new[] { EpisodesFlyout, TracksFlyout, SpeedFlyout })
         {
             flyout.Opening += (_, _) =>
             {
@@ -49,6 +50,15 @@ public partial class PlayerOverlayView : UserControl
         // After layout, so the rows exist and have their places.
         EpisodesFlyout.Opened += (_, _) => Dispatcher.UIThread.Post(ScrollToCurrentEpisode, DispatcherPriority.Loaded);
         WireVolumeSlider();
+        // A pick closes the speed menu (one choice, unlike the tracks menu's two lists). Once opened: the binding
+        // selects the current speed while the menu opens, which isn't a pick.
+        var speedMenuShown = false;
+        SpeedFlyout.Opened += (_, _) => speedMenuShown = true;
+        SpeedFlyout.Closed += (_, _) => speedMenuShown = false;
+        SpeedList.SelectionChanged += (_, e) =>
+        {
+            if (speedMenuShown && e.AddedItems.Count > 0) SpeedFlyout.Hide();
+        };
     }
 
     // Whether the pointer is pressed on the volume slider without Shift, so the value it sets sticks to 100%.
@@ -145,6 +155,7 @@ public partial class PlayerOverlayView : UserControl
                 // Esc closes the menus through the view model.
                 EpisodesFlyout.Hide();
                 TracksFlyout.Hide();
+                SpeedFlyout.Hide();
                 break;
             case nameof(PlayerViewModel.PreviewFraction) or nameof(PlayerViewModel.PreviewVisible):
                 PlacePreview();
