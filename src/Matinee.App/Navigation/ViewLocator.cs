@@ -17,6 +17,7 @@ public sealed class ViewLocator : IDataTemplate
         Features.Library.LibraryViewModel => new Features.Library.LibraryView(),
         Features.Series.SeriesViewModel => new Features.Series.SeriesView(),
         Features.Series.SeasonViewModel => new Features.Series.SeasonView(),
+        Features.Playlists.PlaylistViewModel => new Features.Playlists.PlaylistView(),
         Features.Details.DetailsViewModel => new Features.Details.DetailsView(),
         Features.Search.SearchViewModel => new Features.Search.SearchView(),
         Features.Settings.SettingsViewModel => new Features.Settings.SettingsView(),

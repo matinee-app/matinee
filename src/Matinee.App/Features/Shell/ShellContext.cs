@@ -10,7 +10,9 @@ using Matinee.App.Features.Cards;
 
 namespace Matinee.App.Features.Shell;
 
-/// <summary>What the signed-in pages share. Built by <see cref="AppServices"/>; tests build it over a fake server.</summary>
+/// <summary>What the signed-in pages share. Built by <see cref="AppServices"/>; tests build it over a fake server.
+/// <see cref="Prompt"/> asks for one line of text over the window (title, placeholder, confirm label): the trimmed text,
+/// or null when cancelled.</summary>
 public sealed record ShellContext(
     IMediaServer Server,
     string ServerName,
@@ -30,6 +32,7 @@ public sealed record ShellContext(
     Func<Uri, bool>? OpenUrl = null,
     Profiles.IProfiles? Profiles = null,
     RecentSearchStore? RecentSearches = null,
+    Func<string, string, string, Task<string?>>? Prompt = null,
     HomeLayoutStore? HomeLayout = null);
 
 /// <summary>A page that talks to the server: 401s go through the session guard, and network failures read

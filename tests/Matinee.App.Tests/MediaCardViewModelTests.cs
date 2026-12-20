@@ -85,6 +85,15 @@ public sealed class MediaCardViewModelTests : IDisposable
     }
 
     [Fact]
+    public void PlaylistCardShowsThePlaylistIconAndCannotBeMarkedWatched()
+    {
+        var card = new MediaCardViewModel(ShellFixture.Item("p1", MediaItemKind.Playlist), CardShape.Poster, new RecordingActions());
+
+        Assert.Equal("IconPlaylists", card.PlaceholderIcon);
+        Assert.False(card.CanMarkWatched);
+    }
+
+    [Fact]
     public void CollectionCardCannotBeMarkedWatched()
     {
         Assert.False(new MediaCardViewModel(ShellFixture.Item("c1", MediaItemKind.Collection), CardShape.Poster, new RecordingActions())

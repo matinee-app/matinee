@@ -676,6 +676,7 @@ public sealed class AppServices
             Platform.Windows.BrowserLink.Open,
             ProfileService,
             signedIn.RecentSearches,
+            Root.PromptAsync,
             signedIn.HomeLayout));
     }
 

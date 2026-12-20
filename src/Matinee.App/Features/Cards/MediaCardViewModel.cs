@@ -19,6 +19,9 @@ public interface ICardActions
 
     /// <inheritdoc cref="SetPlayedAsync"/>
     Task SetFavoriteAsync(MediaItem item, bool favorite);
+
+    /// <summary>"Add to playlist" for the cards; null where cards don't offer it.</summary>
+    Features.Playlists.PlaylistActions? Playlists => null;
 }
 
 /// <summary>One card: a 2:3 poster or a 16:9 landscape tile with an optional progress bar. Watched and favorite follow
@@ -72,8 +75,9 @@ public sealed partial class MediaCardViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(FavoriteLabel))]
     public partial bool IsFavorite { get; private set; }
 
-    /// <summary>Marking a collection watched would mark every member, whole shows included: too much for one click.</summary>
-    public bool CanMarkWatched => Item.Kind != MediaItemKind.Collection;
+    /// <summary>Marking a collection or a playlist watched would mark every member, whole shows included: too much for
+    /// one click.</summary>
+    public bool CanMarkWatched => Item.Kind is not (MediaItemKind.Collection or MediaItemKind.Playlist);
 
     public string WatchedLabel => Played ? "Mark as unwatched" : "Mark as watched";
     public string FavoriteLabel => IsFavorite ? "Remove from favorites" : "Add to favorites";
@@ -83,6 +87,7 @@ public sealed partial class MediaCardViewModel : ObservableObject
     {
         MediaItemKind.Movie => "IconMovies",
         MediaItemKind.Series or MediaItemKind.Season or MediaItemKind.Episode => "IconShows",
+        MediaItemKind.Playlist => "IconPlaylists",
         _ => "IconFolder",
     };
 
@@ -106,6 +111,34 @@ public sealed partial class MediaCardViewModel : ObservableObject
 
     [RelayCommand]
     private Task ToggleFavoriteAsync() => _actions.SetFavoriteAsync(Shown, !IsFavorite);
+
+    // ---- Add to playlist ----
+
+    /// <summary>Movies, shows, seasons, episodes and videos can go in a playlist; collections and playlists can't.</summary>
+    public bool CanAddToPlaylist => _actions.Playlists is not null &&
+        Item.Kind is MediaItemKind.Movie or MediaItemKind.Series or MediaItemKind.Season or MediaItemKind.Episode or MediaItemKind.Other;
+
+    /// <summary>The submenu: the playlists by name, then "New playlist…". Filled when the card's menu opens.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<Features.Playlists.PlaylistMenuEntry> PlaylistMenu { get; } = [];
+
+    /// <summary>Fills <see cref="PlaylistMenu"/>; when the list can't be had, only "New playlist…" is offered.</summary>
+    public async Task LoadPlaylistMenuAsync()
+    {
+        if (_actions.Playlists is not { } playlists) return;
+        IReadOnlyList<MediaItem> list;
+        try
+        {
+            list = await playlists.GetPlaylistsAsync();
+        }
+        catch (Exception)
+        {
+            list = []; // a menu can't show an error; an expired session is caught by the next page load
+        }
+        PlaylistMenu.Clear();
+        foreach (var playlist in list)
+            PlaylistMenu.Add(new(playlist.Name, new AsyncRelayCommand(() => playlists.AddAsync(playlist, Item))));
+        PlaylistMenu.Add(new("New playlist…", new AsyncRelayCommand(() => playlists.CreateWithAsync(Item))));
+    }
 
     public bool CanMarkWatchedUpToHere => _markWatchedUpToHere is not null;
 

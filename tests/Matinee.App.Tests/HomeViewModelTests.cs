@@ -22,6 +22,21 @@ public sealed class HomeViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task PlaylistsAndCollectionsGetNoLatestRow()
+    {
+        _f.Server.Libraries =
+        [
+            new MediaLibrary("lib-movies", "Movies", LibraryKind.Movies),
+            new MediaLibrary("lib-boxsets", "Collections", LibraryKind.Collections),
+            new MediaLibrary("lib-playlists", "Playlists", LibraryKind.Playlists),
+        ];
+
+        await Loaded();
+
+        Assert.Equal(["GetLatestAsync(lib-movies, 16)"], _f.Server.Calls.Where(c => c.StartsWith("GetLatestAsync", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task HomeFailureLeavesNoUnobservedFault()
     {
         const string marker = "home-down-probe";
