@@ -82,6 +82,9 @@ internal static class ItemMapper
 
     /// <summary>Cast (actors, guest stars) in the server's order with their characters, then directors and writers with
     /// one entry per person and their jobs joined. Other crew (producers, composers…) and nameless entries are left out.</summary>
+    /// <summary>A person from a people search: name and photo, no role.</summary>
+    public static Person ToPerson(ItemDto dto) => new(dto.Id, dto.Name ?? "", PersonKind.Actor, null, Own(dto, ImageKind.Primary));
+
     public static IReadOnlyList<Person> ToPeople(IEnumerable<PersonDto>? dtos)
     {
         var cast = new List<Person>();

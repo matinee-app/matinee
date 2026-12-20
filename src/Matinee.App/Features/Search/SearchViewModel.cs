@@ -8,13 +8,21 @@ using Matinee.Core.Threading;
 
 namespace Matinee.App.Features.Search;
 
+/// <summary>One group of results: title cards (<see cref="Items"/>) or, for People, person cards (<see cref="People"/>).</summary>
 public sealed record SearchGroup(string Title, CardShape Shape, IReadOnlyList<MediaCardViewModel> Items)
 {
-    public bool IsPoster => Shape == CardShape.Poster;
+    public IReadOnlyList<PersonCardViewModel> People { get; private init; } = [];
+    public bool IsPeople { get; private init; }
+    public bool IsPoster => Shape == CardShape.Poster && !IsPeople;
+    public bool IsLandscape => Shape == CardShape.Landscape && !IsPeople;
+
+    public static SearchGroup ForPeople(string title, IReadOnlyList<PersonCardViewModel> people) =>
+        new(title, CardShape.Poster, []) { People = people, IsPeople = true };
 }
 
 /// <summary>Search as you type: 300 ms after the last keystroke, at least 2 characters, a new keystroke cancels the
-/// search in flight. Results are grouped Movies, Shows, Episodes.</summary>
+/// search in flight. Each kind is its own request with its own cap, so one kind can't crowd out the others. Results are
+/// grouped Movies, Shows, Episodes, Collections, People.</summary>
 public sealed partial class SearchViewModel(ShellContext context, ShellViewModel shell) : ServerPageViewModel(context)
 {
     /// <summary>The view focuses the search box (Ctrl+F while Search is already open).</summary>
@@ -23,7 +31,8 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
     public void RequestFocus() => FocusRequested?.Invoke();
 
     public static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(300);
-    private const int Limit = 40;
+    /// <summary>The cap of each kind's request when every kind is searched.</summary>
+    public const int AllLimit = 24;
     private const int MinimumLength = 2;
 
     private readonly UiContext _ui = UiContext.Capture();
@@ -76,9 +85,11 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
         {
             await Context.Guard.RunAsync(async () =>
             {
-                var items = await Server.SearchAsync(query, Limit, ct);
+                var titles = Enum.GetValues<SearchKind>().Select(kind => Server.SearchAsync(query, kind, AllLimit, ct)).ToList();
+                var people = Server.SearchPeopleAsync(query, AllLimit, ct);
+                await Task.WhenAll([.. titles, people]);
                 if (ct.IsCancellationRequested) return;
-                Show(items);
+                Show(titles.SelectMany(t => t.Result).ToList(), people.Result);
             });
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -96,12 +107,14 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
         }
     }
 
-    private void Show(IReadOnlyList<MediaItem> items)
+    private void Show(IReadOnlyList<MediaItem> items, IReadOnlyList<Person> people)
     {
         Results.Clear();
         Add("Movies", CardShape.Poster, items.Where(i => i.Kind == MediaItemKind.Movie));
         Add("Shows", CardShape.Poster, items.Where(i => i.Kind == MediaItemKind.Series));
         Add("Episodes", CardShape.Landscape, items.Where(i => i.Kind == MediaItemKind.Episode));
+        Add("Collections", CardShape.Poster, items.Where(i => i.Kind == MediaItemKind.Collection));
+        if (people.Count > 0) Results.Add(SearchGroup.ForPeople("People", people.Select(p => new PersonCardViewModel(p, shell.OpenPerson)).ToList()));
         NoResults = Results.Count == 0;
     }
 

@@ -130,18 +130,43 @@ public class JellyfinServerDetailsTests
         Assert.Equal("?userId=user-1&fields=UserData" + ImageParams, stub.Requests[0].Query);
     }
 
-    [Fact]
-    public async Task SearchEscapesTermAndRequestsMoviesSeriesEpisodes()
+    [Theory]
+    [InlineData(SearchKind.Movie, "Movie")]
+    [InlineData(SearchKind.Series, "Series")]
+    [InlineData(SearchKind.Episode, "Episode")]
+    [InlineData(SearchKind.Collection, "BoxSet")]
+    public async Task SearchAsksForOneKind(SearchKind kind, string type)
     {
         var (server, stub) = Create();
         stub.EnqueueOk(Fixture("items-page.json"));
 
-        var results = await server.SearchAsync("blade runner & co", 40, CancellationToken.None);
+        var results = await server.SearchAsync("blade runner & co", kind, 24, CancellationToken.None);
 
         Assert.Equal(4, results.Count);
         Assert.Equal("/jellyfin/Items", stub.Requests[0].Path);
         Assert.Equal(
-            "?userId=user-1&searchTerm=blade%20runner%20%26%20co&includeItemTypes=Movie,Series,Episode,BoxSet&recursive=true&limit=40" + ImageParams,
+            $"?userId=user-1&searchTerm=blade%20runner%20%26%20co&includeItemTypes={type}&recursive=true&limit=24" + ImageParams,
             stub.Requests[0].Query);
+    }
+
+    [Fact]
+    public async Task SearchPeopleMapsNameAndPhoto()
+    {
+        var (server, stub) = Create();
+        stub.EnqueueOk("""
+            {"Items":[
+              {"Id":"p-1","Name":"Tom Hanks","Type":"Person","ImageTags":{"Primary":"t1"}},
+              {"Id":"p-2","Name":"Tom Noonan","Type":"Person"}
+            ],"TotalRecordCount":2}
+            """);
+
+        var people = await server.SearchPeopleAsync("tom", 24, CancellationToken.None);
+
+        Assert.Equal("/jellyfin/Persons", stub.Requests[0].Path);
+        Assert.Equal("?userId=user-1&searchTerm=tom&limit=24&enableImageTypes=Primary&imageTypeLimit=1", stub.Requests[0].Query);
+        Assert.Equal(["Tom Hanks", "Tom Noonan"], people.Select(p => p.Name));
+        Assert.Equal(new ImageRef("p-1", ImageKind.Primary, "t1"), people[0].Photo);
+        Assert.Null(people[1].Photo);
+        Assert.All(people, p => Assert.Null(p.Role));
     }
 }

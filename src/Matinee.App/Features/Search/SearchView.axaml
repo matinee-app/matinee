@@ -31,7 +31,7 @@
                     <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:PosterCard /></DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding !IsPoster}">
+                <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsLandscape}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><WrapPanel ItemSpacing="16" LineSpacing="24" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>

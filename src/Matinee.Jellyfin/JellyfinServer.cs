@@ -79,10 +79,27 @@ public sealed class JellyfinServer(HttpClient http, JellyfinSession session, Jel
     public async Task<IReadOnlyList<MediaItem>> GetSeasonsAsync(string seriesId, CancellationToken ct) =>
         await GetItemsAsync($"Shows/{Esc(seriesId)}/Seasons?userId={UserId}&fields=UserData", ct).ConfigureAwait(false);
 
-    public async Task<IReadOnlyList<MediaItem>> SearchAsync(string query, int limit, CancellationToken ct) =>
+    public async Task<IReadOnlyList<MediaItem>> SearchAsync(string query, SearchKind kind, int limit, CancellationToken ct) =>
         await GetItemsAsync(
-            $"Items?userId={UserId}&searchTerm={Esc(query)}&includeItemTypes=Movie,Series,Episode,BoxSet&recursive=true&limit={limit}", ct)
+            $"Items?userId={UserId}&searchTerm={Esc(query)}&includeItemTypes={ItemType(kind)}&recursive=true&limit={limit}", ct)
             .ConfigureAwait(false);
+
+    private static string ItemType(SearchKind kind) => kind switch
+    {
+        SearchKind.Movie => "Movie",
+        SearchKind.Series => "Series",
+        SearchKind.Episode => "Episode",
+        SearchKind.Collection => "BoxSet",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    /// <summary>The people endpoint, asking only for each person's photo.</summary>
+    public async Task<IReadOnlyList<Person>> SearchPeopleAsync(string query, int limit, CancellationToken ct)
+    {
+        var result = await GetAsync($"Persons?userId={UserId}&searchTerm={Esc(query)}&limit={limit}&enableImageTypes=Primary&imageTypeLimit=1",
+            JellyfinJsonContext.Default.ItemsResultDto, ct).ConfigureAwait(false);
+        return result.Items?.Select(ItemMapper.ToPerson).ToList() ?? [];
+    }
 
     /// <summary>The playback fields plus what only the details page shows (people, studios, taglines, trailers).</summary>
     public async Task<MediaItemDetails> GetItemDetailsAsync(string itemId, CancellationToken ct) =>

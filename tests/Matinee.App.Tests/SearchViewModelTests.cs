@@ -12,9 +12,25 @@ public sealed class SearchViewModelTests : IDisposable
 
     public void Dispose() => _f.Dispose();
 
-    private SearchViewModel Create() => new(_f.Context with { Time = _time }, new ShellViewModel(_f.Context));
+    private ShellViewModel? _shell;
 
-    private int Searches => _f.Server.Calls.Count(c => c.StartsWith("SearchAsync", StringComparison.Ordinal));
+    private SearchViewModel Create() => new(_f.Context with { Time = _time }, _shell = new ShellViewModel(_f.Context));
+
+    private int Searches => _f.Server.Calls.Count(c => c.StartsWith("Search", StringComparison.Ordinal));
+
+    private static Person Person(string name) => new("p-" + name, name, PersonKind.Actor, null, null);
+
+    private static string[] AllKinds(string query) =>
+    [
+        $"SearchAsync({query}, Movie, 24)", $"SearchAsync({query}, Series, 24)", $"SearchAsync({query}, Episode, 24)",
+        $"SearchAsync({query}, Collection, 24)", $"SearchPeopleAsync({query}, 24)",
+    ];
+
+    private async Task Settle(SearchViewModel vm)
+    {
+        _time.Advance(SearchViewModel.Debounce);
+        await vm.SearchSettled();
+    }
 
     [Fact]
     public async Task SearchWaits300msAfterLastKeystroke()
@@ -31,7 +47,7 @@ public sealed class SearchViewModelTests : IDisposable
 
         _time.Advance(TimeSpan.FromMilliseconds(1));
         await vm.SearchSettled();
-        Assert.Equal(["SearchAsync(blade, 40)"], _f.Server.Calls);
+        Assert.Equal(AllKinds("blade").Order(), _f.Server.Calls.Order());
         Assert.False(vm.IsSearching);
     }
 
@@ -53,6 +69,27 @@ public sealed class SearchViewModelTests : IDisposable
 
         var group = Assert.Single(vm.Results);
         Assert.Equal(["second"], group.Items.Select(c => c.Item.Id));
+    }
+
+    [Fact]
+    public async Task NewKeystrokeCancelsAllKindsInFlight()
+    {
+        var gate = new TaskCompletionSource();
+        _f.Server.Search = q => [ShellFixture.Item(q + "-movie"), ShellFixture.Item(q + "-show", MediaItemKind.Series)];
+        _f.Server.SearchPeople = q => [Person(q + "-person")];
+        _f.Server.BeforeCall = async (_, ct) => await gate.Task.WaitAsync(ct);
+        var vm = Create();
+
+        vm.Query = "first";
+        _time.Advance(SearchViewModel.Debounce);
+        vm.Query = "second";
+        _time.Advance(SearchViewModel.Debounce);
+        gate.SetResult();
+        await vm.SearchSettled();
+
+        Assert.Equal(["Movies", "Shows", "People"], vm.Results.Select(g => g.Title));
+        Assert.All(vm.Results.SelectMany(g => g.Items), c => Assert.StartsWith("second", c.Item.Id));
+        Assert.Equal(["second-person"], vm.Results[2].People.Select(p => p.Name));
     }
 
     [Theory]
@@ -80,14 +117,21 @@ public sealed class SearchViewModelTests : IDisposable
             ShellFixture.Item("movie-1"),
             new MediaItem("series-1", "Show", MediaItemKind.Series, null, null, null, null, null, null, false),
             ShellFixture.Item("movie-2"),
+            ShellFixture.Item("set-1", MediaItemKind.Collection),
         ];
+        _f.Server.SearchPeople = _ => [Person("Lights Person")];
         var vm = Create();
 
         vm.Query = "lights";
         _time.Advance(TimeSpan.FromMilliseconds(300));
         await vm.SearchSettled();
 
-        Assert.Equal(["Movies", "Shows", "Episodes"], vm.Results.Select(g => g.Title));
+        Assert.Equal(["Movies", "Shows", "Episodes", "Collections", "People"], vm.Results.Select(g => g.Title));
+        Assert.Equal(["set-1"], vm.Results[3].Items.Select(c => c.Item.Id));
+        Assert.True(vm.Results[3].IsPoster);
+        Assert.True(vm.Results[4].IsPeople);
+        Assert.False(vm.Results[0].IsPeople);
+        Assert.Equal(["Lights Person"], vm.Results[4].People.Select(p => p.Name));
         Assert.Equal(["movie-1", "movie-2"], vm.Results[0].Items.Select(c => c.Item.Id));
         Assert.True(vm.Results[0].IsPoster);
         Assert.False(vm.Results[2].IsPoster);
@@ -110,6 +154,31 @@ public sealed class SearchViewModelTests : IDisposable
         var episodes = Assert.Single(vm.Results).Items;
         Assert.Equal(("The Lighthouse", "Northern Lights · S2 E5"), (episodes[0].Title, episodes[0].Subtitle));
         Assert.Equal(("Untitled", "Northern Lights"), (episodes[1].Title, episodes[1].Subtitle));
+    }
+
+    [Fact]
+    public async Task EmptyKindsHaveNoGroup()
+    {
+        _f.Server.Search = _ => [ShellFixture.Item("movie-1")];
+        var vm = Create();
+
+        vm.Query = "dune";
+        await Settle(vm);
+
+        Assert.Equal(["Movies"], vm.Results.Select(g => g.Title));
+    }
+
+    [Fact]
+    public async Task PersonCardOpensPersonPage()
+    {
+        _f.Server.SearchPeople = _ => [Person("Tom Hanks")];
+        var vm = Create();
+        vm.Query = "tom";
+        await Settle(vm);
+
+        Assert.Single(vm.Results).People[0].OpenCommand.Execute(null);
+
+        Assert.IsType<Features.Library.LibraryViewModel>(_shell!.Pages.Current);
     }
 
     [Fact]
