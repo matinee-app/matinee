@@ -81,6 +81,10 @@ public sealed class ProfileStore(string dataDirectory)
 
     public ProfileSnapshot Load() => ToSnapshot(AtomicJsonFile.Read(FilePath, ProfilesJsonContext.Default.ProfilesFile));
 
+    /// <summary>As <see cref="Load"/>, but a file that exists and can't be read right now throws
+    /// (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>) instead of reading as empty.</summary>
+    public ProfileSnapshot LoadStrict() => ToSnapshot(AtomicJsonFile.ReadStrict(FilePath, ProfilesJsonContext.Default.ProfilesFile));
+
     private static ProfileSnapshot ToSnapshot(ProfilesFile? file)
     {
         if (file is null) return ProfileSnapshot.Empty;
@@ -201,6 +205,28 @@ public sealed class ProfileStore(string dataDirectory)
             removed = [.. (UsableProfile(file.Profiles![p])!.Accounts ?? []).Select(UsableAccount).OfType<ServerAccount>()];
             file.Profiles.RemoveAt(p);
             if (file.LastProfile() == profileId) file.LastProfileId = null;
+            return true;
+        }, ct).ConfigureAwait(false);
+        return removed;
+    }
+
+    /// <summary>Removes the account from the profile and returns it (so the caller can forget its token and folder); null,
+    /// with nothing written, when the profile or the account in it isn't there. Other profiles are never changed, and the
+    /// profile's last account is cleared when it was this one.</summary>
+    public async Task<ServerAccount?> RemoveAccountAsync(string profileId, string accountId, CancellationToken ct)
+    {
+        ServerAccount? removed = null;
+        await UpdateAsync(file =>
+        {
+            if (FindProfile(file, profileId) is not { } p) return false;
+            var profile = UsableProfile(file.Profiles![p])!;
+            var accounts = profile.Accounts ?? [];
+            var a = accounts.FindIndex(e => UsableAccount(e)?.Id == accountId);
+            if (a < 0) return false;
+            removed = UsableAccount(accounts[a]);
+            accounts.RemoveAt(a);
+            if (profile.LastAccountId == accountId) profile.LastAccountId = null;
+            file.Profiles[p] = Serialize(profile, ProfilesJsonContext.Default.ProfileFile);
             return true;
         }, ct).ConfigureAwait(false);
         return removed;

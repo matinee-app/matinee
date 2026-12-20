@@ -597,6 +597,209 @@ public sealed class AccountsTests : IDisposable
         }
     }
 
+    // Signed-out accounts: listing, signing back in, removing for good
+
+    private string ProfilesFile => Path.Combine(_dir.Path, "profiles.json");
+
+    /// <summary>Keeps <paramref name="path"/> readable but makes writing it fail, on Windows and Linux alike. Windows
+    /// refuses to replace a file another handle has open; Linux allows it (locks are advisory), so there the folder is
+    /// made read-only instead, which stops the write's temporary file from being created.</summary>
+    private static IDisposable BlockWrites(string path)
+    {
+        if (OperatingSystem.IsWindows()) return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var folder = Path.GetDirectoryName(path)!;
+        var mode = File.GetUnixFileMode(folder);
+        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        return new Restore(() =>
+        {
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(folder, mode);
+        });
+    }
+
+    private sealed class Restore(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
+
+    [AvaloniaFact]
+    public async Task NotSignedInListsTheProfilesAccountsWithoutATokenInFileOrder()
+    {
+        var secrets = new InMemorySecretStore();
+        var carol = await SeedAsync(secrets, ServerA, "user-3", "carol", null, DeviceC, T0);
+        var (alex, bob) = await SeedTwoAsync(secrets, alexToken: false);
+
+        var services = Create(secrets, new StubHttpHandler());
+
+        Assert.Equal([new AccountEntry(carol.Id, "Pi", "carol", ServerA, false), new AccountEntry(alex.Id, "Pi", "alex", ServerA, false)],
+            services.Accounts.NotSignedIn);
+        Assert.Equal([bob.Id], services.Accounts.SignedIn.Select(a => a.Id));
+    }
+
+    [AvaloniaFact]
+    public async Task SigningOutMovesTheAccountToNotSignedIn()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, _) = await SeedTwoAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        Assert.Empty(services.Accounts.NotSignedIn);
+
+        await services.Accounts.SignOutAsync(alex.Id);
+
+        Assert.Equal([alex.Id], services.Accounts.NotSignedIn.Select(a => a.Id));
+    }
+
+    [AvaloniaFact]
+    public async Task RemovingASignedOutAccountForgetsItAndDeletesItsFolder()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, bob) = await SeedTwoAsync(secrets, alexToken: false);
+        var services = Create(secrets, new StubHttpHandler());
+        var folder = services.Profiles.AccountDirectory(alex.Id);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "grid-state.json"), "{}");
+
+        await services.Accounts.RemoveAsync(alex.Id);
+
+        Assert.Equal([bob.Id], Assert.Single(services.Profiles.Load().Profiles).Accounts.Select(a => a.Id));
+        Assert.False(Directory.Exists(folder));
+        Assert.Empty(services.Accounts.NotSignedIn);
+        Assert.Equal([bob.Id], services.Accounts.SignedIn.Select(a => a.Id));
+        Assert.Equal(bob.Id, services.Account?.Id);
+    }
+
+    [AvaloniaFact]
+    public async Task RemovingDeletesALeftoverTokenFile()
+    {
+        var inner = new InMemorySecretStore();
+        var (alex, _) = await SeedTwoAsync(inner);
+        var services = Create(new LockedTokenStore(inner, alex.SignInId), new StubHttpHandler());
+        Assert.Equal([alex.Id], services.Accounts.NotSignedIn.Select(a => a.Id)); // its token can't be read
+
+        await services.Accounts.RemoveAsync(alex.Id);
+
+        Assert.Null(inner.ReadToken(alex.SignInId));
+        Assert.Empty(services.Accounts.NotSignedIn);
+    }
+
+    [AvaloniaFact]
+    public async Task RemovingWhenProfilesJsonCantBeWrittenShowsTheNoticeAndKeepsEverything()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, _) = await SeedTwoAsync(secrets, alexToken: false);
+        var services = Create(secrets, new StubHttpHandler());
+        var folder = services.Profiles.AccountDirectory(alex.Id);
+        Directory.CreateDirectory(folder);
+
+        using (BlockWrites(ProfilesFile)) // reads work, writes fail
+            await services.Accounts.RemoveAsync(alex.Id);
+
+        Assert.Equal("Couldn't remove the account. Try again.", services.Root.Notice);
+        Assert.Equal(2, Assert.Single(services.Profiles.Load().Profiles).Accounts.Count);
+        Assert.True(Directory.Exists(folder));
+        Assert.Equal([alex.Id], services.Accounts.NotSignedIn.Select(a => a.Id));
+        Assert.False(services.Accounts.IsBusy);
+    }
+
+    [AvaloniaFact]
+    public async Task RemovingWhenProfilesJsonCantBeReadShowsTheNotice()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, _) = await SeedTwoAsync(secrets, alexToken: false);
+        var services = Create(secrets, new StubHttpHandler());
+
+        using (new FileStream(ProfilesFile, FileMode.Open, FileAccess.Read, FileShare.None)) // not even reads
+            await services.Accounts.RemoveAsync(alex.Id);
+
+        Assert.Equal("Couldn't remove the account. Try again.", services.Root.Notice);
+        Assert.Equal(2, Assert.Single(services.Profiles.Load().Profiles).Accounts.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task TheCurrentOrASignedInAccountIsNeverRemoved()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, bob) = await SeedTwoAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        var before = File.ReadAllBytes(ProfilesFile);
+
+        await services.Accounts.RemoveAsync(bob.Id);
+        await services.Accounts.RemoveAsync(alex.Id);
+
+        Assert.Equal(before, File.ReadAllBytes(ProfilesFile));
+        Assert.Equal("tok-alex", secrets.ReadToken(alex.SignInId));
+        Assert.Equal(bob.Id, services.Account?.Id);
+    }
+
+    [AvaloniaFact]
+    public async Task SignInToASignedOutAccountPrefillsLoginOverTheShell()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, _) = await SeedTwoAsync(secrets, alexToken: false);
+        var services = Create(secrets, new StubHttpHandler());
+        var shell = services.Root.Current;
+
+        services.Accounts.SignIn(alex.Id);
+
+        var login = Assert.IsType<LoginViewModel>(services.Root.Current);
+        Assert.Equal(ServerA, login.ServerAddress);
+        Assert.True(login.CanCancel);
+        login.CancelCommand.Execute(null);
+        Assert.Same(shell, services.Root.Current);
+    }
+
+    [AvaloniaFact]
+    public async Task SignInToAnUnknownAccountDoesNothing()
+    {
+        var secrets = new InMemorySecretStore();
+        await SeedTwoAsync(secrets);
+        var services = Create(secrets, new StubHttpHandler());
+        var shell = services.Root.Current;
+
+        services.Accounts.SignIn("0000000000000000000000000000ffff");
+
+        Assert.Same(shell, services.Root.Current);
+    }
+
+    [AvaloniaFact]
+    public async Task SigningInAgainKeepsTheAccountsIdAndFolder()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, _) = await SeedTwoAsync(secrets, alexToken: false);
+        var http = new StubHttpHandler();
+        var services = Create(secrets, http);
+        var grids = Path.Combine(services.Profiles.AccountDirectory(alex.Id), "grid-state.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(grids)!);
+        File.WriteAllText(grids, "{}");
+
+        services.Accounts.SignIn(alex.Id);
+        await StartSignInAsync(Assert.IsType<LoginViewModel>(services.Root.Current), http, ServerA, "srv-a", "Pi",
+            "user-1", "alex", "tok-alex-2");
+        await services.SignInSettled();
+
+        Assert.Equal(alex.Id, services.Account?.Id);
+        Assert.True(File.Exists(grids));
+        Assert.Empty(services.Accounts.NotSignedIn);
+    }
+
+    [AvaloniaFact]
+    public async Task RemovingShowsTheRowBusyAndTheListBusy()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, _) = await SeedTwoAsync(secrets, alexToken: false);
+        var services = Create(secrets, new StubHttpHandler());
+        var seen = new List<(string? Removing, bool Busy)>();
+        services.Accounts.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IAccounts.RemovingId)) seen.Add((services.Accounts.RemovingId, services.Accounts.IsBusy));
+        };
+
+        await services.Accounts.RemoveAsync(alex.Id);
+
+        Assert.Equal([(alex.Id, true), (null, true)], seen);
+        Assert.Null(services.Accounts.RemovingId);
+        Assert.False(services.Accounts.IsBusy);
+    }
+
     /// <summary>A secret store whose token file for <paramref name="lockedId"/> is locked: reading it throws.</summary>
     private sealed class LockedTokenStore(InMemorySecretStore inner, string lockedId) : ISecretStore
     {

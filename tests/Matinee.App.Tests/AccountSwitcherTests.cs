@@ -14,6 +14,10 @@ public sealed class AccountSwitcherTests
         public AccountEntry? Current => SignedIn.FirstOrDefault(a => a.IsCurrent);
         public bool IsBusy { get; private set; }
         public string? SigningOutId => null;
+        public IReadOnlyList<AccountEntry> NotSignedIn => [];
+        public string? RemovingId => null;
+        public void SignIn(string accountId) { }
+        public Task RemoveAsync(string accountId) => Task.CompletedTask;
         public List<string> Switched { get; } = [];
         public int Added { get; private set; }
 

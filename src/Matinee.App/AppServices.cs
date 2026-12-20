@@ -364,20 +364,23 @@ public sealed class AppServices
         }
     }
 
-    /// <summary>The current profile's accounts with a token, in file order, the current one marked. The current
-    /// account is always listed (its session holds its token), at the end when it's kept in memory only.</summary>
-    internal IReadOnlyList<AccountEntry> ListSignedIn()
+    /// <summary>The current profile's accounts, in file order: those with a token, the current one marked, and those
+    /// without (signed out, or whose token can't be read). The current account is always signed in (its session holds its
+    /// token), listed at the end when it's kept in memory only. Each token is read once.</summary>
+    internal (IReadOnlyList<AccountEntry> SignedIn, IReadOnlyList<AccountEntry> NotSignedIn) ListAccounts()
     {
         var current = _signedIn?.Account;
         var accounts = CurrentProfileIn(Profiles.Load())?.Accounts ?? [];
-        var list = new List<AccountEntry>();
+        var signedIn = new List<AccountEntry>();
+        var notSignedIn = new List<AccountEntry>();
         foreach (var account in accounts)
         {
-            if (account.Id == current?.Id) list.Add(EntryFor(current, isCurrent: true));
-            else if (ReadTokenOf(account) is not null) list.Add(EntryFor(account, isCurrent: false));
+            if (account.Id == current?.Id) signedIn.Add(EntryFor(current, isCurrent: true));
+            else if (ReadTokenOf(account) is not null) signedIn.Add(EntryFor(account, isCurrent: false));
+            else notSignedIn.Add(EntryFor(account, isCurrent: false));
         }
-        if (current is not null && !accounts.Any(a => a.Id == current.Id)) list.Add(EntryFor(current, isCurrent: true));
-        return list;
+        if (current is not null && !accounts.Any(a => a.Id == current.Id)) signedIn.Add(EntryFor(current, isCurrent: true));
+        return (signedIn, notSignedIn);
     }
 
     internal AccountEntry? CurrentEntry => _signedIn?.Account is { } account ? EntryFor(account, isCurrent: true) : null;
@@ -411,6 +414,15 @@ public sealed class AppServices
 
     /// <summary>Login over the kept shell, empty, with Cancel back to it.</summary>
     internal void AddServer() => Root.ShowLoginOverShell(new LoginRequest(null, null, Root.RestoreShell));
+
+    /// <summary>Login over the kept shell, prefilled with one of the current profile's accounts, with Cancel back to the
+    /// shell; nothing for an account the profile doesn't have. Signing in matches the kept account, so its choices come
+    /// back.</summary>
+    internal void SignInAgain(string accountId)
+    {
+        if (CurrentProfileIn(Profiles.Load())?.Accounts.FirstOrDefault(a => a.Id == accountId) is not { } account) return;
+        Root.ShowLoginOverShell(new LoginRequest(null, account, Root.RestoreShell));
+    }
 
     /// <summary>The guard of <paramref name="session"/> saw a 401 (and deleted its token). Once any change running now
     /// is done, the session-expired login shows, unless that session has already ended.</summary>
@@ -717,6 +729,66 @@ public sealed class AppServices
         }
     });
 
+    private const string RemoveFailedNotice = "Couldn't remove the account. Try again.";
+
+    /// <summary>Forgets one of the current profile's signed-out accounts for good: it leaves the profile, and a leftover
+    /// token and its folder are deleted. A signed-in account (the current one, or any whose token can be read) is never
+    /// removed. When <c>profiles.json</c> can't be written nothing is removed and a notice says so.</summary>
+    internal Task RemoveAccountAsync(string accountId) => GatedAsync(async () =>
+    {
+        if (_signedIn?.Account.Id == accountId || _profileId is not { } profileId) return;
+        ServerAccount? account;
+        try
+        {
+            // Strict: a profiles.json that can't be read right now must not look like an account already gone.
+            account = CurrentProfileIn(Profiles.LoadStrict())?.Accounts.FirstOrDefault(a => a.Id == accountId);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("profiles", e);
+            Root.ShowNotice(RemoveFailedNotice);
+            return;
+        }
+        if (account is null || ReadTokenOf(account) is not null) return;
+        _accounts.SetRemoving(accountId);
+        try
+        {
+            ServerAccount? removed;
+            try
+            {
+                removed = await Profiles.RemoveAccountAsync(profileId, accountId, CancellationToken.None);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Write("profiles", e);
+                Root.ShowNotice(RemoveFailedNotice);
+                return;
+            }
+            if (removed is null) return;
+            try
+            {
+                Secrets.DeleteToken(account.SignInId); // one that can't be read is still deleted when it can be
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Write("profiles", e);
+            }
+            try
+            {
+                var folder = Profiles.AccountDirectory(account.Id);
+                if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Write("profiles", e); // a leftover folder is harmless
+            }
+        }
+        finally
+        {
+            _accounts.SetRemoving(null);
+        }
+    });
+
     // Profiles
 
     private ObservableObject CreateProfiles(ProfilesRequest request) => new ProfilePickerViewModel(ProfileService, request);
@@ -895,15 +967,19 @@ internal sealed class AppAccounts(AppServices services) : IAccounts
     private readonly Matinee.Core.Threading.UiContext _ui = Matinee.Core.Threading.UiContext.Capture();
     private volatile bool _isBusy;
     private volatile string? _signingOutId;
+    private volatile string? _removingId;
 
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 
     // A snapshot, recomputed by Refresh at the end of start-up and of every gated change: the getters (bound by the UI)
     // do no IO, where listing reads profiles.json and every token file.
     private volatile IReadOnlyList<AccountEntry> _signedIn = [];
+    private volatile IReadOnlyList<AccountEntry> _notSignedIn = [];
     private volatile AccountEntry? _current;
 
     public IReadOnlyList<AccountEntry> SignedIn => _signedIn;
+    public IReadOnlyList<AccountEntry> NotSignedIn => _notSignedIn;
+    public string? RemovingId => _removingId;
     public AccountEntry? Current => _current;
     public bool IsBusy => _isBusy;
     public string? SigningOutId => _signingOutId;
@@ -911,6 +987,8 @@ internal sealed class AppAccounts(AppServices services) : IAccounts
     public Task SwitchToAsync(string accountId) => services.SwitchToAsync(accountId);
     public void AddServer() => services.AddServer();
     public Task SignOutAsync(string accountId) => services.SignOutAsync(accountId);
+    public void SignIn(string accountId) => services.SignInAgain(accountId);
+    public Task RemoveAsync(string accountId) => services.RemoveAccountAsync(accountId);
     public Task<bool> ConfirmAsync(string title, string message, string confirmLabel) =>
         services.Root.ConfirmAsync(title, message, confirmLabel);
 
@@ -926,13 +1004,20 @@ internal sealed class AppAccounts(AppServices services) : IAccounts
         Raise(nameof(SigningOutId));
     }
 
+    internal void SetRemoving(string? accountId)
+    {
+        _removingId = accountId;
+        Raise(nameof(RemovingId));
+    }
+
     /// <summary>Re-reads who is signed in and which one is current, then tells listeners. Called after start-up and
     /// after any change.</summary>
     internal void Refresh()
     {
-        _signedIn = services.ListSignedIn();
+        (_signedIn, _notSignedIn) = services.ListAccounts();
         _current = services.CurrentEntry;
         Raise(nameof(SignedIn));
+        Raise(nameof(NotSignedIn));
         Raise(nameof(Current));
     }
 
