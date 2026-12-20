@@ -576,7 +576,6 @@ public sealed class AppServices
             settings, Time)
         {
             PlayerFactory = CreateMpvPlayer,
-            ShowsBackButton = Root.UseSystemTitleBar,
             KeepAwake = _keepAwake,
             TrickplayFactory = (r, p) => CreatePreviews(server, serverKey, r, p),
         };

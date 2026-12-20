@@ -28,7 +28,6 @@ public sealed class OverlayLink : IDisposable
     private readonly Win32Properties.CustomWndProcHookCallback _overlayHook;
     private nint _overlayHwnd;
     private readonly ActivationTracker _activation = new();
-    private double _topInsetDip;
     private bool _disposed;
 
     public OverlayLink(Window main, Window overlay)
@@ -60,21 +59,10 @@ public sealed class OverlayLink : IDisposable
         overlay.Show(main); // owned: stays above the owner, hides and minimizes with it
     }
 
-    /// <summary>The height kept clear at the top of the client area: the title bar (40) windowed, 0 in fullscreen.</summary>
-    public double TopInsetDip
-    {
-        get => _topInsetDip;
-        set
-        {
-            _topInsetDip = value;
-            Sync();
-        }
-    }
-
     /// <summary>The app is active when either window is. Never use <c>MainWindow.IsActive</c> alone.</summary>
     public bool IsAppActive => _main.IsActive || _overlay.IsActive;
 
-    /// <summary>Places the overlay over the main window's client area below <see cref="TopInsetDip"/>.</summary>
+    /// <summary>Places the overlay over the main window's client area (the system title bar is outside it).</summary>
     public void Sync()
     {
         if (_disposed || _overlayHwnd == 0 || _mainHwnd == 0) return;
@@ -82,7 +70,7 @@ public sealed class OverlayLink : IDisposable
         var origin = new Win32.POINT();
         Win32.ClientToScreen(_mainHwnd, ref origin);
         var rect = OverlayPlacement.Compute(new PixelPoint(origin.X, origin.Y),
-            new PixelSize(rc.Right - rc.Left, rc.Bottom - rc.Top), _topInsetDip, _main.RenderScaling, _main.OffScreenMargin);
+            new PixelSize(rc.Right - rc.Left, rc.Bottom - rc.Top), _main.RenderScaling, _main.OffScreenMargin);
         Win32.SetWindowPos(_overlayHwnd, 0, rect.X, rect.Y, rect.Width, rect.Height,
             Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE | Win32.SWP_NOOWNERZORDER);
     }

@@ -180,9 +180,21 @@ public sealed partial class DetailsViewModel : ServerPageViewModel
     [ObservableProperty]
     public partial string InfoLine { get; private set; } = "";
 
-    /// <summary>Genres and studios, as labelled lines under the overview.</summary>
+    /// <summary>Studios, as labelled lines under the overview (genres have their own line of links).</summary>
     [ObservableProperty]
     public partial IReadOnlyList<DetailFact> Facts { get; private set; } = [];
+
+    /// <summary>The item's genres, each a link to every movie and show with it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GenresLabel), nameof(HasGenres))]
+    public partial IReadOnlyList<string> Genres { get; private set; } = [];
+
+    public string GenresLabel => Genres.Count == 1 ? "Genre" : "Genres";
+
+    public bool HasGenres => Genres.Count > 0;
+
+    [RelayCommand]
+    private void OpenGenre(string genre) => _shell?.OpenGenre(genre);
 
     /// <summary>A local trailer to play, or a web one to open.</summary>
     [ObservableProperty]
@@ -204,8 +216,8 @@ public sealed partial class DetailsViewModel : ServerPageViewModel
         foreach (var person in details.People) People.Add(new PersonCardViewModel(person, OpenPerson));
         HasPeople = People.Count > 0;
         Tagline = details.Tagline;
+        Genres = details.Genres;
         var facts = new List<DetailFact>();
-        if (details.Genres.Count > 0) facts.Add(new(details.Genres.Count == 1 ? "Genre" : "Genres", string.Join(", ", details.Genres)));
         if (details.Studios.Count > 0) facts.Add(new(details.Studios.Count == 1 ? "Studio" : "Studios", string.Join(", ", details.Studios)));
         Facts = facts;
         HasTrailer = details.LocalTrailerCount > 0 || details.RemoteTrailers.Count > 0;

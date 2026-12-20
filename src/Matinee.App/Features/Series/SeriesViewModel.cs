@@ -55,6 +55,12 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void OpenCollection(MediaItem collection) => shell.Open(collection);
 
+    /// <summary>The show's genres ("Genres: Crime  Drama"), each a link to every movie and show with it.</summary>
+    public bool HasGenres => Details is { Genres.Count: > 0 };
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void OpenGenre(string genre) => shell.OpenGenre(genre);
+
     private long _loadedAt = -1;
 
     /// <summary>Back from a season page where episodes were marked (one by one, or "up to here"): the seasons' watched
@@ -78,7 +84,8 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
         UserState.Reset(Details.Item);
         PendingPartOf = CollectionLinks.FillAsync(Context, Series.Id, PartOf, () => OnPropertyChanged(nameof(HasPartOf)), ct);
         OnPropertyChanged(nameof(Backdrop));
-        Meta = string.Join(" · ", new[] { Details.Year?.ToString(CultureInfo.CurrentCulture), string.Join(", ", Details.Genres) }.Where(p => !string.IsNullOrEmpty(p)));
+        Meta = Details.Year?.ToString(CultureInfo.CurrentCulture) ?? "";
+        OnPropertyChanged(nameof(HasGenres));
 
         _seasons = seasons;
         Seasons.Clear();

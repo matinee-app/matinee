@@ -7,12 +7,12 @@ using Matinee.App.Features.Player;
 
 namespace Matinee.App.Tests;
 
-/// <summary>The layout without Matinee's custom title bar (Linux; later perhaps Windows) against the Windows layout.</summary>
+/// <summary>The system draws the title bar: the window title says what's playing, back is in the rail and the player.</summary>
 public sealed class SystemTitleBarTests
 {
-    private static (PlayerFixture Fixture, MainWindow Window) Open(bool useSystemTitleBar)
+    private static (PlayerFixture Fixture, MainWindow Window) Open()
     {
-        var f = new PlayerFixture(useSystemTitleBar);
+        var f = new PlayerFixture();
         var window = new MainWindow { DataContext = f.Root };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -23,29 +23,12 @@ public sealed class SystemTitleBarTests
         root.GetVisualDescendants().OfType<T>().Concat(root.GetLogicalDescendants().OfType<T>()).First(c => c.Name == name);
 
     [AvaloniaFact]
-    public async Task WindowsLayoutUnchanged()
-    {
-        var (f, window) = Open(useSystemTitleBar: false);
-        using (f)
-        {
-            await f.OpenDetailsAsync();
-            await f.PlayAsync();
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.True(window.ExtendClientAreaToDecorationsHint);
-            Assert.True(Named<Grid>(window, "TitleBar").IsVisible);
-            Assert.Equal("Matinee", window.Title);
-        }
-    }
-
-    [AvaloniaFact]
     public async Task SystemLayout()
     {
-        var (f, window) = Open(useSystemTitleBar: true);
+        var (f, window) = Open();
         using (f)
         {
             Assert.False(window.ExtendClientAreaToDecorationsHint);
-            Assert.False(Named<Grid>(window, "TitleBar").IsVisible);
             Assert.Equal("Matinee", window.Title);
 
             await f.OpenDetailsAsync();
@@ -60,7 +43,7 @@ public sealed class SystemTitleBarTests
     [AvaloniaFact]
     public async Task RailBackButtonGoesBack()
     {
-        var (f, window) = Open(useSystemTitleBar: true);
+        var (f, window) = Open();
         using (f)
         {
             await f.OpenDetailsAsync();
@@ -81,7 +64,7 @@ public sealed class SystemTitleBarTests
     [InlineData(true)]
     public async Task PlayerBackButtonCloses(bool fullscreen)
     {
-        using var f = new PlayerFixture(useSystemTitleBar: true);
+        using var f = new PlayerFixture();
         await f.OpenDetailsAsync();
         var player = await f.PlayAsync();
         if (fullscreen) player.ToggleFullscreenCommand.Execute(null);
@@ -95,21 +78,6 @@ public sealed class SystemTitleBarTests
         await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)back.Command!).ExecuteAsync(null);
 
         Assert.Null(f.Root.Player);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task PlayerBackButtonHiddenWithCustomTitleBar()
-    {
-        using var f = new PlayerFixture(useSystemTitleBar: false);
-        await f.OpenDetailsAsync();
-        var player = await f.PlayAsync();
-        var controls = new PlayerOverlayView { DataContext = player };
-        var window = new Window { Content = controls };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.False(Named<Button>(controls, "PlayerBackButton").IsVisible);
         window.Close();
     }
 }

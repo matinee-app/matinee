@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Matinee.App.Navigation;
 using Matinee.Core.Account;
 using Matinee.Jellyfin;
@@ -418,15 +418,17 @@ public sealed class StartupTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task TitleBarBackButtonAppearsOnPushedPages()
+    public async Task RailBackButtonAppearsOnPushedPages()
     {
         SeedLegacyAccount(_dir.Path);
         var services = Create(new InMemorySecretStore("tok-abc"), new StubHttpHandler());
         var window = new MainWindow { DataContext = services.Root };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        var back = window.FindControl<Avalonia.Controls.Button>("BackButton")!;
-        Assert.True(window.ExtendClientAreaToDecorationsHint);
+        // The system draws the title bar: no extended client area, the window title is the caption.
+        Assert.False(window.ExtendClientAreaToDecorationsHint);
+        Assert.Equal("Matinee", window.Title);
+        var back = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RailBackButton");
         Assert.False(back.IsVisible);
 
         var shell = Assert.IsType<Features.Shell.ShellViewModel>(services.Root.Current);
@@ -437,37 +439,6 @@ public sealed class StartupTests : IDisposable
         back.Command!.Execute(null);
         Dispatcher.UIThread.RunJobs();
         Assert.False(back.IsVisible);
-    }
-
-    [AvaloniaFact]
-    public void TitleBarHasOneTitleAndOnlyCaptionButtonsFromTheDecorations()
-    {
-        var services = Create(new InMemorySecretStore(), new StubHttpHandler());
-        var window = new MainWindow { DataContext = services.Root };
-        window.Show();
-
-        // Avalonia 12 draws its own title bar (with the title text) over extended windows unless the decorations
-        // theme says otherwise: Matinee's theme draws only the three caption buttons.
-        var theme = window.WindowDecorationsTheme;
-        Assert.NotNull(theme);
-        var template = theme.Setters.OfType<Avalonia.Styling.Setter>()
-            .Single(s => s.Property == Avalonia.Controls.Chrome.WindowDrawnDecorations.TemplateProperty).Value;
-        var built = ((Avalonia.Controls.Chrome.IWindowDrawnDecorationsTemplate)template!).Build();
-        var overlay = built.Result.Overlay!;
-        // WindowDrawnDecorations wires the clicks of these named parts (the element roles alone do nothing).
-        foreach (var part in new[] { "PART_MinimizeButton", "PART_MaximizeButton", "PART_CloseButton" })
-            Assert.IsType<Button>(built.NameScope.Find(part));
-        var parts = new[] { overlay }.Concat(overlay.GetLogicalDescendants()).OfType<Control>().ToList();
-        Assert.Equal(
-            [Avalonia.Input.WindowDecorationsElementRole.MinimizeButton, Avalonia.Input.WindowDecorationsElementRole.MaximizeButton, Avalonia.Input.WindowDecorationsElementRole.CloseButton],
-            parts.OfType<Button>().Select(Avalonia.Controls.Chrome.WindowDecorationProperties.GetElementRole));
-        Assert.Empty(parts.OfType<TextBlock>());
-
-        // Our own bar: the empty area drags the window, the back button stays clickable.
-        Assert.Equal(Avalonia.Input.WindowDecorationsElementRole.TitleBar,
-            Avalonia.Controls.Chrome.WindowDecorationProperties.GetElementRole(window.FindControl<Grid>("TitleBar")!));
-        Assert.Equal(Avalonia.Input.WindowDecorationsElementRole.User,
-            Avalonia.Controls.Chrome.WindowDecorationProperties.GetElementRole(window.FindControl<Button>("BackButton")!));
     }
 
     [AvaloniaFact]

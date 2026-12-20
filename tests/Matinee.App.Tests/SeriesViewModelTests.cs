@@ -62,8 +62,21 @@ public sealed class SeriesViewModelTests : IDisposable
         Assert.Equal(["Season 1", "Season 2", "Season 3"], vm.Seasons.Select(s => s.Title));
         Assert.Equal("3 seasons", vm.SeasonCount);
         Assert.Equal("Two detectives.", vm.Details?.Overview);
-        Assert.Equal("2020 · Crime", vm.Meta);
+        Assert.Equal("2020", vm.Meta);
+        Assert.True(vm.HasGenres);
+        Assert.Equal(["Crime"], vm.Details?.Genres);
         Assert.False(vm.HasNoSeasons);
+    }
+
+    [Fact]
+    public async Task GenreOpensThatGenresGrid()
+    {
+        var vm = await Loaded();
+
+        vm.OpenGenreCommand.Execute("Crime");
+
+        var grid = Assert.IsType<Features.Library.LibraryViewModel>(_shell.Pages.Current);
+        Assert.Equal("Crime", grid.Title);
     }
 
     [Fact]

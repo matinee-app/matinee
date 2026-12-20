@@ -151,47 +151,6 @@
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
-  <!-- Window caption buttons (drawn by Theme/WindowDecorations.axaml), Windows 11 sizes, flat. -->
-  <Style Selector="Button.caption">
-    <Setter Property="Width" Value="46" />
-    <Setter Property="Height" Value="40" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Button.caption:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
-  </Style>
-  <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="#C42B1C" />
-  </Style>
-  <Style Selector="Path.caption">
-    <Setter Property="Width" Value="10" />
-    <Setter Property="Height" Value="10" />
-    <Setter Property="Stretch" Value="None" />
-    <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
-    <Setter Property="StrokeThickness" Value="1" />
-  </Style>
-
-  <!-- Title bar back button: lines up with the rail below it. -->
-  <Style Selector="Button.titleBack">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="Width" Value="72" />
-    <Setter Property="Height" Value="40" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Button.titleBack:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
-  </Style>
-  <Style Selector="Button.titleBack:pointerover Path.icon">
-    <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
-  </Style>
-
   <!-- Rail buttons -->
   <Style Selector="Button.rail">
     <Setter Property="Background" Value="Transparent" />

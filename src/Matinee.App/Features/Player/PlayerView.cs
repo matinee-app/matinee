@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -14,7 +13,6 @@ namespace Matinee.App.Features.Player;
 /// </summary>
 public sealed class PlayerView : UserControl
 {
-    private const double TitleBarHeight = 40;
     private readonly Control _video;
     private PlayerViewModel? _vm;
     private nint _pendingHwnd;
@@ -45,9 +43,7 @@ public sealed class PlayerView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_vm is not null) _vm.PropertyChanged -= OnViewModelPropertyChanged;
         _vm = DataContext as PlayerViewModel;
-        if (_vm is not null) _vm.PropertyChanged += OnViewModelPropertyChanged;
         if (_overlay is not null) _overlay.DataContext = _vm;
         TryStart();
     }
@@ -71,7 +67,7 @@ public sealed class PlayerView : UserControl
         if (!OperatingSystem.IsWindows()) return;
         if (TopLevel.GetTopLevel(this) is not Window main || main.TryGetPlatformHandle()?.HandleDescriptor != "HWND") return;
         _overlay = new PlayerOverlayWindow { DataContext = _vm };
-        _link = new OverlayLink(main, _overlay) { TopInsetDip = InsetFor(_vm) };
+        _link = new OverlayLink(main, _overlay);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -82,12 +78,4 @@ public sealed class PlayerView : UserControl
         _link = null;
         _overlay = null;
     }
-
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (OperatingSystem.IsWindows() && e.PropertyName == nameof(PlayerViewModel.IsFullscreen) && _link is not null)
-            _link.TopInsetDip = InsetFor(_vm);
-    }
-
-    private static double InsetFor(PlayerViewModel? vm) => vm is { IsFullscreen: true } ? 0 : TitleBarHeight;
 }

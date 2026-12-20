@@ -145,9 +145,9 @@
         </LinearGradientBrush>
       </Grid.Background>
       <!-- Only the bars' content (here, the buttons and the seek bar) holds the controls up, not the faded strips around it. -->
-      <!-- Back to where playback started from, when there's no custom title bar with its back button (Linux). -->
+      <!-- Back to where playback started from (the way out with the mouse, in a window or fullscreen). -->
       <Button x:Name="PlayerBackButton" Grid.Column="0" Classes="player" Margin="16,14,0,0" VerticalAlignment="Top"
-              ToolTip.Tip="Back (Esc)" Command="{Binding CloseCommand}" IsVisible="{Binding ShowsBackButton}">
+              ToolTip.Tip="Back (Esc)" Command="{Binding CloseCommand}">
         <Path Classes="icon" Data="{StaticResource IconBack}" />
       </Button>
       <StackPanel x:Name="TitleArea" Grid.Column="1" Margin="28,18,16,32" Spacing="2" Background="Transparent" HorizontalAlignment="Left">
