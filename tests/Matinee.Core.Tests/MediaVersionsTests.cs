@@ -162,4 +162,22 @@ public sealed class MediaVersionsTests
     [InlineData("DOVIWithHDR10", true)]
     [InlineData("HLG", true)]
     public void IsHdrReadsTheRange(string? range, bool hdr) => Assert.Equal(hdr, MediaVersions.IsHdr(range));
+
+    [Fact]
+    public void A1440pFileIsOverA1080pCap()
+    {
+        var sources = new[] { Source("a", W(2560, 1440)), Source("b", W(1920, 1080)) };
+
+        Assert.Equal("b", MediaVersions.Preferred(sources, Cap1080).MediaSourceId);
+        Assert.Equal(1440, MediaVersions.NominalHeight(2560, 1440));
+        Assert.Equal(1080, MediaVersions.NominalHeight(1440, 1080));
+    }
+
+    [Fact]
+    public void CarryOverAtTheSameHeightTakesSdrWhenPreferred()
+    {
+        var sources = new[] { Source("a", V(null, 2160, "DOVI")), Source("b", V(null, 2160, "SDR")) };
+
+        Assert.Equal("b", MediaVersions.Closest(sources, Source("x", V(null, 2160, "HDR10")), Sdr).MediaSourceId);
+    }
 }

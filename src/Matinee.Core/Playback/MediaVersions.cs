@@ -22,6 +22,7 @@ public static class MediaVersions
         return sources
             .Where(s => s.Version?.Height is { } h && h <= height)
             .OrderByDescending(s => s.Version!.Height)
+            .ThenBy(s => fallback.PreferSdr && IsHdr(s.Version!.VideoRange) ? 1 : 0)
             .FirstOrDefault() ?? Preferred(sources, fallback);
     }
 
@@ -43,16 +44,20 @@ public static class MediaVersions
             .First();
     }
 
-    /// <summary>The height a frame is known by: 2160 (4K), 1080 or 720, by width first so wide (scope) frames still count
-    /// as their resolution; otherwise the height itself. Null when neither is known.</summary>
-    public static int? NominalHeight(int? width, int? height) => (width, height) switch
+    /// <summary>The height a frame is known by: 2160 (4K), 1080 or 720 by width, so wide (scope) frames still count as
+    /// their resolution, unless the frame is taller than that (1440p, 4:3), then its height. Null when neither is known.</summary>
+    public static int? NominalHeight(int? width, int? height)
     {
-        ( >= 3200, _) => 2160,
-        ( >= 1800, _) => 1080,
-        ( >= 1200, _) => 720,
-        (_, { } h and > 0) => h,
-        _ => null,
-    };
+        int? byWidth = width switch { >= 3200 => 2160, >= 1800 => 1080, >= 1200 => 720, _ => null };
+        int? known = height is > 0 ? height : null;
+        return (byWidth, known) switch
+        {
+            ({ } w, { } h) => Math.Max(w, h),
+            ({ } w, null) => w,
+            (null, { } h) => h,
+            _ => null,
+        };
+    }
 
     /// <summary>The tallest nominal height <paramref name="max"/> allows; null for any.</summary>
     public static int? CapHeight(MaxResolution max) => max switch
