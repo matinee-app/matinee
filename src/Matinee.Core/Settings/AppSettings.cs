@@ -36,6 +36,10 @@ public sealed record AppSettings
     /// <summary>The player's volume (0–150; above 100 is a software boost), kept from the last playback.</summary>
     public int Volume { get; init; } = 100;
 
+    /// <summary>Night mode: mpv's <c>dynaudnorm</c> levels loud and quiet passages. Toggled in the player (N, the moon
+    /// button) or in Settings, kept from the last playback like <see cref="Volume"/>.</summary>
+    public bool NightMode { get; init; }
+
     /// <summary>Chapter names (lowercase) that mark an intro, when the server has no media segments.</summary>
     public IReadOnlyList<string> IntroKeywords { get; init; } = Segments.ChapterKeywords.Default.Intro;
 
@@ -72,6 +76,7 @@ public sealed record AppSettings
         && CacheMiB == other.CacheMiB
         && PreviewStorageMiB == other.PreviewStorageMiB
         && Volume == other.Volume
+        && NightMode == other.NightMode
         && IntroKeywords.SequenceEqual(other.IntroKeywords)
         && OutroKeywords.SequenceEqual(other.OutroKeywords)
         && AutoSkip == other.AutoSkip
@@ -80,7 +85,7 @@ public sealed record AppSettings
         && AutomaticUpdateChecks == other.AutomaticUpdateChecks;
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr);
+        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, NightMode);
 }
 
 /// <summary>What the player skips by itself: nothing (the skip button only), intros, or intros and credits.</summary>

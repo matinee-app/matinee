@@ -147,6 +147,7 @@ internal sealed class SettingsFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? CacheMiB { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? PreviewStorageMiB { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Volume { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? NightMode { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? IntroKeywords { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? OutroKeywords { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AutoSkipMode? AutoSkip { get; set; }
@@ -171,6 +172,7 @@ internal sealed class SettingsFile
             CacheMiB = s.CacheMiB == d.CacheMiB ? null : s.CacheMiB,
             PreviewStorageMiB = s.PreviewStorageMiB == d.PreviewStorageMiB ? null : s.PreviewStorageMiB,
             Volume = s.Volume == d.Volume ? null : s.Volume,
+            NightMode = s.NightMode == d.NightMode ? null : s.NightMode,
             IntroKeywords = s.IntroKeywords.SequenceEqual(d.IntroKeywords) ? null : [.. s.IntroKeywords],
             OutroKeywords = s.OutroKeywords.SequenceEqual(d.OutroKeywords) ? null : [.. s.OutroKeywords],
             AutoSkip = s.AutoSkip == d.AutoSkip ? null : s.AutoSkip,
@@ -199,6 +201,7 @@ internal sealed class SettingsFile
             PreviewStorageMiB = Math.Clamp(PreviewStorageMiB ?? d.PreviewStorageMiB,
                 SettingsLimits.MinPreviewStorageMiB, SettingsLimits.MaxPreviewStorageMiB),
             Volume = Math.Clamp(Volume ?? d.Volume, 0, Playback.PlayerVolume.Max),
+            NightMode = NightMode ?? d.NightMode,
             IntroKeywords = IntroKeywords is null ? d.IntroKeywords : Segments.ChapterKeywords.Normalize(IntroKeywords),
             OutroKeywords = OutroKeywords is null ? d.OutroKeywords : Segments.ChapterKeywords.Normalize(OutroKeywords),
             AutoSkip = AutoSkip is { } skip && Enum.IsDefined(skip) ? skip : d.AutoSkip,

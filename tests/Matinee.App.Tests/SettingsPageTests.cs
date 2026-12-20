@@ -513,4 +513,16 @@ public sealed class SettingsPageTests : IDisposable
         Assert.Equal(new VersionPreference(MaxResolution.Hd, false), (await Saved(page)).Versions);
         Assert.Equal(["Any", "4K", "1080p", "720p"], page.MaxResolutions.Select(Labels.MaxResolution));
     }
+
+    [Fact]
+    public async Task NightModeLoadsAndSaves()
+    {
+        await _f.Settings.SaveAsync(AppSettings.Default with { NightMode = true }, CancellationToken.None);
+        var page = await Loaded();
+        Assert.True(page.NightMode);
+
+        page.NightMode = false;
+
+        Assert.False((await Saved(page)).NightMode);
+    }
 }

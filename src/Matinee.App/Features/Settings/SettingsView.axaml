@@ -159,6 +159,13 @@
                 </Grid>
                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
                   <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Night mode" />
+                    <TextBlock Classes="caption" Text="Evens out loud and quiet passages." />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding NightMode}" OnContent="" OffContent="" />
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="Seek bar previews" />
                     <TextBlock Classes="caption" Text="Thumbnails when you hover the seek bar. Reads a little extra from the server." />
                   </StackPanel>
