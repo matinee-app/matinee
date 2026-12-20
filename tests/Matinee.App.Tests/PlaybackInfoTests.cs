@@ -18,8 +18,22 @@ public class PlaybackInfoTests
     };
 
     private static Dictionary<string, string> Lines(PlaybackStats stats, PlayerState? state = null, PlaybackSource? source = null,
-        bool nightMode = false) =>
-        PlaybackInfo.Lines(stats, state ?? PlayerState.Initial, source ?? Source(), nightMode).ToDictionary(l => l.Label, l => l.Value);
+        bool nightMode = false, VideoOptions? video = null) =>
+        PlaybackInfo.Lines(stats, state ?? PlayerState.Initial, source ?? Source(), nightMode, video).ToDictionary(l => l.Label, l => l.Value);
+
+    [Fact]
+    public void VideoOptionRowsOnlyWhenSet()
+    {
+        Assert.DoesNotContain("Aspect", Lines(Hevc4K).Keys);
+        Assert.DoesNotContain("Fill screen", Lines(Hevc4K, video: VideoOptions.Default).Keys);
+
+        var lines = Lines(Hevc4K, video: new VideoOptions("2.35:1", FillScreen: true, Deinterlace: true));
+
+        Assert.Equal("2.35:1 (override)", lines["Aspect"]);
+        Assert.Equal("On", lines["Fill screen"]);
+        Assert.Equal("On", lines["Deinterlace"]);
+        Assert.Equal(["Video", "Aspect", "Fill screen", "Deinterlace", "HDR"], lines.Keys.SkipWhile(k => k != "Video").Take(5));
+    }
 
     [Fact]
     public void AudioFilterRowOnlyWhileNightModeIsOn()

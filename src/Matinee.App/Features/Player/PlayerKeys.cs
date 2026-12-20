@@ -24,6 +24,9 @@ public enum PlayerCommand
     SpeedDown, SpeedUp, SpeedReset,
     /// <summary>Night mode on or off: a filter that levels loud and quiet passages.</summary>
     ToggleNightMode,
+    /// <summary>The video options: the next aspect ratio override, crop to fill the screen, deinterlace, and save the frame
+    /// as a picture.</summary>
+    CycleAspect, ToggleFillScreen, ToggleDeinterlace, SaveFrame,
 }
 
 /// <summary>One key of the player's map: a key with modifiers, or, with <see cref="Symbol"/> (and <see cref="Key.None"/>),
@@ -81,6 +84,10 @@ public static class PlayerKeys
             new(Key.X, none, PlayerCommand.SubtitleDelayUp),
             new(Key.Z, KeyModifiers.Control, PlayerCommand.AudioDelayDown),
             new(Key.X, KeyModifiers.Control, PlayerCommand.AudioDelayUp),
+            new(Key.C, none, PlayerCommand.CycleAspect),
+            new(Key.W, none, PlayerCommand.ToggleFillScreen),
+            new(Key.D, none, PlayerCommand.ToggleDeinterlace),
+            new(Key.P, none, PlayerCommand.SaveFrame),
             new(Key.F, none, PlayerCommand.ToggleFullscreen),
             new(Key.F11, none, PlayerCommand.ToggleFullscreen),
             new(Key.N, KeyModifiers.Shift, PlayerCommand.NextEpisode),
@@ -145,6 +152,10 @@ public static class PlayerKeys
         [PlayerCommand.SubtitleDelayUp] = "Subtitle delay +100 ms",
         [PlayerCommand.AudioDelayDown] = "Audio delay −100 ms",
         [PlayerCommand.AudioDelayUp] = "Audio delay +100 ms",
+        [PlayerCommand.CycleAspect] = "Next aspect ratio",
+        [PlayerCommand.ToggleFillScreen] = "Fill screen",
+        [PlayerCommand.ToggleDeinterlace] = "Deinterlace",
+        [PlayerCommand.SaveFrame] = "Save the frame as a picture",
         [PlayerCommand.ToggleFullscreen] = "Fullscreen",
         [PlayerCommand.NextEpisode] = "Next episode",
         [PlayerCommand.Restart] = "Restart this video",

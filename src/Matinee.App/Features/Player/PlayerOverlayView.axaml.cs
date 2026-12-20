@@ -22,6 +22,7 @@ public partial class PlayerOverlayView : UserControl
     private Flyout EpisodesFlyout => (Flyout)EpisodesButton.Flyout!;
     private Flyout TracksFlyout => (Flyout)TracksButton.Flyout!;
     private Flyout SpeedFlyout => (Flyout)SpeedButton.Flyout!;
+    private Flyout VideoFlyout => (Flyout)VideoButton.Flyout!;
 
     public PlayerOverlayView()
     {
@@ -38,7 +39,7 @@ public partial class PlayerOverlayView : UserControl
             bar.PointerEntered += (_, _) => SetOverControls(true);
             bar.PointerExited += (_, _) => SetOverControls(false);
         }
-        foreach (var flyout in new[] { EpisodesFlyout, TracksFlyout, SpeedFlyout })
+        foreach (var flyout in new[] { EpisodesFlyout, TracksFlyout, SpeedFlyout, VideoFlyout })
         {
             flyout.Opening += (_, _) =>
             {
@@ -50,6 +51,8 @@ public partial class PlayerOverlayView : UserControl
         // After layout, so the rows exist and have their places.
         EpisodesFlyout.Opened += (_, _) => Dispatcher.UIThread.Post(ScrollToCurrentEpisode, DispatcherPriority.Loaded);
         WireVolumeSlider();
+        // Saving closes the menu, so the notice that names the file shows over the picture.
+        SaveFrameButton.Click += (_, _) => VideoFlyout.Hide();
         // A pick closes the speed menu (one choice, unlike the tracks menu's two lists). Once opened: the binding
         // selects the current speed while the menu opens, which isn't a pick.
         var speedMenuShown = false;
@@ -162,6 +165,7 @@ public partial class PlayerOverlayView : UserControl
                 EpisodesFlyout.Hide();
                 TracksFlyout.Hide();
                 SpeedFlyout.Hide();
+                VideoFlyout.Hide();
                 break;
             case nameof(PlayerViewModel.PreviewFraction) or nameof(PlayerViewModel.PreviewVisible):
                 PlacePreview();

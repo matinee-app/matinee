@@ -163,6 +163,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         var saved = _settings.Load();
         player.SetVolume(saved.Volume);
         ApplyNightMode(saved.NightMode);
+        ApplyFillScreen(saved.FillScreen);
         try
         {
             await _session.StartAsync(_request, CancellationToken.None);
@@ -246,6 +247,10 @@ public sealed partial class PlayerViewModel : ObservableObject
             case PlayerCommand.SpeedUp: StepSpeed(1); break;
             case PlayerCommand.SpeedReset: ResetSpeed(); break;
             case PlayerCommand.ToggleNightMode: ToggleNightMode(); break;
+            case PlayerCommand.CycleAspect: CycleAspect(); break;
+            case PlayerCommand.ToggleFillScreen: ToggleFillScreen(); break;
+            case PlayerCommand.ToggleDeinterlace: ToggleDeinterlace(); break;
+            case PlayerCommand.SaveFrame: PendingFrame = SaveFrameAsync(); break;
         }
     }
 
@@ -324,7 +329,8 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         var player = _player;
         if (player is null || Volatile.Read(ref _infoSource) is not { } source || IsLoading) return null;
-        return PlaybackInfo.Lines(player.ReadStats(), player.State, source, Volatile.Read(ref _nightModeForInfo));
+        return PlaybackInfo.Lines(player.ReadStats(), player.State, source, Volatile.Read(ref _nightModeForInfo),
+            Volatile.Read(ref _videoForInfo));
     }
 
     [RelayCommand]
@@ -399,7 +405,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (_session is not null) await _session.StopAsync();
         if (_player is not null)
         {
-            await SavePlayerSettingsAsync(_player.State.Volume, IsNightMode);
+            await SavePlayerSettingsAsync(_player.State.Volume, IsNightMode, IsFillScreen);
             _player.StateChanged -= OnStateChanged;
             await _player.DisposeAsync();
         }
@@ -407,15 +413,16 @@ public sealed partial class PlayerViewModel : ObservableObject
         Closed?.Invoke();
     }
 
-    /// <summary>The volume and night mode, as they are now, for the next playback.</summary>
-    private async Task SavePlayerSettingsAsync(int volume, bool nightMode)
+    /// <summary>The volume, night mode and fill screen, as they are now, for the next playback.</summary>
+    private async Task SavePlayerSettingsAsync(int volume, bool nightMode, bool fillScreen)
     {
         try
         {
             // Only these change: a setting changed elsewhere meanwhile is kept.
             var current = _settings.Load();
-            if (current.Volume != volume || current.NightMode != nightMode)
-                await _settings.UpdateAsync(s => s with { Volume = volume, NightMode = nightMode }, CancellationToken.None);
+            if (current.Volume != volume || current.NightMode != nightMode || current.FillScreen != fillScreen)
+                await _settings.UpdateAsync(s => s with { Volume = volume, NightMode = nightMode, FillScreen = fillScreen },
+                    CancellationToken.None);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

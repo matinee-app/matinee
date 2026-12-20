@@ -148,6 +148,7 @@ internal sealed class SettingsFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? PreviewStorageMiB { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Volume { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? NightMode { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? FillScreen { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? IntroKeywords { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? OutroKeywords { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AutoSkipMode? AutoSkip { get; set; }
@@ -173,6 +174,7 @@ internal sealed class SettingsFile
             PreviewStorageMiB = s.PreviewStorageMiB == d.PreviewStorageMiB ? null : s.PreviewStorageMiB,
             Volume = s.Volume == d.Volume ? null : s.Volume,
             NightMode = s.NightMode == d.NightMode ? null : s.NightMode,
+            FillScreen = s.FillScreen == d.FillScreen ? null : s.FillScreen,
             IntroKeywords = s.IntroKeywords.SequenceEqual(d.IntroKeywords) ? null : [.. s.IntroKeywords],
             OutroKeywords = s.OutroKeywords.SequenceEqual(d.OutroKeywords) ? null : [.. s.OutroKeywords],
             AutoSkip = s.AutoSkip == d.AutoSkip ? null : s.AutoSkip,
@@ -202,6 +204,7 @@ internal sealed class SettingsFile
                 SettingsLimits.MinPreviewStorageMiB, SettingsLimits.MaxPreviewStorageMiB),
             Volume = Math.Clamp(Volume ?? d.Volume, 0, Playback.PlayerVolume.Max),
             NightMode = NightMode ?? d.NightMode,
+            FillScreen = FillScreen ?? d.FillScreen,
             IntroKeywords = IntroKeywords is null ? d.IntroKeywords : Segments.ChapterKeywords.Normalize(IntroKeywords),
             OutroKeywords = OutroKeywords is null ? d.OutroKeywords : Segments.ChapterKeywords.Normalize(OutroKeywords),
             AutoSkip = AutoSkip is { } skip && Enum.IsDefined(skip) ? skip : d.AutoSkip,

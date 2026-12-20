@@ -112,6 +112,7 @@ public sealed class MpvPlayer : IPlayer
             ("demuxer-max-bytes", $"{options.CacheMiB}MiB"),
             ("demuxer-max-back-bytes", "64MiB"),
             ("volume-max", PlayerVolume.Max.ToString(CultureInfo.InvariantCulture)),
+            ("screenshot-format", "png"),
         ];
         foreach (var (name, value) in settings) mpv.SetOption(name, value);
         foreach (var (name, value) in SubtitleOptions.For(options.SubtitleStyle ?? Core.Settings.SubtitleStyle.Default, options.SubtitleScale))
@@ -204,6 +205,39 @@ public sealed class MpvPlayer : IPlayer
     /// <summary>Sets the whole <c>af</c> list (Matinee sets no other filter), so turning it on twice adds it once. mpv
     /// keeps <c>af</c> across files.</summary>
     public void SetNightMode(bool on) => TrySetProperty("af", on ? NightModeFilter : "");
+
+    public void SetAspectOverride(string? ratio) => TrySetProperty("video-aspect-override", ratio ?? "-1");
+
+    public void SetFillScreen(bool on) => TrySetProperty("panscan", on ? "1" : "0");
+
+    public void SetDeinterlace(bool on) => TrySetProperty("deinterlace", on ? "yes" : "no");
+
+    /// <summary>mpv's <c>screenshot-to-file … video</c>, off the caller's thread (encoding a 4K PNG takes a while), under
+    /// the read gate so the handle isn't destroyed meanwhile. The folder is created first.</summary>
+    public Task SaveFrameAsync(string path) => Task.Run(() =>
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new PlayerException($"Can't create the folder for {Path.GetFileName(path)}: {e.Message}");
+        }
+        lock (_readGate)
+        {
+            if (Volatile.Read(ref _disposed) != 0 || Destroyed) throw new PlayerException("The player is closed.");
+            try
+            {
+                _mpv.Command("screenshot-to-file", path, "video");
+            }
+            catch (MpvException e)
+            {
+                throw new PlayerException($"No frame saved: {e.Message}");
+            }
+        }
+        if (!File.Exists(path)) throw new PlayerException("No frame saved.");
+    });
 
     public void SetSubtitleDelay(TimeSpan delay) => TrySetProperty("sub-delay", Seconds(delay));
 

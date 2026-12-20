@@ -69,6 +69,25 @@ public sealed class FakePlayer : IPlayer
         NightModeSets++;
     }
 
+    public string? AspectOverride { get; private set; }
+    public bool FillScreen { get; private set; }
+    public bool Deinterlace { get; private set; }
+
+    /// <summary>The paths <see cref="SaveFrameAsync"/> was given; with <see cref="FailSaveFrame"/> it throws instead.</summary>
+    public List<string> SavedFrames { get; } = [];
+    public bool FailSaveFrame { get; set; }
+
+    public void SetAspectOverride(string? ratio) => AspectOverride = ratio;
+    public void SetFillScreen(bool on) => FillScreen = on;
+    public void SetDeinterlace(bool on) => Deinterlace = on;
+
+    public Task SaveFrameAsync(string path)
+    {
+        if (FailSaveFrame) return Task.FromException(new PlayerException("No frame"));
+        SavedFrames.Add(path);
+        return Task.CompletedTask;
+    }
+
     public void SelectAudio(int? serverIndex) => SelectedAudio = serverIndex;
 
     public void SelectSubtitle(int? serverIndex) => SelectedSubtitle = serverIndex;

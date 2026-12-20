@@ -311,4 +311,18 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.True(new SettingsStore(_dir).Load().NightMode);
         Assert.NotEqual(AppSettings.Default, new SettingsStore(_dir).Load());
     }
+
+    [Fact]
+    public async Task FillScreenRoundTripsAndIsSparse()
+    {
+        var store = new SettingsStore(_dir);
+        Assert.False(store.Load().FillScreen);
+
+        await store.SaveAsync(AppSettings.Default with { SeekStepSeconds = 30 }, CancellationToken.None);
+        Assert.DoesNotContain("FillScreen", await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json")));
+
+        await store.SaveAsync(AppSettings.Default with { FillScreen = true }, CancellationToken.None);
+        Assert.True(new SettingsStore(_dir).Load().FillScreen);
+        Assert.NotEqual(AppSettings.Default, new SettingsStore(_dir).Load());
+    }
 }

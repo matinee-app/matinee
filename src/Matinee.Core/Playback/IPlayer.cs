@@ -91,6 +91,19 @@ public interface IPlayer : IAsyncDisposable
     /// starts with it off.</summary>
     void SetNightMode(bool on);
 
+    /// <summary>mpv <c>video-aspect-override</c>: a ratio such as "2.35:1", or null for the file's own. Kept across files.</summary>
+    void SetAspectOverride(string? ratio);
+
+    /// <summary>mpv <c>panscan</c>: crop the picture to fill the window when their shapes differ. Kept across files.</summary>
+    void SetFillScreen(bool on);
+
+    /// <summary>mpv <c>deinterlace</c>. Kept across files.</summary>
+    void SetDeinterlace(bool on);
+
+    /// <summary>Writes the frame on screen, as decoded (no subtitles), to <paramref name="path"/> as a PNG. Throws
+    /// <see cref="PlayerException"/> when there is no frame to save or the file can't be written.</summary>
+    Task SaveFrameAsync(string path);
+
     void SelectAudio(int? serverIndex);
 
     /// <summary>mpv <c>sub-delay</c>: positive shows subtitles later. Reset to 0 for every new file.</summary>

@@ -9,16 +9,25 @@ namespace Matinee.App.Features.Player;
 /// <summary>One row of the playback info overlay: "Decoder", "Hardware (d3d11va)".</summary>
 public sealed record InfoLine(string Label, string Value);
 
+/// <summary>The video options the info overlay shows when they aren't the default: an aspect override ("2.35:1", null for
+/// the file's own), fill screen, deinterlace.</summary>
+public sealed record VideoOptions(string? Aspect, bool FillScreen, bool Deinterlace)
+{
+    public static VideoOptions Default { get; } = new(null, false, false);
+}
+
 /// <summary>The playback info overlay's rows, from the player's numbers, its state (cache) and the version playing.
-/// Always the same rows in the same order (but "Audio filter", there only while night mode is on); an unknown value is
+/// Always the same rows in the same order (but "Audio filter", there only while night mode is on, and the video options'
+/// rows, there only when set); an unknown value is
 /// a dash.</summary>
 public static class PlaybackInfo
 {
     private const string Unknown = "—";
 
     public static IReadOnlyList<InfoLine> Lines(PlaybackStats stats, PlayerState state, PlaybackSource source,
-        bool nightMode = false)
+        bool nightMode = false, VideoOptions? video = null)
     {
+        video ??= VideoOptions.Default;
         var hasVideo = stats.Width is not null || stats.VideoCodec is not null;
         return
         [
@@ -27,6 +36,9 @@ public static class PlaybackInfo
             new("Video", Join(Labels.VideoCodec(stats.VideoCodec),
                 stats is { Width: { } w, Height: { } h } ? $"{w}×{h}" : null,
                 stats.Fps is { } fps ? fps.ToString("0.###", CultureInfo.InvariantCulture) + " fps" : null)),
+            .. (video.Aspect is { } aspect ? [new InfoLine("Aspect", $"{aspect} (override)")] : Array.Empty<InfoLine>()),
+            .. (video.FillScreen ? [new InfoLine("Fill screen", "On")] : Array.Empty<InfoLine>()),
+            .. (video.Deinterlace ? [new InfoLine("Deinterlace", "On")] : Array.Empty<InfoLine>()),
             new("HDR", hasVideo ? Hdr(stats.Gamma, source.Version?.VideoRange) : Unknown),
             new("Decoder", !hasVideo ? Unknown
                 : stats.HardwareDecoder is { Length: > 0 } hw && hw != "no" ? $"Hardware ({hw})" : "Software"),

@@ -119,6 +119,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>The player's night mode (also toggled in the player with N or the moon button).</summary>
     [ObservableProperty] public partial bool NightMode { get; set; }
 
+    /// <summary>The player's fill screen (also toggled in the player with W or the Video menu).</summary>
+    [ObservableProperty] public partial bool FillScreen { get; set; }
+
     public IReadOnlyList<Core.Playback.MaxResolution> MaxResolutions { get; } =
         [Core.Playback.MaxResolution.Any, Core.Playback.MaxResolution.Uhd, Core.Playback.MaxResolution.FullHd, Core.Playback.MaxResolution.Hd];
 
@@ -208,6 +211,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             MaxResolution = s.MaxResolution;
             PreferSdr = s.PreferSdr;
             NightMode = s.NightMode;
+            FillScreen = s.FillScreen;
             AutomaticUpdateChecks = context.Updates?.AutomaticChecks(s.AutomaticUpdateChecks) ?? false;
         }
         finally
@@ -241,6 +245,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnMaxResolutionChanged(Core.Playback.MaxResolution value) => Save(s => s with { MaxResolution = value });
     partial void OnPreferSdrChanged(bool value) => Save(s => s with { PreferSdr = value });
     partial void OnNightModeChanged(bool value) => Save(s => s with { NightMode = value });
+    partial void OnFillScreenChanged(bool value) => Save(s => s with { FillScreen = value });
 
     /// <summary>Saves, and trims the stored thumbnails to the new size at once.</summary>
     partial void OnPreviewStorageMiBChanged(int value)
