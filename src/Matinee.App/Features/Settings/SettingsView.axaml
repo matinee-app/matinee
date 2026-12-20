@@ -435,6 +435,31 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <!-- The profile's signed-out accounts: sign back in, or remove for good. -->
+                <ItemsControl ItemsSource="{Binding NotSignedInAccounts}"
+                              IsVisible="{Binding NotSignedInAccounts.Count}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SignedOutAccountRowViewModel">
+                      <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                    Tag="SignedOutButtons" IsVisible="{Binding !IsBusy}">
+                          <Button Content="Sign in" Command="{Binding SignInCommand}" />
+                          <Button Content="Remove" Command="{Binding RemoveCommand}" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center" Text="Removing…"
+                                   Tag="RemovingIndicator" IsVisible="{Binding IsBusy}" />
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="{Binding ServerName}" />
+                          <TextBlock Classes="muted" Text="{Binding UserName}" />
+                          <TextBlock Classes="caption" Text="{Binding ServerAddress}" />
+                        </StackPanel>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <Button HorizontalAlignment="Left" Content="Add a server" Command="{Binding AddServerCommand}" />
               </StackPanel>
             </Border>

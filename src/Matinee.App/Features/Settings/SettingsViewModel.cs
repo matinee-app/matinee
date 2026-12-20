@@ -124,6 +124,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>The Account card: the current account first, then the others in the order they were added.</summary>
     [ObservableProperty] public partial IReadOnlyList<AccountRowViewModel> Accounts { get; private set; } = [];
 
+    /// <summary>The profile's signed-out accounts, after the signed-in ones: each can be signed back in to or removed.</summary>
+    [ObservableProperty] public partial IReadOnlyList<SignedOutAccountRowViewModel> NotSignedInAccounts { get; private set; } = [];
+
     public string VersionLabel { get; } = "Matinee " + (typeof(SettingsViewModel).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "");
 
@@ -311,12 +314,13 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         switch (e.PropertyName)
         {
-            case nameof(IAccounts.SignedIn) or nameof(IAccounts.Current):
+            case nameof(IAccounts.SignedIn) or nameof(IAccounts.Current) or nameof(IAccounts.NotSignedIn):
                 Refresh();
                 break;
-            case nameof(IAccounts.IsBusy) or nameof(IAccounts.SigningOutId):
+            case nameof(IAccounts.IsBusy) or nameof(IAccounts.SigningOutId) or nameof(IAccounts.RemovingId):
                 AddServerCommand.NotifyCanExecuteChanged();
                 foreach (var row in Accounts) row.Refresh();
+                foreach (var row in NotSignedInAccounts) row.Refresh();
                 break;
         }
     }
@@ -325,6 +329,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         if (_accounts is not { } accounts) return;
         Accounts = [.. accounts.SignedIn.OrderBy(a => !a.IsCurrent).Select(a => new AccountRowViewModel(a, accounts))];
+        NotSignedInAccounts = [.. accounts.NotSignedIn.Select(a => new SignedOutAccountRowViewModel(a, accounts))];
     }
 }
 
@@ -346,6 +351,49 @@ public sealed partial class SettingsCategoryItem(SettingsCategory category, stri
     public bool IsPersonal { get; } = isPersonal;
 
     [ObservableProperty] public partial bool IsSelected { get; set; }
+}
+
+/// <summary>One of the profile's signed-out accounts in Settings, with Sign in (login prefilled with it) and Remove
+/// (forget it for good, after asking).</summary>
+public sealed partial class SignedOutAccountRowViewModel : ObservableObject
+{
+    private readonly AccountEntry _entry;
+    private readonly IAccounts _accounts;
+
+    internal SignedOutAccountRowViewModel(AccountEntry entry, IAccounts accounts)
+    {
+        _entry = entry;
+        _accounts = accounts;
+        IsBusy = accounts.RemovingId == entry.Id;
+    }
+
+    public string ServerName => _entry.ServerName;
+    public string UserName => $"Not signed in as {_entry.UserName}";
+    public string ServerAddress => _entry.ServerAddress;
+
+    /// <summary>This row's account is being removed.</summary>
+    [ObservableProperty] public partial bool IsBusy { get; private set; }
+
+    private bool CanAct => !_accounts.IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private void SignIn() => _accounts.SignIn(_entry.Id);
+
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private async Task RemoveAsync()
+    {
+        var confirmed = await _accounts.ConfirmAsync($"Remove {_entry.ServerName}?",
+            "Matinee forgets this account and your choices for it (track picks, library sort and filter). Signing in again starts fresh.",
+            "Remove");
+        if (confirmed) await _accounts.RemoveAsync(_entry.Id);
+    }
+
+    internal void Refresh()
+    {
+        IsBusy = _accounts.RemovingId == _entry.Id;
+        SignInCommand.NotifyCanExecuteChanged();
+        RemoveCommand.NotifyCanExecuteChanged();
+    }
 }
 
 /// <summary>What Settings remembers between visits while the app runs: the category last open. Not saved to disk.</summary>

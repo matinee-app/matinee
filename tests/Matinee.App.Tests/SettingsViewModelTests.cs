@@ -184,6 +184,121 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.All(vm.Accounts, r => Assert.False(r.IsBusy));
     }
 
+    private static readonly AccountEntry Old = new("c1", "Old box", "carol", "http://old/", false);
+    private static readonly AccountEntry Attic = new("d1", "Attic", "dave", "http://attic/", false);
+
+    [Fact]
+    public void SignedOutAccountsShowAfterTheSignedInOnes()
+    {
+        var accounts = new FakeAccounts(Home, Den);
+        accounts.SetNotSignedIn(Old, Attic);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+
+        Assert.Equal(["Den", "Home Jellyfin"], vm.Accounts.Select(r => r.ServerName));
+        Assert.Equal([("Old box", "Not signed in as carol", "http://old/"), ("Attic", "Not signed in as dave", "http://attic/")],
+            vm.NotSignedInAccounts.Select(r => (r.ServerName, r.UserName, r.ServerAddress)));
+
+        accounts.SetNotSignedIn(Attic);
+        Assert.Equal(["Attic"], vm.NotSignedInAccounts.Select(r => r.ServerName));
+    }
+
+    [Fact]
+    public async Task RemoveAsksFirstAndRemovesOnYes()
+    {
+        var accounts = new FakeAccounts(Den) { Answer = true };
+        accounts.SetNotSignedIn(Old);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+
+        await vm.NotSignedInAccounts.Single().RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal(("Remove Old box?",
+                "Matinee forgets this account and your choices for it (track picks, library sort and filter). Signing in again starts fresh.",
+                "Remove"),
+            Assert.Single(accounts.Asked));
+        Assert.Equal(["c1"], accounts.Removed);
+    }
+
+    [Fact]
+    public async Task RemoveDoesNothingOnNo()
+    {
+        var accounts = new FakeAccounts(Den) { Answer = false };
+        accounts.SetNotSignedIn(Old);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+
+        await vm.NotSignedInAccounts.Single().RemoveCommand.ExecuteAsync(null);
+
+        Assert.Single(accounts.Asked);
+        Assert.Empty(accounts.Removed);
+    }
+
+    [Fact]
+    public void SignInOpensLoginForThatAccount()
+    {
+        var accounts = new FakeAccounts(Den);
+        accounts.SetNotSignedIn(Old);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+
+        vm.NotSignedInAccounts.Single().SignInCommand.Execute(null);
+
+        Assert.Equal(["c1"], accounts.SignedInTo);
+    }
+
+    [AvaloniaFact]
+    public void ARemovingRowShowsRemovingAndEveryButtonWaits()
+    {
+        var accounts = new FakeAccounts(Den);
+        accounts.SetNotSignedIn(Old, Attic);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+        vm.Category = SettingsCategory.Accounts;
+        var view = new SettingsView { DataContext = vm };
+        var window = new Avalonia.Controls.Window { Width = 800, Height = 1400, Content = view };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        List<(bool Indicator, bool Buttons)> Rows() => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view)
+            .OfType<Avalonia.Controls.TextBlock>().Where(t => t.Tag is "RemovingIndicator")
+            .Select(t => (t.IsVisible, ((Avalonia.Controls.Panel)t.Parent!).Children.OfType<Avalonia.Controls.StackPanel>()
+                .Single(p => p.Tag is "SignedOutButtons").IsVisible)).ToList();
+        Assert.Equal([(false, true), (false, true)], Rows());
+
+        accounts.SetRemoving(true, "c1");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([(true, false), (false, true)], Rows());
+        var attic = vm.NotSignedInAccounts.Single(r => r.ServerName == "Attic");
+        Assert.False(attic.RemoveCommand.CanExecute(null));
+        Assert.False(attic.SignInCommand.CanExecute(null));
+        Assert.False(vm.Accounts.Single().SignOutCommand.CanExecute(null));
+        accounts.SetRemoving(false, null);
+        Assert.True(attic.RemoveCommand.CanExecute(null));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SignedInRowsSignOutAndSignedOutRowsSignInOrRemove()
+    {
+        var accounts = new FakeAccounts(Den);
+        accounts.SetNotSignedIn(Old);
+        var vm = Settings(accounts, out var f);
+        using var _ = f;
+        vm.Category = SettingsCategory.Accounts;
+        var view = new SettingsView { DataContext = vm };
+        var window = new Avalonia.Controls.Window { Width = 800, Height = 1400, Content = view };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        var buttons = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<Avalonia.Controls.Button>()
+            .Where(b => b.IsEffectivelyVisible && b.Content is "Sign out" or "Sign in" or "Remove" or "Add a server")
+            .Select(b => (string)b.Content!).ToList();
+
+        Assert.Equal(["Sign out", "Sign in", "Remove", "Add a server"], buttons);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void OnlyTheSigningOutRowShowsItIsBusy()
     {
