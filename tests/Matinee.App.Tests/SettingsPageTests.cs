@@ -1,3 +1,5 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Matinee.App.Features.Settings;
@@ -350,6 +352,62 @@ public sealed class SettingsPageTests : IDisposable
     }
 
     [Fact]
+    public void CategoriesAreGroupedPersonalThenApplication()
+    {
+        var page = new SettingsViewModel(_f.Context);
+
+        Assert.Equal(["Playback", "Audio & subtitles", "Accounts", "Player", "Network & storage", "About"],
+            page.Categories.Select(c => c.Label));
+        Assert.Equal(["Personal settings", null, null, "Application settings", null, null], page.Categories.Select(c => c.Heading));
+        Assert.Equal([true, true, true, false, false, false], page.Categories.Select(c => c.IsPersonal));
+    }
+
+    [Fact]
+    public void PageNoteNamesTheProfileOnPersonalPages()
+    {
+        var page = new SettingsViewModel(_f.Context with { Profiles = new FakeProfiles() });
+        Assert.Equal("Mate's settings", page.PageNote);
+
+        page.Category = SettingsCategory.Player;
+        Assert.Equal("Shared by everyone on this PC", page.PageNote);
+
+        page.Category = SettingsCategory.Accounts;
+        Assert.Equal("Mate's settings", page.PageNote);
+    }
+
+    [Fact]
+    public void PageNoteWithoutProfilesSaysYourSettings() =>
+        Assert.Equal("Your settings", new SettingsViewModel(_f.Context).PageNote);
+
+    [AvaloniaFact]
+    public async Task TheSideListShowsBothHeadingsAndThePlayerPageHoldsTheApplicationPlaybackSettings()
+    {
+        var page = await Loaded();
+        var window = new Avalonia.Controls.Window { Width = 1000, Height = 1400, Content = new SettingsView { DataContext = page } };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var view = (SettingsView)window.Content!;
+
+        var list = view.GetVisualDescendants().OfType<Avalonia.Controls.ItemsControl>().Single(c => c.Name == "CategoryList");
+        var texts = list.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+        Assert.Equal(["Personal settings", "Playback", "Audio & subtitles", "Accounts", "Application settings", "Player", "Network & storage", "About"], texts);
+
+        Avalonia.Controls.Control Page(string name) => view.GetVisualDescendants().OfType<Avalonia.Controls.Control>().Single(c => c.Name == name);
+        IEnumerable<string?> TextsOn(string name) => Page(name).GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text);
+        page.Category = SettingsCategory.Player;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Contains("Hardware decoding", TextsOn("PlayerPage"));
+        Assert.Contains(Page("PlayerPage").GetVisualDescendants(), c => c.Name == "IntroBox");
+        Assert.DoesNotContain("Hardware decoding", TextsOn("PlaybackPage"));
+        Assert.DoesNotContain(Page("PlaybackPage").GetVisualDescendants(), c => c.Name == "IntroBox");
+        page.Category = SettingsCategory.Playback;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Contains("Skip automatically", TextsOn("PlaybackPage"));
+        Assert.Contains("Seek bar previews", TextsOn("PlaybackPage"));
+        window.Close();
+    }
+
+    [Fact]
     public void PickingACategoryShowsItAndIsRememberedForTheNextVisit()
     {
         var memory = new SettingsMemory();
@@ -400,7 +458,7 @@ public sealed class SettingsPageTests : IDisposable
     [Avalonia.Headless.XUnit.AvaloniaTheory]
     [InlineData(2000, 1000, true, 800)]  // wide: as large as it gets, with room to spare
     [InlineData(1280, 800, true, 464)]   // the default window: the cards narrow to give it room
-    [InlineData(800, 800, false, 426)]   // narrow: above the cards, a third of the height at most
+    [InlineData(800, 800, false, 410)]   // narrow: above the cards, a third of the height (under the page note) at most
     [InlineData(800, 1400, false, 528)]  // narrow and tall: as wide as the cards
     public void TheSubtitlePreviewStaysInViewAsLargeAsThePageAllows(double width, double height, bool beside, double previewWidth)
     {

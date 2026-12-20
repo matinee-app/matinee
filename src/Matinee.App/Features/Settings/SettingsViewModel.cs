@@ -35,14 +35,16 @@ public sealed partial class SettingsViewModel : PageViewModel
         _memory = memory;
         Categories =
         [
-            new(SettingsCategory.Playback, "Playback"),
-            new(SettingsCategory.AudioAndSubtitles, "Audio & subtitles"),
-            new(SettingsCategory.NetworkAndStorage, "Network & storage"),
-            new(SettingsCategory.Accounts, "Accounts"),
-            new(SettingsCategory.About, "About"),
+            new(SettingsCategory.Playback, "Playback", PersonalHeading, isPersonal: true),
+            new(SettingsCategory.AudioAndSubtitles, "Audio & subtitles", null, isPersonal: true),
+            new(SettingsCategory.Accounts, "Accounts", null, isPersonal: true),
+            new(SettingsCategory.Player, "Player", ApplicationHeading, isPersonal: false),
+            new(SettingsCategory.NetworkAndStorage, "Network & storage", null, isPersonal: false),
+            new(SettingsCategory.About, "About", null, isPersonal: false),
         ];
         Category = memory?.Category ?? SettingsCategory.Playback;
         Categories.Single(c => c.Category == Category).IsSelected = true;
+        UpdatePageNote();
         if (context.Accounts is not { } accounts) return;
         _accounts = accounts;
         accounts.PropertyChanged += OnAccountsChanged;
@@ -50,6 +52,17 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 
     private readonly SettingsMemory? _memory;
+
+    private const string PersonalHeading = "Personal settings", ApplicationHeading = "Application settings";
+
+    /// <summary>Under the page's title: whose settings these are ("Jill's settings") on a personal page, "Shared by
+    /// everyone on this PC" on an application one.</summary>
+    [ObservableProperty] public partial string PageNote { get; private set; } = "";
+
+    private void UpdatePageNote() =>
+        PageNote = Categories.Single(c => c.Category == Category).IsPersonal
+            ? context.Profiles?.Current is { } profile ? $"{profile.Name}'s settings" : "Your settings"
+            : "Shared by everyone on this PC";
 
     /// <summary>The list beside the page, in order.</summary>
     public IReadOnlyList<SettingsCategoryItem> Categories { get; }
@@ -61,6 +74,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         foreach (var item in Categories) item.IsSelected = item.Category == value;
         if (_memory is not null) _memory.Category = value;
+        UpdatePageNote();
     }
 
     [RelayCommand]
@@ -314,14 +328,23 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 }
 
-/// <summary>The groups of settings, each its own page.</summary>
-public enum SettingsCategory { Playback, AudioAndSubtitles, NetworkAndStorage, Accounts, About }
+/// <summary>The groups of settings, each its own page: first the personal ones (the profile in use keeps its own), then
+/// the application's (shared by everyone on the PC).</summary>
+public enum SettingsCategory { Playback, AudioAndSubtitles, Accounts, Player, NetworkAndStorage, About }
 
 /// <summary>One entry in the category list.</summary>
-public sealed partial class SettingsCategoryItem(SettingsCategory category, string label) : ObservableObject
+public sealed partial class SettingsCategoryItem(SettingsCategory category, string label, string? heading, bool isPersonal)
+    : ObservableObject
 {
     public SettingsCategory Category { get; } = category;
     public string Label { get; } = label;
+
+    /// <summary>The group's heading, shown above the group's first category; null on the others.</summary>
+    public string? Heading { get; } = heading;
+
+    /// <summary>A personal category (the profile's own settings) rather than an application one.</summary>
+    public bool IsPersonal { get; } = isPersonal;
+
     [ObservableProperty] public partial bool IsSelected { get; set; }
 }
 

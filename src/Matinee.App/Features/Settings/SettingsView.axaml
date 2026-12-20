@@ -93,21 +93,28 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:SettingsCategoryItem">
-            <Button Classes="settingsNav" Classes.selected="{Binding IsSelected}"
-                    Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).SelectCategoryCommand}"
-                    CommandParameter="{Binding}">
-              <Grid ColumnDefinitions="3,*">
-                <Border Classes="navBar" Margin="0,2" />
-                <TextBlock Grid.Column="1" Margin="13,0,12,0" Text="{Binding Label}" />
-              </Grid>
-            </Button>
+            <StackPanel>
+              <!-- The group's heading (Personal settings, Application settings) above its first category. -->
+              <TextBlock Classes="caption" Margin="16,16,12,6" FontWeight="SemiBold" Text="{Binding Heading}"
+                         IsVisible="{Binding Heading, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Button Classes="settingsNav" Classes.selected="{Binding IsSelected}"
+                      Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).SelectCategoryCommand}"
+                      CommandParameter="{Binding}">
+                <Grid ColumnDefinitions="3,*">
+                  <Border Classes="navBar" Margin="0,2" />
+                  <TextBlock Grid.Column="1" Margin="13,0,12,0" Text="{Binding Label}" />
+                </Grid>
+              </Button>
+            </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </StackPanel>
 
-    <!-- The pages: one shows at a time, each keeping its own scroll position. -->
-    <Panel Grid.Column="1">
+    <!-- The pages: one shows at a time, each keeping its own scroll position. Above them, whose settings they are. -->
+    <DockPanel Grid.Column="1">
+    <TextBlock x:Name="PageNote" DockPanel.Dock="Top" Classes="caption" Margin="32,32,32,-16" Text="{Binding PageNote}" />
+    <Panel>
       <ScrollViewer x:Name="PlaybackPage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Playback}}">
         <Grid>
           <!-- Reading width, every card as wide. -->
@@ -131,13 +138,6 @@
                 </Grid>
                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
                   <StackPanel VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="Hardware decoding" />
-                    <TextBlock Classes="caption" Text="Turn off if video shows glitches." />
-                  </StackPanel>
-                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding HardwareDecoding}" OnContent="" OffContent="" />
-                </Grid>
-                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-                  <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="Seek bar previews" />
                     <TextBlock Classes="caption" Text="Thumbnails when you hover the seek bar. Reads a little extra from the server." />
                   </StackPanel>
@@ -149,11 +149,7 @@
             <!-- Skip intro and credits -->
             <Border Classes="settingsCard">
               <StackPanel Spacing="12">
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="title" Text="Skip intro and credits" />
-                  <TextBlock Classes="caption" TextWrapping="Wrap"
-                             Text="When the server has no intro markers, chapters with these names get a skip button. Separate names with commas." />
-                </StackPanel>
+                <TextBlock Classes="title" Text="Skip intro and credits" />
                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
                   <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="Skip automatically" />
@@ -167,6 +163,38 @@
                     </ComboBox.ItemTemplate>
                   </ComboBox>
                 </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
+      <!-- Player: the application's playback settings (shared by everyone on the PC). -->
+      <ScrollViewer x:Name="PlayerPage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Player}}">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="704" /></Grid.ColumnDefinitions>
+          <StackPanel Classes="settingsPage">
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Player" />
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Hardware decoding" />
+                    <TextBlock Classes="caption" Text="Turn off if video shows glitches." />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding HardwareDecoding}" OnContent="" OffContent="" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- The chapter names that mark intros and credits -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="title" Text="Intro and credits chapters" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap"
+                             Text="When the server has no intro markers, chapters with these names get a skip button. Separate names with commas." />
+                </StackPanel>
                 <StackPanel Spacing="4">
                   <TextBlock Text="Intro chapters" />
                   <TextBox x:Name="IntroBox" Text="{Binding IntroKeywordsText}">
@@ -449,5 +477,6 @@
         </Grid>
       </ScrollViewer>
     </Panel>
+    </DockPanel>
   </Grid>
 </UserControl>
