@@ -24,8 +24,12 @@ public enum PlayerCommand
     SpeedDown, SpeedUp, SpeedReset,
 }
 
-/// <summary>One key of the player's map.</summary>
-public sealed record PlayerKeyBinding(Key Key, KeyModifiers Modifiers, PlayerCommand Command);
+/// <summary>One key of the player's map: a key with modifiers, or, with <see cref="Symbol"/> (and <see cref="Key.None"/>),
+/// the character typed, whichever key and modifiers type it.</summary>
+public sealed record PlayerKeyBinding(Key Key, KeyModifiers Modifiers, PlayerCommand Command, string? Symbol = null)
+{
+    public static PlayerKeyBinding Typed(string symbol, PlayerCommand command) => new(Key.None, KeyModifiers.None, command, symbol);
+}
 
 /// <summary>One row of the key help: the keys ("Space / K") and what they do.</summary>
 public sealed record PlayerKeyHelp(string Keys, string Action);
@@ -33,8 +37,9 @@ public sealed record PlayerKeyHelp(string Keys, string Action);
 /// <summary>The player's keyboard map, as a table (<see cref="Bindings"/>) that <see cref="Map"/> looks keys up in and
 /// <see cref="Help"/> describes. Keys with modifiers are left alone (Alt+Tab, Ctrl+…) unless the table lists them:
 /// Alt+Left, which is "back" everywhere in the app and closes the player, Ctrl+Z / Ctrl+X, the audio delay, Shift+N, the
-/// next episode, and Shift+/ (?), the key help. "?", "[" and "]" also match by the typed symbol, for layouts that type
-/// them with other keys (AltGr reports Ctrl+Alt). The media keys: play/pause, next track (next episode), stop, and
+/// next episode, and Shift+/ (?), the key help. "?" also matches by the typed symbol, for layouts that type it with
+/// another key. "[" and "]" (speed) match only by the typed symbol: on Hungarian the keys where a US keyboard has them type
+/// ő and ú, and the brackets come from AltGr+F / AltGr+G (AltGr reports Ctrl+Alt). The media keys: play/pause, next track (next episode), stop, and
 /// previous track (restart this video; the player has no previous episode).
 /// To add a key, add a row here and, ideally, a line to <see cref="Descriptions"/>; the help picks it up either way.</summary>
 public static class PlayerKeys
@@ -64,8 +69,8 @@ public static class PlayerKeys
             new(Key.Up, none, PlayerCommand.VolumeUp),
             new(Key.Down, none, PlayerCommand.VolumeDown),
             new(Key.M, none, PlayerCommand.ToggleMute),
-            new(Key.OemOpenBrackets, none, PlayerCommand.SpeedDown),
-            new(Key.OemCloseBrackets, none, PlayerCommand.SpeedUp),
+            PlayerKeyBinding.Typed("[", PlayerCommand.SpeedDown),
+            PlayerKeyBinding.Typed("]", PlayerCommand.SpeedUp),
             new(Key.Back, none, PlayerCommand.SpeedReset),
             new(Key.S, none, PlayerCommand.CycleSubtitles),
             new(Key.A, none, PlayerCommand.CycleAudio),
@@ -88,19 +93,19 @@ public static class PlayerKeys
     }
 
     private static readonly Dictionary<(Key, KeyModifiers), PlayerCommand> ByKey =
-        Bindings.ToDictionary(b => (b.Key, b.Modifiers), b => b.Command);
+        Bindings.Where(b => b.Symbol is null).ToDictionary(b => (b.Key, b.Modifiers), b => b.Command);
 
-    /// <param name="symbol">The text the key types, when known (<c>KeyEventArgs.KeySymbol</c>): "?", "[" and "]" work on
-    /// layouts where they aren't Shift+/ and the bracket keys.</param>
+    private static readonly Dictionary<string, PlayerCommand> BySymbol =
+        Bindings.Where(b => b.Symbol is not null).ToDictionary(b => b.Symbol!, b => b.Command, StringComparer.Ordinal);
+
+    /// <param name="symbol">The text the key types, when known (<c>KeyEventArgs.KeySymbol</c>): "[" and "]" need it, and
+    /// "?" works by it on layouts where it isn't Shift+/.</param>
     public static PlayerCommand? Map(Key key, KeyModifiers modifiers, string? symbol = null) =>
         ByKey.TryGetValue((key, modifiers), out var command) ? command
-        : symbol switch
-        {
-            "?" => PlayerCommand.ShowKeyHelp,
-            "[" => PlayerCommand.SpeedDown,
-            "]" => PlayerCommand.SpeedUp,
-            _ => null,
-        };
+        : symbol is null ? null
+        : BySymbol.TryGetValue(symbol, out command) ? command
+        : symbol == "?" ? PlayerCommand.ShowKeyHelp
+        : null;
 
     /// <summary>The keyboard's media keys, which Windows' media controls may also deliver (see <see cref="MediaCommandGate"/>).</summary>
     public static bool IsMediaKey(Key key) =>
@@ -179,7 +184,7 @@ public static class PlayerKeys
                 rows.Add((action, []));
                 row = rows.Count - 1;
             }
-            var name = KeyName(binding.Key, binding.Modifiers);
+            var name = binding.Symbol ?? KeyName(binding.Key, binding.Modifiers);
             if (!rows[row].Keys.Contains(name)) rows[row].Keys.Add(name);
         }
         return [.. rows.Select(r => new PlayerKeyHelp(JoinKeys(r.Keys), r.Action))];
@@ -206,8 +211,6 @@ public static class PlayerKeys
             Key.MediaPreviousTrack => "Media previous",
             Key.MediaStop => "Media stop",
             Key.OemQuestion => "/",
-            Key.OemOpenBrackets => "[",
-            Key.OemCloseBrackets => "]",
             Key.Back => "Backspace",
             _ => key.ToString(),
         };

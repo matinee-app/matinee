@@ -217,7 +217,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             case PlayerCommand.TogglePause: TogglePause(); break;
             case PlayerCommand.Play: _player?.SetPaused(false); break;
             case PlayerCommand.Pause: _player?.SetPaused(true); break;
-            case PlayerCommand.Restart: _player?.Seek(TimeSpan.Zero); break;
+            case PlayerCommand.Restart: Restart(); break;
             case PlayerCommand.Stop: PendingClose = CloseAsync(); break;
             case PlayerCommand.SeekBack: SeekBack(); break;
             case PlayerCommand.SeekForward: SeekForward(); break;
@@ -246,6 +246,14 @@ public sealed partial class PlayerViewModel : ObservableObject
         }
     }
 
+    /// <summary>Back to the start, as if the item had just started: an intro there is auto-skipped as on a start.</summary>
+    private void Restart()
+    {
+        if (_player is null) return;
+        _pendingSeek = (TimeSpan.Zero, _time.GetUtcNow());
+        _player.Seek(TimeSpan.Zero);
+    }
+
     /// <summary>Esc: close an open menu, else the key help, else leave fullscreen, else close the player.</summary>
     private void Escape()
     {
@@ -262,15 +270,21 @@ public sealed partial class PlayerViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void SeekBack() => _player?.SeekBy(-_seekStep);
+    private void SeekBack() => SeekBy(-_seekStep);
 
     [RelayCommand]
-    private void SeekForward() => _player?.SeekBy(_seekStep);
+    private void SeekForward() => SeekBy(_seekStep);
+
+    private void SeekBy(TimeSpan delta)
+    {
+        _pendingSeek = null; // where it lands isn't known here
+        _player?.SeekBy(delta);
+    }
 
     [RelayCommand]
     private void SeekTo(double fraction)
     {
-        if (_player is { } p && Duration(p.State) is { } d) p.Seek(d * Math.Clamp(fraction, 0, 1));
+        if (_player is { } p && Duration(p.State) is { } d) UserSeek(d * Math.Clamp(fraction, 0, 1));
     }
 
     /// <summary>One volume step up (<paramref name="direction"/> &gt; 0) or down, onto the next multiple of five:
@@ -408,6 +422,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private void OnStateChanged(PlayerState state)
     {
+        TrackSeekLanding(state);
         _syncing = true;
         try
         {

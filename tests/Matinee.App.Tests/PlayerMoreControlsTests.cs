@@ -84,6 +84,60 @@ public sealed class PlayerMoreControlsTests : IDisposable
     }
 
     [Fact]
+    public async Task NextChapterTwiceBeforeTheSeekLandsStepsOn()
+    {
+        var vm = await Started(Source("ep1", Chapters));
+        At(TimeSpan.FromMinutes(2));
+
+        vm.HandleKey(Key.PageDown, KeyModifiers.None);
+        At(TimeSpan.FromMinutes(2)); // mpv still reports the old position
+        vm.HandleKey(Key.PageDown, KeyModifiers.None);
+
+        Assert.Equal([TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(12)], _player.Seeks);
+    }
+
+    [Fact]
+    public async Task PreviousChapterTwiceBeforeTheSeekLandsStepsBack()
+    {
+        var vm = await Started(Source("ep1", Chapters));
+        At(TimeSpan.FromMinutes(14));
+
+        vm.HandleKey(Key.PageUp, KeyModifiers.None); // restarts "Chapter 3" at 12:00
+        At(TimeSpan.FromMinutes(14)); // mpv still reports the old position
+        vm.HandleKey(Key.PageUp, KeyModifiers.None);
+
+        Assert.Equal([TimeSpan.FromMinutes(12), TimeSpan.FromMinutes(5)], _player.Seeks);
+    }
+
+    [Fact]
+    public async Task AChapterKeyAfterTheSeekLandedGoesFromThePosition()
+    {
+        var vm = await Started(Source("ep1", Chapters));
+        At(TimeSpan.FromMinutes(2));
+
+        vm.HandleKey(Key.PageDown, KeyModifiers.None);
+        At(TimeSpan.FromMinutes(5)); // landed
+        At(TimeSpan.FromMinutes(5) + TimeSpan.FromSeconds(4)); // and played on
+        vm.HandleKey(Key.PageUp, KeyModifiers.None);
+
+        Assert.Equal([TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5)], _player.Seeks); // restarts "Part A"
+    }
+
+    [Fact]
+    public async Task AChapterKeyAfterAnotherSeekGoesFromThePosition()
+    {
+        var vm = await Started(Source("ep1", Chapters));
+        At(TimeSpan.FromMinutes(2));
+
+        vm.HandleKey(Key.PageDown, KeyModifiers.None);
+        vm.SeekToCommand.Execute(0.75); // 18:00
+        At(TimeSpan.FromMinutes(2)); // neither has landed
+        vm.HandleKey(Key.PageUp, KeyModifiers.None);
+
+        Assert.Equal(TimeSpan.FromMinutes(12), _player.Seeks[^1]); // from 18:00, not from 5:00
+    }
+
+    [Fact]
     public async Task NextChapterAfterTheLastDoesNothing()
     {
         var vm = await Started(Source("ep1", Chapters));
@@ -297,6 +351,53 @@ public sealed class PlayerMoreControlsTests : IDisposable
         _time.Advance(TimeSpan.FromSeconds(4.9));
         Assert.NotNull(vm.AutoSkippedLabel);
         _time.Advance(TimeSpan.FromSeconds(0.2));
+        Assert.Null(vm.AutoSkippedLabel);
+    }
+
+    private async Task<PlayerViewModel> AutoSkippingIntro(PlaybackSource? source = null)
+    {
+        await _settings.SaveAsync(AppSettings.Default with { AutoSkip = AutoSkipMode.Intro }, CancellationToken.None);
+        _server.Segments = _ => [new SkipSegment(SegmentKind.Intro, TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(6))];
+        var vm = await Started(source);
+        At(TimeSpan.FromMinutes(1));
+        return vm;
+    }
+
+    [Fact]
+    public async Task SeekingIntoTheIntroWithTheSeekBarDoesNotAutoSkipIt()
+    {
+        var vm = await AutoSkippingIntro();
+
+        vm.SeekToCommand.Execute(0.2); // 4:48
+        At(TimeSpan.FromMinutes(1)); // the seek hasn't landed yet
+        At(TimeSpan.FromMinutes(4.8));
+
+        Assert.Equal([TimeSpan.FromMinutes(4.8)], _player.Seeks);
+        Assert.Null(vm.AutoSkippedLabel);
+        Assert.Equal("Skip intro", vm.SkipLabel);
+    }
+
+    [Fact]
+    public async Task SeekingIntoTheIntroWithAPercentKeyDoesNotAutoSkipIt()
+    {
+        var vm = await AutoSkippingIntro();
+
+        vm.HandleKey(Key.D2, KeyModifiers.None);
+        At(TimeSpan.FromMinutes(4.8));
+
+        Assert.Equal([TimeSpan.FromMinutes(4.8)], _player.Seeks);
+        Assert.Null(vm.AutoSkippedLabel);
+    }
+
+    [Fact]
+    public async Task SeekingIntoTheIntroWithAChapterKeyDoesNotAutoSkipIt()
+    {
+        var vm = await AutoSkippingIntro(Source("ep1", Chapters)); // "Part A" starts at 5:00, inside the intro
+
+        vm.HandleKey(Key.PageDown, KeyModifiers.None);
+        At(TimeSpan.FromMinutes(5));
+
+        Assert.Equal([TimeSpan.FromMinutes(5)], _player.Seeks);
         Assert.Null(vm.AutoSkippedLabel);
     }
 

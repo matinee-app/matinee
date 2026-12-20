@@ -34,14 +34,44 @@ public sealed partial class PlayerViewModel
 
     private List<Chapter> OrderedChapters() => [.. Current.Source.Chapters.OrderBy(c => c.Start)];
 
+    // ---- User seeks ----
+
+    /// <summary>A reported position this close to a seek's target means the seek landed.</summary>
+    private static readonly TimeSpan SeekLandedWithin = TimeSpan.FromSeconds(1);
+
+    /// <summary>A seek that hasn't landed by then is taken as lost: the reported position counts again.</summary>
+    private static readonly TimeSpan SeekLandsWithin = TimeSpan.FromSeconds(10);
+
+    /// <summary>The last absolute seek the user asked for, until mpv reports the position there. The chapter keys go
+    /// from it, so a second press before then steps on instead of targeting the same chapter again.</summary>
+    private (TimeSpan Target, DateTimeOffset At)? _pendingSeek;
+
+    /// <summary>Seek bar, percent and chapter keys: the session knows it was deliberate (no auto-skip where it lands).</summary>
+    private void UserSeek(TimeSpan position)
+    {
+        if (_session is null) return;
+        _pendingSeek = (position, _time.GetUtcNow());
+        _session.Seek(position);
+    }
+
+    /// <summary>Where the chapter keys go from: a seek still landing, else the position.</summary>
+    private TimeSpan ChapterPosition(Core.Playback.PlayerState state) =>
+        _pendingSeek is { } seek && _time.GetUtcNow() - seek.At < SeekLandsWithin ? seek.Target : state.Position;
+
+    private void TrackSeekLanding(Core.Playback.PlayerState state)
+    {
+        if (_pendingSeek is { } seek && (state.Position - seek.Target).Duration() <= SeekLandedWithin) _pendingSeek = null;
+    }
+
     /// <summary>The start of the next chapter, if there's one after the position.</summary>
     [RelayCommand]
     private void NextChapter()
     {
         if (_player is not { } p) return;
         var chapters = OrderedChapters();
-        var index = chapters.FindIndex(c => c.Start > p.State.Position + ChapterAhead);
-        if (index >= 0) GoToChapter(p, chapters, index);
+        var position = ChapterPosition(p.State);
+        var index = chapters.FindIndex(c => c.Start > position + ChapterAhead);
+        if (index >= 0) GoToChapter(chapters, index);
     }
 
     /// <summary>The start of this chapter, or of the one before when near this one's start.</summary>
@@ -51,16 +81,16 @@ public sealed partial class PlayerViewModel
         if (_player is not { } p) return;
         var chapters = OrderedChapters();
         if (chapters.Count == 0) return;
-        var position = p.State.Position;
+        var position = ChapterPosition(p.State);
         var current = chapters.FindLastIndex(c => c.Start <= position);
-        if (current >= 0 && position - chapters[current].Start > ChapterRestartThreshold) GoToChapter(p, chapters, current);
-        else if (current > 0) GoToChapter(p, chapters, current - 1);
-        else p.Seek(TimeSpan.Zero);
+        if (current >= 0 && position - chapters[current].Start > ChapterRestartThreshold) GoToChapter(chapters, current);
+        else if (current > 0) GoToChapter(chapters, current - 1);
+        else UserSeek(TimeSpan.Zero);
     }
 
-    private void GoToChapter(Core.Playback.IPlayer player, List<Chapter> chapters, int index)
+    private void GoToChapter(List<Chapter> chapters, int index)
     {
-        player.Seek(chapters[index].Start);
+        UserSeek(chapters[index].Start);
         var name = chapters[index].Name;
         ShowNotice(string.IsNullOrWhiteSpace(name) ? $"Chapter {index + 1}" : name);
     }

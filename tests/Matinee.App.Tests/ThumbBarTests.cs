@@ -43,6 +43,62 @@ public class ThumbBarTests
         Assert.InRange(drawn.Average(i => i / 16), 5.5, 9.5);
     }
 
+    private const uint WmDpiChanged = 0x02E0, WmSettingChange = 0x001A, WmSize = 0x0005;
+
+    [WindowsFact]
+    public void ADpiChangeChangesTheIcons() =>
+        Assert.Equal(ThumbBar.IconChange.Dpi, ThumbBar.IconChangeOf(WmDpiChanged, 0));
+
+    [WindowsFact]
+    public void ASettingChangeChangesTheIconsOnlyForTheColourSet()
+    {
+        Assert.Equal(ThumbBar.IconChange.Theme, SettingChange("ImmersiveColorSet"));
+        Assert.Equal(ThumbBar.IconChange.None, SettingChange("Policy"));
+        Assert.Equal(ThumbBar.IconChange.None, ThumbBar.IconChangeOf(WmSettingChange, 0));
+    }
+
+    private static ThumbBar.IconChange SettingChange(string setting)
+    {
+        var text = Marshal.StringToHGlobalUni(setting);
+        try
+        {
+            return ThumbBar.IconChangeOf(WmSettingChange, text);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(text);
+        }
+    }
+
+    [WindowsFact]
+    public void OtherMessagesDoNotChangeTheIcons() => Assert.Equal(ThumbBar.IconChange.None, ThumbBar.IconChangeOf(WmSize, 0));
+
+    [WindowsFact]
+    public void TheIconSizeFollowsTheDpi()
+    {
+        Assert.Equal(16, ThumbBar.IconSize(96));
+        Assert.Equal(32, ThumbBar.IconSize(192));
+    }
+
+    [WindowsFact]
+    public void TheIconSetIsRebuiltOnlyWhenTheSizeOrThemeChanges()
+    {
+        using var set = new ThumbBar.IconSet(16, lightTaskbar: false);
+        var first = set.Icons;
+
+        Assert.Null(set.Update(16, lightTaskbar: false));
+        Assert.Same(first, set.Icons);
+
+        using (var replaced = set.Update(24, lightTaskbar: false))
+            Assert.Same(first, replaced);
+        var second = set.Icons;
+        Assert.NotSame(first, second);
+
+        using (var replaced = set.Update(24, lightTaskbar: true))
+            Assert.Same(second, replaced);
+        Assert.NotSame(second, set.Icons);
+    }
+
     [WindowsFact]
     public void IconsAreCreated()
     {
