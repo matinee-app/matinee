@@ -6,8 +6,10 @@ level first, then raise the whole thing.
 
 ## Behaviour
 
-- **Filter:** mpv `af` with a labelled `dynaudnorm=f=75:g=25:p=0.55` (`@night`). Added with `af add`, removed with
-  `af remove`; mpv keeps it across files in one player. No added latency.
+- **Filter:** mpv `af`, two labelled filters: a fast `acompressor` (threshold -28 dB, 6:1, 2 ms attack, 200 ms
+  release, makeup 2) that holds down short bangs, then `dynaudnorm=f=75:g=25:p=0.55:m=20` that lifts quiet stretches.
+  `dynaudnorm` alone (the first try) mostly lifted quiet parts and left bangs as loud. Set as the whole `af` list; mpv
+  keeps it across files in one player.
 - **Toggle live:** the `N` key (plain `N`; Shift+N stays next episode) and a moon button in the bottom bar, between the
   speed menu and mute, highlighted (the `pinned` style) while on, tooltip "Night mode (N)". Each toggle shows a notice:
   "Night mode on" / "Night mode off". Key help lists "Night mode".
