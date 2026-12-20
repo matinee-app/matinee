@@ -24,6 +24,31 @@ public sealed partial class PlayerViewModel
     [ObservableProperty] public partial bool IsFillScreen { get; private set; }
     [ObservableProperty] public partial bool IsDeinterlace { get; private set; }
 
+    /// <summary>The menu's switches, bound both ways: a click or a drag of the knob sets it, and a key moves the switch.</summary>
+    public bool FillScreenSwitch
+    {
+        get => IsFillScreen;
+        set
+        {
+            if (value != IsFillScreen) ToggleFillScreen();
+        }
+    }
+
+    public bool DeinterlaceSwitch
+    {
+        get => IsDeinterlace;
+        set
+        {
+            if (value != IsDeinterlace) ToggleDeinterlace();
+        }
+    }
+
+    partial void OnIsFillScreenChanged(bool value) => OnPropertyChanged(nameof(FillScreenSwitch));
+    partial void OnIsDeinterlaceChanged(bool value) => OnPropertyChanged(nameof(DeinterlaceSwitch));
+
+    // Frames still being written: their names are taken, though the files aren't there yet.
+    private readonly HashSet<string> _framesSaving = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Where saved frames go; Pictures\Matinee unless a test says otherwise.</summary>
     public string FramesFolder { get; init; } = FrameFile.DefaultFolder;
 
@@ -105,7 +130,8 @@ public sealed partial class PlayerViewModel
     private async Task SaveFrameAsync()
     {
         if (_player is not { } p) return;
-        var path = FrameFile.PathFor(FramesFolder, Title, p.State.Position, File.Exists);
+        var path = FrameFile.PathFor(FramesFolder, Title, p.State.Position, f => _framesSaving.Contains(f) || File.Exists(f));
+        _framesSaving.Add(path);
         try
         {
             await p.SaveFrameAsync(path);
@@ -114,6 +140,10 @@ public sealed partial class PlayerViewModel
         catch (PlayerException)
         {
             ShowNotice("Couldn't save the frame");
+        }
+        finally
+        {
+            _framesSaving.Remove(path);
         }
     }
 }

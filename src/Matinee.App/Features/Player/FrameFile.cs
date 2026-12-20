@@ -13,6 +13,9 @@ public static class FrameFile
 
     private static readonly HashSet<char> Invalid = [.. Path.GetInvalidFileNameChars(), '<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 
+    /// <summary>Titles are cut to this, so the name stays well inside Windows' 255.</summary>
+    public const int MaxTitleLength = 200;
+
     public static string PathFor(string folder, string title, TimeSpan position, Func<string, bool> exists)
     {
         var stem = $"{Clean(title)} {Stamp(position)}";
@@ -34,6 +37,7 @@ public static class FrameFile
             if (!Invalid.Contains(c) && !char.IsControl(c)) text.Append(c);
         // Runs of spaces left by dropped characters, and trailing dots (Windows strips them) go too.
         var cleaned = string.Join(' ', text.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)).TrimEnd('.', ' ');
+        if (cleaned.Length > MaxTitleLength) cleaned = cleaned[..MaxTitleLength].TrimEnd('.', ' ');
         return cleaned.Length == 0 ? "Frame" : cleaned;
     }
 }

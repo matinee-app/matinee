@@ -30,6 +30,14 @@ public class FrameFileTests
         Assert.Equal("Wait 00-00-01.png", Path.GetFileName(FrameFile.PathFor(Folder, "Wait...", TimeSpan.FromSeconds(1), _ => false)));
 
     [Fact]
+    public void ALongTitleIsCut()
+    {
+        var name = Path.GetFileName(FrameFile.PathFor(Folder, new string('a', 400), TimeSpan.FromSeconds(1), _ => false));
+
+        Assert.Equal(new string('a', FrameFile.MaxTitleLength) + " 00-00-01.png", name);
+    }
+
+    [Fact]
     public void AClashIsNumbered()
     {
         var taken = new HashSet<string>

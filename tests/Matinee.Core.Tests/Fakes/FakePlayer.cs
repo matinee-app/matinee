@@ -81,11 +81,14 @@ public sealed class FakePlayer : IPlayer
     public void SetFillScreen(bool on) => FillScreen = on;
     public void SetDeinterlace(bool on) => Deinterlace = on;
 
-    public Task SaveFrameAsync(string path)
+    /// <summary>When set, a save finishes only once this completes.</summary>
+    public Task? HoldSaveFrame { get; set; }
+
+    public async Task SaveFrameAsync(string path)
     {
-        if (FailSaveFrame) return Task.FromException(new PlayerException("No frame"));
+        if (FailSaveFrame) throw new PlayerException("No frame");
         SavedFrames.Add(path);
-        return Task.CompletedTask;
+        if (HoldSaveFrame is { } hold) await hold;
     }
 
     public void SelectAudio(int? serverIndex) => SelectedAudio = serverIndex;

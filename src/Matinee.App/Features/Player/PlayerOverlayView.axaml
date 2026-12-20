@@ -240,12 +240,12 @@
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Fill screen" VerticalAlignment="Center" />
                     <ToggleSwitch x:Name="FillScreenSwitch" Grid.Column="1" OnContent="" OffContent="" Focusable="False"
-                                  IsChecked="{Binding IsFillScreen, Mode=OneWay}" Command="{Binding ToggleFillScreenCommand}" />
+                                  IsChecked="{Binding FillScreenSwitch, Mode=TwoWay}" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Deinterlace" VerticalAlignment="Center" />
                     <ToggleSwitch x:Name="DeinterlaceSwitch" Grid.Column="1" OnContent="" OffContent="" Focusable="False"
-                                  IsChecked="{Binding IsDeinterlace, Mode=OneWay}" Command="{Binding ToggleDeinterlaceCommand}" />
+                                  IsChecked="{Binding DeinterlaceSwitch, Mode=TwoWay}" />
                   </Grid>
                   <Button x:Name="SaveFrameButton" Content="Save frame (P)" Focusable="False" Margin="0,8,0,0"
                           HorizontalAlignment="Stretch" Command="{Binding SaveFrameCommand}" />

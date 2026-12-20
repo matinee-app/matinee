@@ -83,12 +83,17 @@ public sealed class PlayerVideoMenuViewTests : IDisposable
         Pump();
         Assert.Equal("2.35:1", _player.AspectOverride);
 
-        Named<ToggleSwitch>(flyout, "FillScreenSwitch").Command!.Execute(null);
-        Named<ToggleSwitch>(flyout, "DeinterlaceSwitch").Command!.Execute(null);
+        // Set as a click or a drag of the knob would: the switch's value drives the option.
+        Named<ToggleSwitch>(flyout, "FillScreenSwitch").IsChecked = true;
+        Named<ToggleSwitch>(flyout, "DeinterlaceSwitch").IsChecked = true;
         Pump();
         Assert.True(_player.FillScreen);
         Assert.True(_player.Deinterlace);
-        Assert.True(Named<ToggleSwitch>(flyout, "FillScreenSwitch").IsChecked);
+        Assert.Equal("Deinterlace on", vm.Notice);
+
+        vm.HandleKey(Avalonia.Input.Key.W, Avalonia.Input.KeyModifiers.None); // and the key moves the switch
+        Pump();
+        Assert.False(Named<ToggleSwitch>(flyout, "FillScreenSwitch").IsChecked);
 
         await vm.SaveFrameCommand.ExecuteAsync(null);
         Assert.NotNull(Named<Button>(flyout, "SaveFrameButton").Command);

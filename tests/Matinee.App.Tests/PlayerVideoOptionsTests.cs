@@ -197,6 +197,23 @@ public sealed class PlayerVideoOptionsTests : IDisposable
     }
 
     [Fact]
+    public async Task TwoSavesOfTheSameMomentGetTwoFiles()
+    {
+        var vm = await Started();
+        var hold = new TaskCompletionSource();
+        _player.HoldSaveFrame = hold.Task; // the first is still being written when the second starts
+
+        vm.HandleKey(Key.P, KeyModifiers.None);
+        var first = vm.PendingFrame!;
+        vm.HandleKey(Key.P, KeyModifiers.None);
+        hold.SetResult();
+        await first;
+        await vm.PendingFrame!;
+
+        Assert.Equal(2, _player.SavedFrames.Distinct().Count());
+    }
+
+    [Fact]
     public async Task AFailedSaveSaysSo()
     {
         var vm = await Started();
