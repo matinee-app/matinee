@@ -42,8 +42,23 @@ public sealed partial class PlaylistViewModel(MediaItem playlist, ShellContext c
     protected override async Task LoadAsync(CancellationToken ct)
     {
         var generation = ++_generation;
-        var items = await Server.GetPlaylistItemsAsync(Playlist.Id, ct);
+        IReadOnlyList<MediaItem> items;
+        try
+        {
+            items = await Server.GetPlaylistItemsAsync(Playlist.Id, ct);
+        }
+        catch (Exception) when (generation == _generation)
+        {
+            ShowRows([], failed: true); // the error replaces the list: Play all must not play what may no longer be there
+            throw;
+        }
         if (generation != _generation) return; // a newer load has taken over
+        ShowRows(items);
+    }
+
+    /// <param name="failed">The load failed: no rows, and the error (not the empty text) says why.</param>
+    private void ShowRows(IReadOnlyList<MediaItem> items, bool failed = false)
+    {
         _items = items;
         Rows.Clear();
         var number = 0;
@@ -56,8 +71,14 @@ public sealed partial class PlaylistViewModel(MediaItem playlist, ShellContext c
             Rows.Add(new PlaylistRowViewModel(++number, card, Labels.TimeLeft(item)));
         }
         HasItems = Rows.Count > 0;
-        IsEmpty = Rows.Count == 0;
+        IsEmpty = Rows.Count == 0 && !failed;
     }
+
+    /// <summary>A playlist deleted in another app answers 404: say so, not that the server is out of reach.</summary>
+    protected override string DescribeError(Exception error) =>
+        error is HttpRequestException { StatusCode: System.Net.HttpStatusCode.NotFound }
+            ? "This playlist is no longer on the server."
+            : base.DescribeError(error);
 
     /// <summary>The list as shown, from the first item (resumed if it was left part-way, as every Play all is).</summary>
     [RelayCommand]

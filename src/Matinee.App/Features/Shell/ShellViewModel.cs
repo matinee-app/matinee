@@ -178,6 +178,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     private async Task ReloadAllAsync()
     {
         _context.Collections.Invalidate();
+        _playlists.Clear(); // a playlist made in Jellyfin web shows in the card menus
         _libraries = null;
         var libraries = GetLibrariesAsync(CancellationToken.None); // started first, so a reloading Home shares it
         Pages.Current?.RetryCommand.Execute(null);

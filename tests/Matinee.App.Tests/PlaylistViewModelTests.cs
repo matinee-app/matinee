@@ -95,6 +95,19 @@ public sealed class PlaylistViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task DeletedPlaylistSaysSoAndDropsItsRows()
+    {
+        var vm = await Loaded();
+        _f.Server.Throws["GetPlaylistItemsAsync"] = new HttpRequestException("gone", null, System.Net.HttpStatusCode.NotFound);
+
+        await vm.RetryCommand.ExecuteAsync(null);
+
+        Assert.Equal("This playlist is no longer on the server.", vm.ErrorMessage);
+        Assert.Empty(vm.Rows);
+        Assert.False(vm.CanPlayAll);
+    }
+
+    [Fact]
     public async Task RowOpensTheItemsPage()
     {
         var vm = await Loaded();

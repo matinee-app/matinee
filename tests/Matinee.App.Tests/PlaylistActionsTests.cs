@@ -194,6 +194,19 @@ public sealed class PlaylistActionsTests : IDisposable
         Assert.False(new MediaCardViewModel(Movie, CardShape.Poster, new Actions(null)).CanAddToPlaylist);
 
     [Fact]
+    public async Task TheRefreshButtonAndF5ClearThePlaylists()
+    {
+        var shell = new ShellViewModel(_f.Context);
+        var playlists = ((ICardActions)shell).Playlists!;
+        await playlists.GetPlaylistsAsync();
+
+        await shell.ReloadAllCommand.ExecuteAsync(null);
+        await playlists.GetPlaylistsAsync();
+
+        Assert.Equal(2, PlaylistLoads);
+    }
+
+    [Fact]
     public async Task TheShellOffersPlaylistsAndRefreshClearsThem()
     {
         var shell = new ShellViewModel(_f.Context);
