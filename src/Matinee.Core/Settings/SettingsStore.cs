@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json.Serialization;
 using Matinee.Core.Storage;
 
@@ -5,27 +6,71 @@ namespace Matinee.Core.Settings;
 
 /// <summary><c>{dataDirectory}/settings.json</c>. A missing or corrupt file loads as <see cref="AppSettings.Default"/>;
 /// a member missing from the file (an older version, a hand edit) gets its default, and every value is clamped into
-/// range (<see cref="SettingsLimits"/>).</summary>
-public sealed class SettingsStore(string dataDirectory)
+/// range (<see cref="SettingsLimits"/>).
+/// <para>A store from <see cref="ForProfile"/> is bound to one profile: its personal members (see
+/// <c>SettingsMembers</c>) come from <c>{profileDirectory}/settings.json</c> over the values in the shared file, and each
+/// change goes to the file its members belong to. The shared file's personal members are never written by a bound store:
+/// they are what every profile inherits. The unbound store reads and writes the shared file whole, as before
+/// profiles.</para></summary>
+public sealed class SettingsStore
 {
-    // One writer at a time: concurrent saves would share the .tmp file, and a read-modify-write must not interleave.
-    private readonly SemaphoreSlim _gate = new(1, 1);
+    // One writer per file at a time: concurrent saves would share the .tmp file, and a read-modify-write must not
+    // interleave. The gates are shared by the root store and every store bound from it.
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates;
+    private readonly string _dataDirectory;
+    private readonly Func<bool> _profileExists;
 
-    private string FilePath => Path.Combine(dataDirectory, "settings.json");
-
-    public AppSettings Load() =>
-        AtomicJsonFile.Read(FilePath, SettingsJsonContext.Default.SettingsFile)?.ToSettings() ?? AppSettings.Default;
-
-    public async Task SaveAsync(AppSettings settings, CancellationToken ct)
+    public SettingsStore(string dataDirectory)
+        : this(dataDirectory, null, () => true, new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase))
     {
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    private SettingsStore(string dataDirectory, string? profileDirectory, Func<bool> profileExists,
+        ConcurrentDictionary<string, SemaphoreSlim> gates)
+    {
+        _dataDirectory = dataDirectory;
+        ProfileDirectory = profileDirectory;
+        _profileExists = profileExists;
+        _gates = gates;
+    }
+
+    /// <summary>A store bound to the profile whose folder is <paramref name="profileDirectory"/>. A personal change is
+    /// skipped while <paramref name="profileExists"/> answers false (the profile was removed), so its folder is never
+    /// recreated.</summary>
+    public SettingsStore ForProfile(string profileDirectory, Func<bool> profileExists) =>
+        new(_dataDirectory, profileDirectory, profileExists, _gates);
+
+    /// <summary>The profile's folder; null for the unbound store.</summary>
+    public string? ProfileDirectory { get; }
+
+    private string FilePath => Path.Combine(_dataDirectory, "settings.json");
+    private string? ProfilePath => ProfileDirectory is null ? null : Path.Combine(ProfileDirectory, "settings.json");
+
+    private SemaphoreSlim Gate(string path) => _gates.GetOrAdd(Path.GetFullPath(path), _ => new SemaphoreSlim(1, 1));
+
+    public AppSettings Load()
+    {
+        var shared = AtomicJsonFile.Read(FilePath, SettingsJsonContext.Default.SettingsFile);
+        if (ProfilePath is not { } profilePath) return shared?.ToSettings() ?? AppSettings.Default;
+        var profile = AtomicJsonFile.Read(profilePath, SettingsJsonContext.Default.SettingsFile);
+        return SettingsMembers.Overlay(shared, profile).ToSettings();
+    }
+
+    public Task SaveAsync(AppSettings settings, CancellationToken ct) => ProfilePath is null
+        ? SaveWholeAsync(settings, ct)
+        : UpdateAsync(_ => settings, ct);
+
+    private async Task SaveWholeAsync(AppSettings settings, CancellationToken ct)
+    {
+        var gate = Gate(FilePath);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            await WriteAsync(settings, ct).ConfigureAwait(false);
+            await WriteAsync(FilePath, SettingsFile.From(settings), ct).ConfigureAwait(false);
         }
         finally
         {
-            _gate.Release();
+            gate.Release();
         }
     }
 
@@ -33,32 +78,57 @@ public sealed class SettingsStore(string dataDirectory)
     /// what the page it replaces saved). Never call it from inside a change passed to <see cref="UpdateAsync"/>.</summary>
     public async Task FlushAsync(CancellationToken ct)
     {
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
-        _gate.Release();
+        foreach (var path in Paths())
+        {
+            var gate = Gate(path);
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            gate.Release();
+        }
     }
 
     /// <summary>Reads the current settings, applies <paramref name="change"/> and saves, as one step: two writers (the
     /// Settings page, the player keeping its volume) never undo each other's change.</summary>
     public async Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> change, CancellationToken ct)
     {
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        // Always the shared file's gate first, then the profile's: one order, so two updates never wait on each other.
+        var held = new List<SemaphoreSlim>();
         try
         {
+            foreach (var path in Paths())
+            {
+                var gate = Gate(path);
+                await gate.WaitAsync(ct).ConfigureAwait(false);
+                held.Add(gate);
+            }
             // A file that exists but can't be read right now throws here: better to drop this change than to write
             // the defaults over every other setting.
-            var current = AtomicJsonFile.ReadStrict(FilePath, SettingsJsonContext.Default.SettingsFile)?.ToSettings() ?? AppSettings.Default;
+            var shared = AtomicJsonFile.ReadStrict(FilePath, SettingsJsonContext.Default.SettingsFile);
+            if (ProfilePath is not { } profilePath)
+            {
+                var updatedWhole = change(shared?.ToSettings() ?? AppSettings.Default);
+                await WriteAsync(FilePath, SettingsFile.From(updatedWhole), ct).ConfigureAwait(false);
+                return updatedWhole;
+            }
+            var profile = AtomicJsonFile.ReadStrict(profilePath, SettingsJsonContext.Default.SettingsFile);
+            var inherited = shared?.ToSettings() ?? AppSettings.Default;
+            var current = SettingsMembers.Overlay(shared, profile).ToSettings();
             var updated = change(current);
-            await WriteAsync(updated, ct).ConfigureAwait(false);
+            if (!SettingsMembers.SameApplication(current, updated))
+                await WriteAsync(FilePath, SettingsMembers.WithApplicationFrom(shared, updated), ct).ConfigureAwait(false);
+            if (!SettingsMembers.SamePersonal(current, updated) && _profileExists())
+                await WriteAsync(profilePath, SettingsMembers.PersonalDiff(updated, inherited), ct).ConfigureAwait(false);
             return updated;
         }
         finally
         {
-            _gate.Release();
+            foreach (var gate in held) gate.Release();
         }
     }
 
-    private Task WriteAsync(AppSettings settings, CancellationToken ct) =>
-        AtomicJsonFile.WriteAsync(FilePath, SettingsFile.From(settings), SettingsJsonContext.Default.SettingsFile, ct);
+    private IEnumerable<string> Paths() => ProfilePath is { } profilePath ? [FilePath, profilePath] : [FilePath];
+
+    private static Task WriteAsync(string path, SettingsFile file, CancellationToken ct) =>
+        AtomicJsonFile.WriteAsync(path, file, SettingsJsonContext.Default.SettingsFile, ct);
 }
 
 /// <summary>The file's shape: every member nullable, so "absent" is told apart from a value, and null members aren't
@@ -163,6 +233,19 @@ internal sealed class SubtitleStyleFile
             OverrideEmbedded = s.OverrideEmbedded == d.OverrideEmbedded ? null : s.OverrideEmbedded,
         };
     }
+
+    /// <summary>Every member written (a profile's file: it must read back the same whatever the defaults).</summary>
+    public static SubtitleStyleFile Whole(SubtitleStyle s) => new()
+    {
+        Font = s.Font,
+        TextColor = s.TextColor,
+        OutlineColor = s.OutlineColor,
+        OutlineSize = s.OutlineSize,
+        ShadowOffset = s.ShadowOffset,
+        BackgroundBox = s.BackgroundBox,
+        Position = s.Position,
+        OverrideEmbedded = s.OverrideEmbedded,
+    };
 
     /// <summary>Missing members get their defaults; every value is clamped (<see cref="Settings.SubtitleStyle.Normalize"/>).</summary>
     public SubtitleStyle ToStyle()
