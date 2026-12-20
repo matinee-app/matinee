@@ -44,6 +44,11 @@ public sealed class PlaybackSession
     // Auto-skip: the segments of this item already skipped (or undone), so each skips once; and the last one, for undo.
     private readonly HashSet<SkipSegment> _autoSkipped = [];
     private SkipSegment? _undoable;
+    // The target of the last user seek: the segment it lands in isn't auto-skipped until playback has been in it and
+    // left. Kept as a position, so a seek before the segments resolve counts too, and a report from before the seek
+    // landed doesn't end it.
+    private TimeSpan? _userSeek;
+    private bool _userSeekLanded;
 
     public PlaybackSession(IPlayer player, IMediaServer server, PlaybackPlanner planner, TrackMemoryStore memory,
         Func<AppSettings> settings, TimeProvider time, Action<Action>? post = null)
@@ -113,6 +118,8 @@ public sealed class PlaybackSession
         _segmentsResolved = false;
         _autoSkipped.Clear();
         _undoable = null;
+        _userSeek = null;
+        _userSeekLanded = false;
         Changed?.Invoke();
 
         var generation = _generation;
@@ -238,7 +245,10 @@ public sealed class PlaybackSession
     private void UpdateActiveSegment(TimeSpan position)
     {
         var active = Segments.FirstOrDefault(s => s.Start <= position && position < s.End);
-        if (active is not null && ShouldAutoSkip(active))
+        var seekedInto = active is not null && _userSeek is { } target && active.Start <= target && target < active.End;
+        if (seekedInto) _userSeekLanded = true;
+        else if (_userSeekLanded) (_userSeek, _userSeekLanded) = (null, false);
+        if (active is not null && !seekedInto && ShouldAutoSkip(active))
         {
             _autoSkipped.Add(active);
             _undoable = active;
@@ -269,6 +279,15 @@ public sealed class PlaybackSession
         if (_undoable is not { } segment) return;
         _undoable = null;
         _player.Seek(segment.Start);
+    }
+
+    /// <summary>A seek the user asked for (seek bar, chapter and percent keys). Landing in a segment doesn't auto-skip
+    /// it (the button shows); playing on into one still does.</summary>
+    public void Seek(TimeSpan position)
+    {
+        _userSeek = position;
+        _userSeekLanded = false;
+        _player.Seek(position);
     }
 
     /// <summary>Seeks to the end of the active segment; nothing without one.</summary>

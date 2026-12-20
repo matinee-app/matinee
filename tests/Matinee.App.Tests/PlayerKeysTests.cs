@@ -100,11 +100,26 @@ public class PlayerKeysTests
         Assert.Null(PlayerKeys.Map(Key.OemComma, KeyModifiers.Shift, ";"));
     }
 
+    [Fact]
+    public void BackspaceIsNormalSpeed() => Assert.Equal(PlayerCommand.SpeedReset, PlayerKeys.Map(Key.Back, KeyModifiers.None));
+
+    [Fact]
+    public void SpeedKeysOnAUsLayout()
+    {
+        Assert.Equal(PlayerCommand.SpeedDown, PlayerKeys.Map(Key.OemOpenBrackets, KeyModifiers.None, "["));
+        Assert.Equal(PlayerCommand.SpeedUp, PlayerKeys.Map(Key.OemCloseBrackets, KeyModifiers.None, "]"));
+    }
+
     [Theory]
-    [InlineData(Key.OemOpenBrackets, PlayerCommand.SpeedDown)]
-    [InlineData(Key.OemCloseBrackets, PlayerCommand.SpeedUp)]
-    [InlineData(Key.Back, PlayerCommand.SpeedReset)]
-    public void SpeedKeysMap(Key key, PlayerCommand expected) => Assert.Equal(expected, PlayerKeys.Map(key, KeyModifiers.None));
+    [InlineData(Key.OemOpenBrackets, KeyModifiers.None, "ő")]
+    [InlineData(Key.OemCloseBrackets, KeyModifiers.None, "ú")]
+    [InlineData(Key.OemOpenBrackets, KeyModifiers.Shift, "Ő")]
+    [InlineData(Key.OemCloseBrackets, KeyModifiers.Shift, "Ú")]
+    [InlineData(Key.OemOpenBrackets, KeyModifiers.Shift, "{")]
+    [InlineData(Key.OemOpenBrackets, KeyModifiers.None, null)]
+    public void TheUsBracketKeysDoNothingWhenTheyTypeSomethingElse(Key key, KeyModifiers modifiers, string? symbol) =>
+        // On Hungarian, ő and ú sit where a US keyboard has [ and ]: speed follows the typed character, not the key.
+        Assert.Null(PlayerKeys.Map(key, modifiers, symbol));
 
     [Fact]
     public void SpeedKeysMatchTheTypedBracket()
@@ -127,8 +142,8 @@ public class PlayerKeysTests
     [Fact]
     public void MapAgreesWithTheTable()
     {
-        foreach (var b in PlayerKeys.Bindings) Assert.Equal(b.Command, PlayerKeys.Map(b.Key, b.Modifiers));
-        Assert.Equal(PlayerKeys.Bindings.Count, PlayerKeys.Bindings.Select(b => (b.Key, b.Modifiers)).Distinct().Count());
+        foreach (var b in PlayerKeys.Bindings) Assert.Equal(b.Command, PlayerKeys.Map(b.Key, b.Modifiers, b.Symbol));
+        Assert.Equal(PlayerKeys.Bindings.Count, PlayerKeys.Bindings.Select(b => (b.Key, b.Modifiers, b.Symbol)).Distinct().Count());
     }
 
     [Fact]

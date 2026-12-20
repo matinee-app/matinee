@@ -55,7 +55,7 @@ public sealed class PlayerSpeedTests : IDisposable
     {
         var vm = await Started();
 
-        vm.HandleKey(Key.OemCloseBrackets, KeyModifiers.None);
+        vm.HandleKey(Key.OemCloseBrackets, KeyModifiers.None, "]");
 
         Assert.Equal(1.25, _player.State.Speed);
         Assert.Equal("Speed 1.25×", vm.Notice);
@@ -67,10 +67,22 @@ public sealed class PlayerSpeedTests : IDisposable
     {
         var vm = await Started();
 
-        vm.HandleKey(Key.OemOpenBrackets, KeyModifiers.None);
+        vm.HandleKey(Key.OemOpenBrackets, KeyModifiers.None, "[");
 
         Assert.Equal(0.75, _player.State.Speed);
         Assert.Equal("Speed 0.75×", vm.Notice);
+    }
+
+    [Fact]
+    public async Task TheKeysWhereUsBracketsSitDoNothingOnAHungarianLayout()
+    {
+        var vm = await Started();
+
+        Assert.False(vm.HandleKey(Key.OemOpenBrackets, KeyModifiers.None, "ő"));
+        Assert.False(vm.HandleKey(Key.OemCloseBrackets, KeyModifiers.None, "ú"));
+        Assert.True(vm.HandleKey(Key.G, KeyModifiers.Control | KeyModifiers.Alt, "]")); // AltGr+G
+
+        Assert.Equal(1.25, _player.State.Speed);
     }
 
     [Fact]
@@ -90,12 +102,12 @@ public sealed class PlayerSpeedTests : IDisposable
     {
         var vm = await Started();
         AtSpeed(2);
-        vm.HandleKey(Key.OemCloseBrackets, KeyModifiers.None);
+        vm.HandleKey(Key.OemCloseBrackets, KeyModifiers.None, "]");
         Assert.Equal(2, _player.State.Speed);
         Assert.Equal("Speed 2×", vm.Notice);
 
         AtSpeed(0.5);
-        vm.HandleKey(Key.OemOpenBrackets, KeyModifiers.None);
+        vm.HandleKey(Key.OemOpenBrackets, KeyModifiers.None, "[");
         Assert.Equal(0.5, _player.State.Speed);
         Assert.Equal("Speed 0.5×", vm.Notice);
     }
@@ -147,7 +159,7 @@ public sealed class PlayerSpeedTests : IDisposable
         var vm = await Started();
         AtSpeed(1.1);
 
-        vm.HandleKey(Key.OemCloseBrackets, KeyModifiers.None);
+        vm.HandleKey(Key.OemCloseBrackets, KeyModifiers.None, "]");
 
         Assert.Equal(1.25, _player.State.Speed);
     }

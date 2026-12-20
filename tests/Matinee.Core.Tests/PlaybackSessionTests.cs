@@ -272,6 +272,83 @@ public sealed class PlaybackSessionTests : PlaybackSessionTestBase
     }
 
     [Fact]
+    public async Task AUserSeekIntoASegmentIsNotAutoSkipped()
+    {
+        var (session, skipped) = await AutoSkipping(AutoSkipMode.IntroAndCredits);
+        At(TimeSpan.FromSeconds(5));
+
+        session.Seek(TimeSpan.FromMinutes(21));
+        At(TimeSpan.FromSeconds(5)); // the seek hasn't landed yet
+        At(TimeSpan.FromMinutes(21));
+        At(TimeSpan.FromMinutes(21.5));
+
+        Assert.Equal([TimeSpan.FromMinutes(21)], Player.Seeks);
+        Assert.Empty(skipped);
+        Assert.Equal(Outro, session.ActiveSegment); // the button instead
+    }
+
+    [Fact]
+    public async Task AUserSeekIntoASegmentBeforeSegmentsResolveIsNotAutoSkipped()
+    {
+        Settings = Settings with { AutoSkip = AutoSkipMode.Intro };
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Server.BeforeCall = (member, _) => member == nameof(IMediaServer.GetSegmentsAsync) ? release.Task : Task.CompletedTask;
+        Server.Segments = _ => [Intro, Outro];
+        var session = Session();
+        var skipped = new List<SkipSegment>();
+        // The segments resolve on the fetch's thread (this session posts inline): wait for what that does with them.
+        var resolved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.AutoSkipped += s =>
+        {
+            skipped.Add(s);
+            resolved.TrySetResult();
+        };
+        await session.StartAsync(Request(Episode()), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        session.Changed += () =>
+        {
+            if (session.ActiveSegment is not null) resolved.TrySetResult();
+        };
+
+        session.Seek(TimeSpan.FromSeconds(30));
+        At(TimeSpan.FromSeconds(30));
+        release.SetResult();
+        await resolved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        At(TimeSpan.FromSeconds(31));
+
+        Assert.Empty(skipped);
+        Assert.Equal(Intro, session.ActiveSegment);
+    }
+
+    [Fact]
+    public async Task PlayingIntoASegmentAfterAUserSeekStillAutoSkips()
+    {
+        var (session, skipped) = await AutoSkipping(AutoSkipMode.IntroAndCredits);
+
+        session.Seek(TimeSpan.FromSeconds(30));
+        At(TimeSpan.FromSeconds(30));
+        At(TimeSpan.FromSeconds(91)); // played out of the intro
+        At(TimeSpan.FromMinutes(20)); // and on into the credits
+
+        Assert.Equal([TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(22)], Player.Seeks);
+        Assert.Equal([Outro], skipped);
+    }
+
+    [Fact]
+    public async Task PlayingBackIntoASegmentTheUserSeekedOutOfAutoSkips()
+    {
+        var (session, skipped) = await AutoSkipping(AutoSkipMode.Intro);
+
+        session.Seek(TimeSpan.FromSeconds(30));
+        At(TimeSpan.FromSeconds(30));
+        session.Seek(TimeSpan.FromSeconds(2));
+        At(TimeSpan.FromSeconds(2));
+        At(TimeSpan.FromSeconds(10));
+
+        Assert.Equal([TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(90)], Player.Seeks);
+        Assert.Equal([Intro], skipped);
+    }
+
+    [Fact]
     public async Task AutoSkipStartsOverForTheNextItem()
     {
         var (session, skipped) = await AutoSkipping(AutoSkipMode.Intro);

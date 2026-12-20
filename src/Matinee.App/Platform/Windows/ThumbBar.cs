@@ -9,7 +9,9 @@ namespace Matinee.App.Platform.Windows;
 /// Play/pause and next-episode buttons on the main window's taskbar thumbnail (<c>ITaskbarList3</c>). Windows allows
 /// adding the buttons once per taskbar button, after it exists (<c>TaskbarButtonCreated</c>, sent again when Explorer
 /// restarts); after that they're only updated, and hidden while nothing plays. Clicks arrive as <c>WM_COMMAND</c> with
-/// <c>THBN_CLICKED</c> through Avalonia's window-procedure hook. UI thread only.
+/// <c>THBN_CLICKED</c> through Avalonia's window-procedure hook. The icons are drawn for the window's DPI and the taskbar's
+/// theme, and redrawn when either changes (<c>WM_DPICHANGED</c>, <c>WM_SETTINGCHANGE</c> "ImmersiveColorSet"). UI thread
+/// only.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed unsafe partial class ThumbBar : IDisposable
@@ -18,6 +20,7 @@ internal sealed unsafe partial class ThumbBar : IDisposable
     private const uint WmCommand = 0x0111, ThbnClicked = 0x1800;
     private const uint ThbIcon = 0x2, ThbTooltip = 0x4, ThbFlags = 0x8;
     private const uint ThbfEnabled = 0, ThbfDisabled = 0x1, ThbfHidden = 0x8;
+    private const uint WmDpiChanged = 0x02E0, WmSettingChange = 0x001A;
     private const int SmCxSmIcon = 49;
 
     // ITaskbarList3 (IUnknown, ITaskbarList, ITaskbarList2, then its own members)
@@ -32,7 +35,7 @@ internal sealed unsafe partial class ThumbBar : IDisposable
     private readonly Action<MediaButton> _onClick;
     private readonly Action<Exception> _onError;
     private nint _taskbar;
-    private ThumbBarIcons? _icons;
+    private IconSet? _icons;
     private bool _added, _visible, _paused, _hasNext;
 
     /// <param name="onError">A failure inside the window procedure (it can't throw there).</param>
@@ -44,8 +47,7 @@ internal sealed unsafe partial class ThumbBar : IDisposable
         _onError = onError;
         _taskbarCreated = RegisterWindowMessageW("TaskbarButtonCreated");
         _taskbar = CreateTaskbarList();
-        var size = GetSystemMetricsForDpi(SmCxSmIcon, GetDpiForWindow(_hwnd));
-        _icons = ThumbBarIcons.Create(size > 0 ? size : 16, LightTaskbar());
+        _icons = new IconSet(IconSize(GetDpiForWindow(_hwnd)), LightTaskbar());
         _hook = WndProc;
         WndProcHookChain.Add(window, _hook);
     }
@@ -89,9 +91,10 @@ internal sealed unsafe partial class ThumbBar : IDisposable
         if (_taskbar == 0 || (!_added && !_visible)) return;
         var buttons = stackalloc ThumbButton[2];
         var hidden = _visible ? 0 : ThbfHidden;
-        Fill(&buttons[0], IdPlayPause, _paused ? _icons!.Play : _icons!.Pause, _paused ? "Play" : "Pause",
+        var icons = _icons!.Icons;
+        Fill(&buttons[0], IdPlayPause, _paused ? icons.Play : icons.Pause, _paused ? "Play" : "Pause",
             ThbfEnabled | hidden);
-        Fill(&buttons[1], IdNext, _icons.Next, "Next episode", (_hasNext ? ThbfEnabled : ThbfDisabled) | hidden);
+        Fill(&buttons[1], IdNext, icons.Next, "Next episode", (_hasNext ? ThbfEnabled : ThbfDisabled) | hidden);
         var slot = _added ? SlotThumbBarUpdateButtons : SlotThumbBarAddButtons;
         var hr = ((delegate* unmanaged<nint, nint, uint, ThumbButton*, int>)WinRt.Slot(_taskbar, slot))(_taskbar, _hwnd, 2, buttons);
         if (_added) WinRt.Check(hr);
@@ -126,6 +129,11 @@ internal sealed unsafe partial class ThumbBar : IDisposable
                 else return 0;
                 handled = true;
             }
+            else if (IconChangeOf(msg, lParam) is var change and not IconChange.None)
+            {
+                // WM_DPICHANGED carries the new DPI (LOWORD of wParam); the window may not report it yet.
+                RefreshIcons(change == IconChange.Dpi ? (uint)((nuint)wParam & 0xffff) : GetDpiForWindow(_hwnd));
+            }
         }
         catch (Exception e) when (e is COMException or ExternalException or InvalidOperationException
                                       or UnauthorizedAccessException)
@@ -133,6 +141,15 @@ internal sealed unsafe partial class ThumbBar : IDisposable
             _onError(e);
         }
         return 0;
+    }
+
+    /// <summary>Redraws the icons for <paramref name="dpi"/> and the taskbar's theme when either changed, and puts them on
+    /// the buttons. Never handled: Avalonia acts on these messages too.</summary>
+    private void RefreshIcons(uint dpi)
+    {
+        if (_icons is null) return;
+        using var replaced = _icons.Update(IconSize(dpi), LightTaskbar());
+        if (replaced is not null) Apply();
     }
 
     /// <summary>The taskbar follows the "Windows mode" (system) theme, not the apps' one.</summary>
@@ -157,6 +174,46 @@ internal sealed unsafe partial class ThumbBar : IDisposable
         _taskbar = 0;
         _icons?.Dispose();
         _icons = null;
+    }
+
+    internal enum IconChange { None, Dpi, Theme }
+
+    /// <summary>What a window message changes about the icons: their size (<c>WM_DPICHANGED</c>: the window moved to a
+    /// monitor with another scale, or its monitor's scale changed), or their colour (<c>WM_SETTINGCHANGE</c>
+    /// "ImmersiveColorSet": the Windows mode, light or dark, among others).</summary>
+    internal static IconChange IconChangeOf(uint msg, nint lParam) =>
+        msg == WmDpiChanged ? IconChange.Dpi
+        : msg == WmSettingChange && lParam != 0
+          && MemoryMarshal.CreateReadOnlySpanFromNullTerminated((char*)lParam).SequenceEqual("ImmersiveColorSet")
+            ? IconChange.Theme
+        : IconChange.None;
+
+    /// <summary>The small-icon size at <paramref name="dpi"/>.</summary>
+    internal static int IconSize(uint dpi)
+    {
+        var size = GetSystemMetricsForDpi(SmCxSmIcon, dpi);
+        return size > 0 ? size : 16;
+    }
+
+    /// <summary>The icons for one size and taskbar theme, rebuilt when either changes.</summary>
+    internal sealed class IconSet(int size, bool lightTaskbar) : IDisposable
+    {
+        private (int Size, bool Light) _built = (size, lightTaskbar);
+
+        public ThumbBarIcons Icons { get; private set; } = ThumbBarIcons.Create(size, lightTaskbar);
+
+        /// <summary>Rebuilds for <paramref name="size"/> and the theme, returning the icons replaced (dispose them once
+        /// the buttons show the new ones), or null when they already fit.</summary>
+        public ThumbBarIcons? Update(int size, bool lightTaskbar)
+        {
+            if (_built == (size, lightTaskbar)) return null;
+            var old = Icons;
+            Icons = ThumbBarIcons.Create(size, lightTaskbar);
+            _built = (size, lightTaskbar);
+            return old;
+        }
+
+        public void Dispose() => Icons.Dispose();
     }
 
     /// <summary>THUMBBUTTON.</summary>
