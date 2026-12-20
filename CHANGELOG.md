@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.17.0](https://github.com/mtfarkas/matinee/compare/v0.16.0...v0.17.0) (2026-12-20)
+
+
+### Features
+
+* **accounts:** show signed-out accounts in Settings, and remove one for good ([#111](https://github.com/mtfarkas/matinee/issues/111)) ([91d51f1](https://github.com/mtfarkas/matinee/commit/91d51f115880689848a1aff9d6be3ea801820988))
+* profiles with a Who's watching? picker, switching without a restart ([#107](https://github.com/mtfarkas/matinee/issues/107)) ([afad5a5](https://github.com/mtfarkas/matinee/commit/afad5a5413965a0118e207ce3860e102e48dd6fc))
+* **settings:** each profile keeps its own personal settings ([#110](https://github.com/mtfarkas/matinee/issues/110)) ([91661cd](https://github.com/mtfarkas/matinee/commit/91661cd97d8be11026cf1b07b7190a12e4355e42))
+
 ## [0.16.0](https://github.com/mtfarkas/matinee/compare/v0.15.0...v0.16.0) (2026-12-19)
 
 
