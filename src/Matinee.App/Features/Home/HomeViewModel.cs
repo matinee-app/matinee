@@ -49,7 +49,7 @@ public sealed partial class HomeViewModel(ShellContext context, ShellViewModel s
     protected override async Task LoadAsync(CancellationToken ct)
     {
         _loadedAt = Context.UserData.Version; // a change while loading still counts as unseen
-        _layoutAt = Store?.Version ?? 0;
+        var startedAt = _layoutAt = Store?.Version ?? 0;
         var saved = Store?.Load() ?? [];
         // Next Up and Continue Watching don't need the libraries: decide them now so they start at once.
         var fixedRows = HomeLayout.Resolve(HomeLayout.Available([]), saved);
@@ -63,6 +63,13 @@ public sealed partial class HomeViewModel(ShellContext context, ShellViewModel s
         await Task.WhenAll(nextUp, resume, libraryRows);
 
         var (layout, items) = await libraryRows;
+        // A row hidden while this load ran (its old rows were still on screen) stays hidden: rebuilt from what's saved
+        // now. A row that was hidden then is never shown by this, so nothing is missing from what was fetched.
+        if (Store is { } store && store.Version != startedAt)
+        {
+            layout = HomeLayout.Resolve([.. layout.Select(r => r.Row)], store.Load());
+            _layoutAt = store.Version;
+        }
         var nextUpItems = await nextUp;
         // Jellyfin lists a partly watched episode in both rows; Next Up already shows it (when it's shown at all).
         var inNextUp = nextUpItems.Select(i => i.Id).ToHashSet();

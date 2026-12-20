@@ -88,16 +88,4 @@ public sealed class HomeLayoutStoreTests : IDisposable
 
         Assert.Empty(new HomeLayoutStore(_dir).Load());
     }
-
-    [Fact]
-    public void HideKeepsOrderAndAppendsUnknown()
-    {
-        var store = new HomeLayoutStore(_dir);
-        store.Save([new("next-up", true), new("latest:m", true)]);
-
-        store.Hide("next-up");
-        store.Hide("favorites:m");
-
-        Assert.Equal([new HomeRowChoice("next-up", false), new("latest:m", true), new("favorites:m", false)], Reopen(store).Load());
-    }
 }

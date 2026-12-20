@@ -48,18 +48,6 @@ public sealed class HomeLayoutStore(string directory)
         }
     }
 
-    /// <summary>Hides the row <paramref name="id"/> where it stands, or adds it hidden at the end.</summary>
-    public void Hide(string id)
-    {
-        lock (_gate)
-        {
-            var at = Rows.FindIndex(r => r.Id == id);
-            if (at >= 0) Rows[at] = Rows[at] with { Visible = false };
-            else Rows.Add(new(id, false));
-            Queue();
-        }
-    }
-
     /// <summary>Waits up to <paramref name="timeout"/> for the queued writes; false if they're still running.</summary>
     public bool Flush(TimeSpan timeout)
     {

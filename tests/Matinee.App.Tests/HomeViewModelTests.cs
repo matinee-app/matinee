@@ -446,6 +446,29 @@ public sealed class HomeViewModelTests : IDisposable
 
         Assert.True(home.IsEmpty);
     }
+    [Fact]
+    public async Task HideDuringAReloadSticks()
+    {
+        _f.Server.Libraries = [MoviesLib];
+        _f.Server.NextUp = [ShellFixture.Item("ep-1", MediaItemKind.Episode, seriesId: "s")];
+        _f.Server.Resume = [ShellFixture.Item("movie-2", resume: TimeSpan.FromMinutes(5))];
+        _f.Server.Latest = _ => [ShellFixture.Item("movie-3")];
+        var home = await Loaded();
+        var gate = new TaskCompletionSource();
+        _f.Server.BeforeCall = async (member, _) => { if (member == "GetNextUpAsync") await gate.Task; };
+
+        var reload = home.RetryCommand.ExecuteAsync(null); // the old rows stay on screen meanwhile
+        home.HideRowCommand.Execute(home.Rows.Single(r => r.Id == "latest:lib-movies"));
+        gate.SetResult();
+        await reload;
+
+        Assert.DoesNotContain("latest:lib-movies", home.Rows.Select(r => r.Id));
+        home.HideRowCommand.Execute(home.Rows.Single(r => r.Id == "next-up"));
+        var saved = Store.Load();
+        Assert.False(saved.Single(c => c.Id == "latest:lib-movies").Visible);
+        Assert.False(saved.Single(c => c.Id == "next-up").Visible);
+        Assert.Equal(["continue-watching"], home.Rows.Select(r => r.Id));
+    }
 }
 
 internal static class HomeRows
