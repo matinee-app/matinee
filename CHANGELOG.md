@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.0](https://github.com/mtfarkas/matinee/compare/v0.18.0...v0.19.0) (2026-12-20)
+
+
+### Features
+
+* **library:** Random pick opens one title from the grid ([#120](https://github.com/mtfarkas/matinee/issues/120)) ([3d193f7](https://github.com/mtfarkas/matinee/commit/3d193f73494df24f68b78dc0e6e9f44530616c2c))
+* **player:** aspect ratio, fill screen, deinterlace and save frame ([#121](https://github.com/mtfarkas/matinee/issues/121)) ([1237731](https://github.com/mtfarkas/matinee/commit/12377312eba3ffbac1c33b11aeccb7a2ff688457))
+
 ## [0.18.0](https://github.com/mtfarkas/matinee/compare/v0.17.0...v0.18.0) (2026-12-20)
 
 
