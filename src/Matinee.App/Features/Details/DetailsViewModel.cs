@@ -27,9 +27,6 @@ public sealed partial class DetailsViewModel : ServerPageViewModel
     /// <summary>How often "Ends at" is worked out again while the page is open.</summary>
     internal static readonly TimeSpan ClockInterval = TimeSpan.FromSeconds(30);
 
-    /// <summary>How many similar titles the row asks for.</summary>
-    internal const int SimilarLimit = 12;
-
     private readonly ICardActions? _actions;
     private readonly ShellViewModel? _shell;
 
@@ -212,15 +209,13 @@ public sealed partial class DetailsViewModel : ServerPageViewModel
 
     private void FillExtras(MediaItemDetails details)
     {
-        People.Clear();
-        foreach (var person in details.People) People.Add(new PersonCardViewModel(person, OpenPerson));
-        HasPeople = People.Count > 0;
+        HasPeople = DetailExtras.FillPeople(People, details, OpenPerson);
         Tagline = details.Tagline;
         Genres = details.Genres;
         var facts = new List<DetailFact>();
         if (details.Studios.Count > 0) facts.Add(new(details.Studios.Count == 1 ? "Studio" : "Studios", string.Join(", ", details.Studios)));
         Facts = facts;
-        HasTrailer = details.LocalTrailerCount > 0 || details.RemoteTrailers.Count > 0;
+        HasTrailer = DetailExtras.HasTrailer(details);
     }
 
     private void OpenPerson(Person person) => _shell?.OpenPerson(person);
@@ -249,25 +244,11 @@ public sealed partial class DetailsViewModel : ServerPageViewModel
         _clock = null;
     }
 
-    /// <summary>Like the season row: extra, so any failure but cancelling just hides it, and a stale fill is ignored.</summary>
+    /// <summary>Like the season row: extra, so a failure just hides it, and a stale fill is ignored.</summary>
     private async Task FillSimilarAsync(ICardActions actions, int generation, CancellationToken ct)
     {
-        try
-        {
-            var items = await Server.GetSimilarAsync(Item.Id, SimilarLimit, ct);
-            if (generation != _generation) return;
-            Similar.Clear();
-            foreach (var item in items) Similar.Add(new MediaCardViewModel(item, CardShape.Poster, actions));
-            HasSimilar = Similar.Count > 0;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception e) when (e is not Jellyfin.AuthExpiredException)
-        {
-            if (generation == _generation) HideSimilar();
-        }
+        var items = await DetailExtras.FetchSimilarAsync(Server, Item.Id, ct);
+        if (generation == _generation) HasSimilar = DetailExtras.ShowSimilar(Similar, items, actions);
     }
 
     private void HideSimilar()
@@ -279,46 +260,8 @@ public sealed partial class DetailsViewModel : ServerPageViewModel
     /// <summary>The first local trailer, played from the start in the player; with none (or none left on the server),
     /// the first web trailer in the browser. Trailers are only asked for here, on the click.</summary>
     [RelayCommand(CanExecute = nameof(HasTrailer))]
-    private Task PlayTrailerAsync() => Context.Guard.RunAsync(async () =>
-    {
-        if (Details is not { } details) return;
-        try
-        {
-            if (details.LocalTrailerCount > 0)
-            {
-                var trailers = await Server.GetLocalTrailersAsync(Item.Id, Lifetime);
-                if (trailers.Count > 0)
-                {
-                    var request = await Context.Planner.PlanAsync(trailers[0], ResumeChoice.StartOver, Lifetime);
-                    await Context.Launcher.LaunchAsync(request, Lifetime);
-                    return;
-                }
-            }
-            if (details.RemoteTrailers.Count > 0)
-            {
-                if (Context.OpenUrl?.Invoke(details.RemoteTrailers[0]) != true)
-                    Context.Notify("Couldn't open the trailer in your browser.");
-                return;
-            }
-            Context.Notify("The trailer is no longer on the server.");
-        }
-        catch (OperationCanceledException) when (Lifetime.IsCancellationRequested)
-        {
-            // The page closed while the server answered.
-        }
-        catch (Exception e) when (ServerErrors.IsUnreachable(e))
-        {
-            Context.Notify($"Can't reach {Context.ServerName}.");
-        }
-        catch (InvalidDataException)
-        {
-            Context.Notify("The trailer has no playable file.");
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            Context.Notify("Couldn't play the trailer: the server sent an unexpected reply.");
-        }
-    });
+    private Task PlayTrailerAsync() => Context.Guard.RunAsync(() =>
+        Details is { } details ? DetailExtras.PlayTrailerAsync(Context, details, Lifetime) : Task.CompletedTask);
 
     /// <summary>The fill of <see cref="SeasonEpisodes"/> started by the last load, if any (tests await it).</summary>
     internal Task? PendingSiblings { get; private set; }
