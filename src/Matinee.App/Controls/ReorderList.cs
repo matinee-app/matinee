@@ -53,6 +53,8 @@ public sealed class ReorderList : ItemsControl
         {
             if (!_refocusing && e.NavigationMethod is (NavigationMethod.Tab or NavigationMethod.Directional)) PointAt(null);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(KeyDownEvent, OnTabKey, RoutingStrategies.Bubble);
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Local);
         _scroll.Tick += (_, _) => ScrollStep();
     }
 
@@ -109,6 +111,7 @@ public sealed class ReorderList : ItemsControl
         _window?.AddHandler(KeyDownEvent, OnReorderKey, RoutingStrategies.Tunnel);
         _window?.AddHandler(PointerMovedEvent, OnMouseMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
         _window?.AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel, handledEventsToo: true);
+        _window?.AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         _window?.AddHandler(PointerExitedEvent, OnMouseLeft, RoutingStrategies.Direct);
     }
 
@@ -119,13 +122,19 @@ public sealed class ReorderList : ItemsControl
         _window?.RemoveHandler(KeyDownEvent, OnReorderKey);
         _window?.RemoveHandler(PointerMovedEvent, OnMouseMoved);
         _window?.RemoveHandler(PointerWheelChangedEvent, OnWheel);
+        _window?.RemoveHandler(PointerPressedEvent, OnPressed);
         _window?.RemoveHandler(PointerExitedEvent, OnMouseLeft);
         _window = null;
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void Show(Control container, int index) => (container as ReorderRow)?.Show(Source is not null,
-        above: _gap == index, below: _gap == ItemCount && index == ItemCount - 1);
+    private void Show(Control container, int index)
+    {
+        // Tab leaves the list from its last row as shown: the panel keeps moved rows in the order it made them.
+        KeyboardNavigation.SetTabNavigation(container, KeyboardNavigationMode.Local);
+        KeyboardNavigation.SetTabIndex(container, index);
+        (container as ReorderRow)?.Show(Source is not null, above: _gap == index, below: _gap == ItemCount && index == ItemCount - 1);
+    }
 
     private void ShowAll()
     {
@@ -264,6 +273,16 @@ public sealed class ReorderList : ItemsControl
 
     private void OnWheel(object? sender, PointerWheelEventArgs e) => PointAt(e.GetPosition(_window));
 
+    /// <summary>A click on empty space takes the highlight off the row Alt+↑/↓ moved: Avalonia leaves the focus alone
+    /// when what's clicked can't have it.</summary>
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        PointAt(e.GetPosition(_window));
+        if (!IsKeyboardFocusWithin || (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<InputElement>()
+            .Any(c => c != _window && c.Focusable) == true) return;
+        _window?.FocusManager?.Focus(null);
+    }
+
     private void OnMouseLeft(object? sender, PointerEventArgs e) => PointAt(null);
 
     /// <summary>The row Alt+↑/↓ is about: the one they're moving already, else the one under the mouse, else the focused.</summary>
@@ -291,22 +310,37 @@ public sealed class ReorderList : ItemsControl
         // The moved row's container may be a new one: give focus to the row, not to the place it left.
         Dispatcher.UIThread.Post(() =>
         {
-            var index = ItemsView.IndexOf(row);
-            if (index < 0) return;
-            ScrollIntoView(index);
-            if (ContainerFromIndex(index) is not { } moved) return;
-            var parts = Focusables(moved);
-            if (parts.Count == 0) return;
-            _refocusing = true;
-            try
-            {
-                parts[Math.Clamp(part, 0, parts.Count - 1)].Focus(NavigationMethod.Directional);
-            }
-            finally
-            {
-                _refocusing = false;
-            }
+            if (ItemsView.IndexOf(row) is >= 0 and var index) FocusRow(index, part, NavigationMethod.Directional);
         });
+    }
+
+    /// <summary>Tab past a row's last control goes to the next row as shown, also when it's off screen and a
+    /// virtualizing panel hasn't made it yet. Within a row, and out of the list, Tab does what it always does.</summary>
+    private void OnTabKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Key != Key.Tab || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift)) return;
+        if (RowOf(e.Source) is not { } container) return;
+        var back = e.KeyModifiers == KeyModifiers.Shift;
+        var parts = Focusables(container);
+        if (!ReferenceEquals(back ? parts.FirstOrDefault() : parts.LastOrDefault(), e.Source)) return;
+        var to = IndexFromContainer(container) + (back ? -1 : 1);
+        if (to >= 0 && to < ItemCount) e.Handled = FocusRow(to, back ? int.MaxValue : 0, NavigationMethod.Tab);
+    }
+
+    /// <summary>Focuses the row's control number <paramref name="part"/>, or the nearest it has.</summary>
+    private bool FocusRow(int index, int part, NavigationMethod method)
+    {
+        ScrollIntoView(index);
+        if (ContainerFromIndex(index) is not { } row || Focusables(row) is not { Count: > 0 } parts) return false;
+        _refocusing = method == NavigationMethod.Directional;
+        try
+        {
+            return parts[Math.Clamp(part, 0, parts.Count - 1)].Focus(method);
+        }
+        finally
+        {
+            _refocusing = false;
+        }
     }
 
     private static List<InputElement> Focusables(Visual row) =>

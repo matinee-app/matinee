@@ -70,7 +70,7 @@
                       <cards:CardBadges DataContext="{Binding Card}" />
                       <Button Classes="playOverlay" Command="{Binding Card.PlayCommand}"
                               HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Path Fill="{DynamicResource OnAccentBrush}" Data="{StaticResource IconPlay}" Width="20" Height="20" />
+                        <Path Fill="{DynamicResource OnAccentBrush}" Data="{StaticResource IconPlay}" Width="24" Height="24" />
                       </Button>
                       <ProgressBar Classes="thin" VerticalAlignment="Bottom" Minimum="0" Maximum="1"
                                    Value="{Binding Card.Progress}" IsVisible="{Binding Card.HasProgress}" />

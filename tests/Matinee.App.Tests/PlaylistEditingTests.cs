@@ -1,6 +1,9 @@
 using System.Net;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Controls;
@@ -482,6 +485,63 @@ public sealed class PlaylistEditingTests : IDisposable
         menu.Open();
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(canEdit, menu.Items.OfType<MenuItem>().Single(i => (string?)i.Header == "Remove from playlist").IsVisible);
+        window.Close();
+    }
+
+    private async Task<(Window, ReorderList)> InWindow()
+    {
+        var page = await Opened();
+        var window = new Window
+        {
+            Width = 1100, Height = 500, // the last rows are below the fold
+            Content = new DockPanel { Children = { new Button { Content = "rail", [DockPanel.DockProperty] = Dock.Left }, new PlaylistView { DataContext = page } } },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, window.GetVisualDescendants().OfType<ReorderList>().Single());
+    }
+
+    private static string? FocusedRow(Window window) =>
+        window.FocusManager!.GetFocusedElement() is Button { DataContext: PlaylistRowViewModel row } b && b.Classes.Contains("card") ? row.Card.Item.Id : null;
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TabGoesFromRowToRow(bool afterAMove)
+    {
+        var (window, list) = await InWindow();
+        List<string?> seen = [];
+        if (afterAMove)
+        {
+            window.MouseMove(list.TranslatePoint(new Avalonia.Point(500, 60), window)!.Value);
+            window.KeyPress(Key.Down, RawInputModifiers.Alt, PhysicalKey.ArrowDown, null); // b a c d, on a
+        }
+        else list.ContainerFromIndex(0)!.GetVisualDescendants().OfType<Button>().First().Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+        seen.Add(FocusedRow(window));
+        while (seen.Count < (afterAMove ? 3 : 4))
+        {
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Dispatcher.UIThread.RunJobs();
+            seen.Add(FocusedRow(window));
+        }
+
+        Assert.Equal(afterAMove ? ["a", "c", "d"] : ["a", "b", "c", "d"], seen);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ThePlayTriangleSitsInTheMiddleOfItsButton()
+    {
+        var (window, list) = await InWindow();
+        var play = list.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("playOverlay"));
+        var icon = play.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+
+        var shape = icon.RenderedGeometry!.Bounds.Center;
+        var at = icon.TranslatePoint(shape, play)!.Value;
+
+        Assert.InRange(at.X, 24, 26.5); // a play triangle looks centred a touch to the right
+        Assert.InRange(at.Y, 23.5, 24.5);
         window.Close();
     }
 

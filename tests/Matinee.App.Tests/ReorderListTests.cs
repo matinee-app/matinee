@@ -321,6 +321,68 @@ public sealed class ReorderListTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(200, 300, true)] // below the rows
+    [InlineData(200, 20, true)] // a row's empty space
+    [InlineData(70, 20, false)] // a button in a row
+    public void AClickOnEmptySpaceTakesTheHighlightAway(double x, double y, bool cleared)
+    {
+        var (window, list, _, scroller) = Shown(4);
+        window.Content = null;
+        window.Content = new Panel { Background = Avalonia.Media.Brushes.Black, Children = { scroller } };
+        Dispatcher.UIThread.RunJobs();
+        window.MouseMove(At(window, list, 1, 0.5));
+        AltArrow(window, Key.Down);
+        Assert.NotNull(window.FocusManager!.GetFocusedElement());
+
+        window.MouseDown(new Point(x, y), MouseButton.Left);
+        window.MouseUp(new Point(x, y), MouseButton.Left);
+
+        Assert.Equal(cleared, window.FocusManager!.GetFocusedElement() is not Button);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TabWalksTheRowsAsShownThenLeaves(bool virtualized)
+    {
+        var (window, list, source, scroller) = Shown(14, virtualized); // the last ones are off screen
+        var (before, after) = (new Button { Content = "before" }, new Button { Content = "after" });
+        window.Content = null;
+        DockPanel.SetDock(before, Dock.Top);
+        DockPanel.SetDock(after, Dock.Bottom);
+        window.Content = new DockPanel { Children = { before, new Panel { Children = { scroller } }, after }, LastChildFill = true };
+        ((DockPanel)window.Content).Children.Move(1, 2);
+        KeyboardNavigation.SetTabIndex(before, 1);
+        KeyboardNavigation.SetTabIndex(scroller, 2);
+        KeyboardNavigation.SetTabNavigation(scroller, KeyboardNavigationMode.Local);
+        KeyboardNavigation.SetTabIndex(after, 3);
+        source.Rows.Move(0, 13); // r1 r2 … r13 r0
+        source.Rows.Move(5, 1);
+        Dispatcher.UIThread.RunJobs();
+
+        List<string> Walk(RawInputModifiers modifiers)
+        {
+            List<string> seen = [];
+            while (true)
+            {
+                window.KeyPress(Key.Tab, modifiers, PhysicalKey.Tab, null);
+                Dispatcher.UIThread.RunJobs();
+                var at = (Button)window.FocusManager!.GetFocusedElement()!;
+                if (at.DataContext is not Row row) return [.. seen, (string)at.Content!];
+                seen.Add($"{row.Id} {at.Content}");
+                Assert.True(seen.Count < 40, "Tab goes round in circles");
+            }
+        }
+
+        var rows = source.Rows.SelectMany(r => new[] { $"{r.Id} one", $"{r.Id} two" }).ToList();
+        before.Focus(NavigationMethod.Tab);
+        Assert.Equal([.. rows, "after"], Walk(RawInputModifiers.None));
+        Assert.Equal([.. rows.AsEnumerable().Reverse(), "before"], Walk(RawInputModifiers.Shift));
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void PlainArrowsAndTheEndsMoveNothing()
     {
