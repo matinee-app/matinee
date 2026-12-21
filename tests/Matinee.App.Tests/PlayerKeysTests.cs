@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using Matinee.App.Features.Player;
+using Matinee.App.Shortcuts;
 
 namespace Matinee.App.Tests;
 

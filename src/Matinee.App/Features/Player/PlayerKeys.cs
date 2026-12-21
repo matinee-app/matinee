@@ -1,3 +1,4 @@
+using Matinee.App.Shortcuts;
 using System.Text;
 using Avalonia.Input;
 
@@ -9,9 +10,6 @@ public sealed record PlayerKeyBinding(Key Key, KeyModifiers Modifiers, PlayerCom
 {
     public static PlayerKeyBinding Typed(string symbol, PlayerCommand command) => new(Key.None, KeyModifiers.None, command, symbol);
 }
-
-/// <summary>One row of the key help: the keys ("Space / K") and what they do.</summary>
-public sealed record PlayerKeyHelp(string Keys, string Action);
 
 /// <summary>The player's keyboard map, as a table (<see cref="Bindings"/>) that <see cref="Map"/> looks keys up in and
 /// <see cref="Help"/> describes. Keys with modifiers are left alone (Alt+Tab, Ctrl+…) unless the table lists them:

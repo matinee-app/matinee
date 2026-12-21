@@ -73,4 +73,15 @@ internal static partial class Win32
 
     [LibraryImport("user32.dll")]
     public static partial int GetSystemMetrics(int index);
+
+    /// <summary>The keyboard layout of a thread; 0 is the calling one.</summary>
+    [LibraryImport("user32.dll")]
+    public static partial nint GetKeyboardLayout(uint thread);
+
+    [LibraryImport("user32.dll", EntryPoint = "MapVirtualKeyExW")]
+    public static partial uint MapVirtualKeyEx(uint code, uint mapType, nint layout);
+
+    [LibraryImport("user32.dll")]
+    public static unsafe partial int ToUnicodeEx(uint virtualKey, uint scanCode, byte* keyState, char* text, int capacity,
+        uint flags, nint layout);
 }

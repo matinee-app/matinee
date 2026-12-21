@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:p="using:Matinee.App.Features.Player"
+             xmlns:s="using:Matinee.App.Shortcuts"
              x:Class="Matinee.App.Features.Player.KeyHelpView"
              x:DataType="p:PlayerViewModel"
              Background="#66000000">
@@ -19,7 +20,7 @@
             <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="p:PlayerKeyHelp">
+            <DataTemplate x:DataType="s:PlayerKeyHelp">
               <Grid ColumnDefinitions="150,*" ColumnSpacing="12" Margin="0,3,24,3">
                 <TextBlock Text="{Binding Keys}" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Action}" TextWrapping="Wrap" />

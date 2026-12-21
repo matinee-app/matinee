@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using Matinee.App.Features.Player;
+using Matinee.App.Shortcuts;
 using Matinee.Core;
 using Matinee.Core.Playback;
 using Matinee.Core.Settings;

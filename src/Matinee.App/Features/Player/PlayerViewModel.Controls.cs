@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Matinee.App.Shortcuts;
 using Matinee.App.Features.Details;
 using Matinee.Core;
 
