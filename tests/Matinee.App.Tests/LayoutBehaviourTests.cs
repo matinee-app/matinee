@@ -33,6 +33,17 @@ public sealed class LayoutBehaviourTests : IDisposable
         return window;
     }
 
+    /// <summary>The shell in the real window, which handles its shortcuts.</summary>
+    private static MainWindow ShowInMainWindow(ShellViewModel shell)
+    {
+        var root = new Matinee.App.Navigation.RootViewModel(_ => throw new InvalidOperationException("No login here."), () => shell, TimeProvider.System);
+        root.ShowShell();
+        var window = new MainWindow { DataContext = root };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
     private static MediaItem Movie(int i) => new($"m{i}", $"Movie {i}", MediaItemKind.Movie, null, null, null, null, null, null, false);
 
     private static MediaItem Episode(int n) =>
@@ -221,7 +232,7 @@ public sealed class LayoutBehaviourTests : IDisposable
     public async Task CtrlFOnSearchRefocusesTheBox()
     {
         var shell = new ShellViewModel(_f.Context);
-        var window = Show(new ShellView { DataContext = shell });
+        var window = ShowInMainWindow(shell);
         await shell.StartAsync();
         shell.SelectCommand.Execute(shell.Search);
         Dispatcher.UIThread.RunJobs();
@@ -241,7 +252,7 @@ public sealed class LayoutBehaviourTests : IDisposable
     public async Task CtrlLOnSearchFocusesTheBoxWithTextSelected()
     {
         var shell = new ShellViewModel(_f.Context);
-        var window = Show(new ShellView { DataContext = shell });
+        var window = ShowInMainWindow(shell);
         await shell.StartAsync();
         shell.SelectCommand.Execute(shell.Search);
         Dispatcher.UIThread.RunJobs();

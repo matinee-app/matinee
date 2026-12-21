@@ -155,12 +155,12 @@ internal sealed class SettingsFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Playback.MaxResolution? MaxResolution { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? PreferSdr { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AutomaticUpdateChecks { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, List<string?>?>? Shortcuts { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] [JsonConverter(typeof(ShortcutsConverter))]
+    public Dictionary<string, List<string?>?>? Shortcuts { get; set; }
 
     internal static Dictionary<string, List<string?>?> WriteShortcuts(IReadOnlyDictionary<string, IReadOnlyList<string>> shortcuts) =>
         shortcuts.ToDictionary(s => s.Key, s => (List<string?>?)[.. s.Value]);
 
-    /// <summary>A null list or key (a hand edit) is skipped.</summary>
     private static Dictionary<string, IReadOnlyList<string>> ReadShortcuts(Dictionary<string, List<string?>?> shortcuts) =>
         shortcuts.Where(s => s.Value is not null)
             .ToDictionary(s => s.Key, s => (IReadOnlyList<string>)[.. s.Value!.OfType<string>()]);

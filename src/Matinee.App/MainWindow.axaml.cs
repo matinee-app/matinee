@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Matinee.App.Features.Shell;
 using Matinee.App.Navigation;
 using Matinee.App.Diagnostics;
 using Matinee.App.Platform;
@@ -132,20 +133,23 @@ public partial class MainWindow : Window
             if (player.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
             return;
         }
-        if (IsBack(e, beatsTextEditing: true) && Root!.TryGoBack()) e.Handled = true;
+        if (RunShortcut(e, beatsTextEditing: true)) e.Handled = true;
     }
 
-    private bool IsBack(KeyEventArgs e, bool beatsTextEditing)
+    /// <summary>The shortcuts outside the player. Handled at the window, so they work with nothing focused too. Those that
+    /// beat text editing run on the way down; the others once the focused control has passed on the key.</summary>
+    private bool RunShortcut(KeyEventArgs e, bool beatsTextEditing)
     {
-        if (Root is not { Shortcuts: { IsRecording: false } shortcuts }) return false;
+        if (Root is not { Shortcuts: { IsRecording: false } shortcuts } root) return false;
         var chord = KeyChord.From(e.Key, e.KeyModifiers, e.PhysicalKey);
-        return chord.BeatsTextEditing == beatsTextEditing && shortcuts.Set.Find(ShortcutGroup.App, chord)?.App == AppCommand.Back;
+        if (chord.BeatsTextEditing != beatsTextEditing || shortcuts.Set.Find(ShortcutGroup.App, chord)?.App is not { } command) return false;
+        return command == AppCommand.Back ? root.TryGoBack() : root.Current is ShellViewModel shell && shell.Run(command);
     }
 
     private void OnKeyDownBubble(object? sender, KeyEventArgs e)
     {
         if (e.Handled || Root is not { Player: null, Dialog: null } root) return;
-        if ((e.Key == Key.Escape && !root.Shortcuts.IsRecording || IsBack(e, beatsTextEditing: false)) && root.TryGoBack()) e.Handled = true;
+        if (RunShortcut(e, beatsTextEditing: false) || (e.Key == Key.Escape && !root.Shortcuts.IsRecording && root.TryGoBack())) e.Handled = true;
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)

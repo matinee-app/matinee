@@ -1,4 +1,3 @@
-using Avalonia.Headless;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -170,7 +169,7 @@ public sealed class ViewSmokeTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task RefreshButtonAndF5ReloadEverything()
+    public async Task RefreshButtonReloadsEverything()
     {
         var shell = new ShellViewModel(_f.Context);
         var view = new ShellView { DataContext = shell };
@@ -181,10 +180,6 @@ public sealed class ViewSmokeTests : IDisposable
 
         var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RefreshButton");
         Assert.Same(shell.ReloadAllCommand, button.Command);
-        button.Focus();
-        Assert.Null(shell.ReloadAllCommand.ExecutionTask);
-        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.F5, Avalonia.Input.RawInputModifiers.None);
-        Assert.NotNull(shell.ReloadAllCommand.ExecutionTask);
         window.Close();
     }
 

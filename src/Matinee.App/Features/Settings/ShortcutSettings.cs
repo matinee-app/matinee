@@ -129,7 +129,9 @@ public sealed partial class ShortcutSettings : ObservableObject
     [RelayCommand(CanExecute = nameof(HasChanges))]
     private async Task ResetAllAsync()
     {
-        if (await _confirm("Reset all shortcuts?", "Every shortcut goes back to its default.", "Reset")) Apply(ShortcutSet.Default);
+        if (!await _confirm("Reset all shortcuts?", "Every shortcut goes back to its default.", "Reset")) return;
+        Apply(ShortcutSet.Default);
+        Finished?.Invoke(Sections[^1].Rows[^1]); // the button is disabled now: on to the row above it
     }
 
     private bool HasChanges => _shortcuts.Set.HasChanges;

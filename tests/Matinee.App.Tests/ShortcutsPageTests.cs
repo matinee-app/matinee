@@ -178,6 +178,49 @@ public sealed class ShortcutsPageTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task ShortcutsWorkRightAfterAClickCancels()
+    {
+        var window = await ShowPage();
+        Click(window, Button(window, "Add a key for Mute"));
+        Click(window, window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Night mode" && t.IsEffectivelyVisible));
+        Assert.Equal("Add a key for Mute", Focused(window));
+
+        Down(window, PhysicalKey.F, RawInputModifiers.Control);
+
+        Assert.IsType<Matinee.App.Features.Search.SearchViewModel>(_shell.Pages.Current);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ResetAllKeepsTheFocusOnThePage()
+    {
+        var window = await ShowPage();
+        Button(window, "Remove M from Mute").Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Content is "Reset all shortcuts"));
+        _root.Dialog!.ConfirmCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(_f.Shortcuts.Set.HasChanges);
+        Assert.Equal("Add a key for Back", Focused(window)); // the row above the button, which is now disabled
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ShellShortcutsNeedNoFocusedControl()
+    {
+        var window = await ShowPage();
+        window.FocusManager!.Focus(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(Focused(window));
+
+        Down(window, PhysicalKey.F, RawInputModifiers.Control);
+
+        Assert.IsType<Matinee.App.Features.Search.SearchViewModel>(_shell.Pages.Current);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task ClickingAnotherRowsButtonRecordsThere()
     {
         var window = await ShowPage();

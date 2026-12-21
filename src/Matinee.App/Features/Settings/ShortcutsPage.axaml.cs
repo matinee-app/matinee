@@ -97,13 +97,19 @@ public partial class ShortcutsPage : UserControl
         if (_vm?.Recording is not { } row) return;
         var inRow = e.Source is Visual source && this.IsVisualAncestorOf(source)
             && source.GetSelfAndVisualAncestors().OfType<Control>().Any(c => c.DataContext == row);
-        if (!inRow) _vm.Cancel();
+        if (inRow) return;
+        _vm.Cancel();
+        FocusRow(row, unlessFocused: true); // the button that started it was hidden, and lost the focus
     }
+
+    private void FocusRow(ShortcutRow row) => FocusRow(row, unlessFocused: false);
 
     /// <summary>The row's keys were rebuilt, or were out of sight: its + is there whatever keys it has. After the layout
     /// pass that shows it, and after a dialog has given the focus back.</summary>
-    private void FocusRow(ShortcutRow row) => Dispatcher.UIThread.Post(() =>
+    /// <param name="unlessFocused">Leave the focus where a click has put it.</param>
+    private void FocusRow(ShortcutRow row, bool unlessFocused) => Dispatcher.UIThread.Post(() =>
     {
+        if (unlessFocused && _top?.FocusManager?.GetFocusedElement() is not null) return;
         if (IsEffectivelyVisible && _vm?.Recording is null)
             this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext == row && b.Classes.Contains("addKey"))?.Focus();
     }, DispatcherPriority.Input);

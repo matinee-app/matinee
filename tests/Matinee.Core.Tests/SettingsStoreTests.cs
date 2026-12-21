@@ -364,4 +364,38 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(30, loaded.SeekStepSeconds);
         Assert.Equal(["J"], Assert.Single(loaded.Shortcuts).Value);
     }
+
+    /// <summary>Only an empty list means "no key"; a list with nothing usable in it is damage, so the defaults apply.</summary>
+    [Theory]
+    [InlineData("""{ "ToggleMute": "U", "SaveFrame": ["J"] }""")]
+    [InlineData("""{ "ToggleMute": { "Key": ["U"] }, "SaveFrame": ["J", 7, ["K"]] }""")]
+    [InlineData("""{ "ToggleMute": [null], "SaveFrame": ["J"] }""")]
+    [InlineData("""{ "ToggleMute": [7], "SaveFrame": ["J"] }""")]
+    public async Task ADamagedShortcutLosesOnlyItself(string shortcuts)
+    {
+        Directory.CreateDirectory(_dir);
+        await File.WriteAllTextAsync(Path.Combine(_dir, "settings.json"), $$"""{ "Shortcuts": {{shortcuts}}, "SeekStepSeconds": 30 }""");
+
+        var loaded = new SettingsStore(_dir).Load();
+
+        Assert.Equal(30, loaded.SeekStepSeconds);
+        var (action, keys) = Assert.Single(loaded.Shortcuts);
+        Assert.Equal("SaveFrame", action);
+        Assert.Equal(["J"], keys);
+    }
+
+    [Theory]
+    [InlineData("\"U\"")]
+    [InlineData("[\"U\"]")]
+    [InlineData("null")]
+    public async Task DamagedShortcutsLoseNoOtherSetting(string shortcuts)
+    {
+        Directory.CreateDirectory(_dir);
+        await File.WriteAllTextAsync(Path.Combine(_dir, "settings.json"), $$"""{ "Shortcuts": {{shortcuts}}, "SeekStepSeconds": 30 }""");
+
+        var loaded = new SettingsStore(_dir).Load();
+
+        Assert.Equal(30, loaded.SeekStepSeconds);
+        Assert.Empty(loaded.Shortcuts);
+    }
 }
