@@ -24,14 +24,22 @@ public partial class ConfirmDialog : UserControl
     }
 
     // Focus starts on Cancel, so an Enter that was already on its way when the dialog opened can't confirm; a dialog
-    // that asks for text starts in its box, which is empty, so that Enter can't confirm either.
+    // that asks for text starts in its box: empty, so that Enter can't confirm either, or holding the name to change,
+    // selected, where it confirms no change.
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         Dispatcher.UIThread.Post(() =>
         {
-            if (DataContext is ConfirmDialogViewModel { HasInput: true }) InputBox.Focus();
-            else CancelButton.Focus();
+            if (DataContext is ConfirmDialogViewModel { HasInput: true })
+            {
+                InputBox.Focus();
+                InputBox.SelectAll();
+            }
+            else
+            {
+                CancelButton.Focus();
+            }
         }, DispatcherPriority.Loaded);
     }
 }

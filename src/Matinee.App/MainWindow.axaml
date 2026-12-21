@@ -44,7 +44,11 @@
     <Border Grid.Row="1" Classes="notice"
             IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
             HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,32">
-      <TextBlock Text="{Binding Notice}" />
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <TextBlock Text="{Binding Notice}" VerticalAlignment="Center" />
+        <Button x:Name="NoticeButton" Classes="link" Content="{Binding NoticeAction}" Command="{Binding RunNoticeActionCommand}"
+                IsVisible="{Binding NoticeAction, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
     </Border>
 
     <!-- A confirmation: the top layer over the whole window. -->

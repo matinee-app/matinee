@@ -55,17 +55,36 @@ public sealed class ShellFixture : IDisposable
             new CollectionIndex(Server),
             new GridStateStore(_dir.Path),
             RecentSearches: new RecentSearchStore(_dir.Path),
-            Prompt: (title, _, _) =>
+            Prompt: (title, _, _, initial) =>
             {
                 Prompts.Add(title);
+                PromptInitial = initial;
                 return Task.FromResult(PromptAnswer);
             },
-            HomeLayout: new HomeLayoutStore(_dir.Path));
+            HomeLayout: new HomeLayoutStore(_dir.Path),
+            Confirm: (title, _, _) =>
+            {
+                Confirms.Add(title);
+                return Task.FromResult(ConfirmAnswer);
+            },
+            NotifyAction: (message, label, action) =>
+            {
+                Notices.Add($"{message} [{label}]");
+                NoticeAction = action;
+            });
     }
 
     /// <summary>What the name prompt answers (null: cancelled), and the titles it was asked with.</summary>
     public string? PromptAnswer { get; set; }
     public List<string> Prompts { get; } = [];
+    public string? PromptInitial { get; private set; }
+
+    /// <summary>What a confirmation answers, and the titles it was asked with.</summary>
+    public bool ConfirmAnswer { get; set; } = true;
+    public List<string> Confirms { get; } = [];
+
+    /// <summary>What the last notice's button does.</summary>
+    public Action? NoticeAction { get; private set; }
 
     public static MediaItem Item(string id, MediaItemKind kind = MediaItemKind.Movie, TimeSpan? resume = null, string? seriesId = null) =>
         new(id, id, kind, seriesId, seriesId is null ? null : "Show", kind == MediaItemKind.Episode ? 1 : null,

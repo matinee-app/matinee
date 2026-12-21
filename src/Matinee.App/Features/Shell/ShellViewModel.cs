@@ -209,6 +209,8 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
 
     private readonly Features.Playlists.PlaylistActions _playlists;
 
+    public Features.Playlists.PlaylistActions Playlists => _playlists;
+
     Features.Playlists.PlaylistActions? ICardActions.Playlists => _playlists;
 
     /// <summary>Ctrl+L: focuses the search box, text selected, when Search is the page on screen; otherwise nothing.</summary>

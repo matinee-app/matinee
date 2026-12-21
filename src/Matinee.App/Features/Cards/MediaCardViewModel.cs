@@ -49,6 +49,7 @@ public sealed partial class MediaCardViewModel : ObservableObject
         Progress = Labels.Progress(item);
         Played = item.Played;
         IsFavorite = item.IsFavorite;
+        CanRenamePlaylist = CanDeletePlaylist;
     }
 
     /// <summary>"S2 E5 · Title" under the show's name; without a show name the title is already the episode's, so only
@@ -139,6 +140,28 @@ public sealed partial class MediaCardViewModel : ObservableObject
             PlaylistMenu.Add(new(playlist.Name, new AsyncRelayCommand(() => playlists.AddAsync(playlist, Item))));
         PlaylistMenu.Add(new("New playlist…", new AsyncRelayCommand(() => playlists.CreateWithAsync(Item))));
     }
+
+    // ---- A playlist's own card ----
+
+    /// <summary>The user may rename this playlist. Until the server has said, whoever may delete it (its owner) may.</summary>
+    [ObservableProperty]
+    public partial bool CanRenamePlaylist { get; private set; }
+
+    /// <summary>The user may delete this playlist from the server.</summary>
+    public bool CanDeletePlaylist => Item is { Kind: MediaItemKind.Playlist, CanDelete: true } && _actions.Playlists is not null;
+
+    /// <summary>Asks whether the playlist may be renamed, when its card's menu opens; nothing for other cards.</summary>
+    public async Task LoadPlaylistAccessAsync()
+    {
+        if (Item.Kind != MediaItemKind.Playlist || _actions.Playlists is not { } playlists) return;
+        CanRenamePlaylist = await playlists.CanEditAsync(Item.Id);
+    }
+
+    [RelayCommand]
+    private Task RenamePlaylistAsync() => _actions.Playlists?.RenameAsync(Item) ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task DeletePlaylistAsync() => _actions.Playlists?.DeleteAsync(Item) ?? Task.CompletedTask;
 
     public bool CanMarkWatchedUpToHere => _markWatchedUpToHere is not null;
 
