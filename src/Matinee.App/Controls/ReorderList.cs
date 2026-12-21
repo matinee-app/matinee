@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
@@ -36,6 +38,15 @@ public sealed class ReorderList : ItemsControl
     private Canvas? _layer;
     private Image? _ghost, _liftedImage;
     private Border? _lifted;
+    private RenderTargetBitmap? _picture; // of the dragged row, until it has glided into place
+    private object? _landed; // the row gliding into place, hidden under its picture
+    private readonly HashSet<Control> _new = []; // rows made since the landing place was last worked out
+    private bool _moving; // the list changes because a drop says so
+
+    /// <summary>How long a row takes to make way, and a dropped one to glide into place.</summary>
+    private static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(160);
+
+    private readonly DispatcherTimer _glide = new() { Interval = SlideTime + TimeSpan.FromMilliseconds(16) };
 
     /// <summary>How far the mouse may shift, as a hand on it does, before Alt+↑/↓ picks a new row or a press on the grip
     /// becomes a drag.</summary>
@@ -48,7 +59,10 @@ public sealed class ReorderList : ItemsControl
     public ReorderList()
     {
         AddHandler(PointerPressedEvent, OnGripPressed, RoutingStrategies.Bubble);
-        ItemsView.CollectionChanged += (_, _) => EndDrag(); // the places it was measured by are gone
+        ItemsView.CollectionChanged += (_, _) =>
+        {
+            if (!_moving) StopAtOnce(); // the places a drag was measured by are gone
+        };
         AddHandler(GotFocusEvent, (_, e) =>
         {
             if (!_refocusing && e.NavigationMethod is (NavigationMethod.Tab or NavigationMethod.Directional)) PointAt(null);
@@ -56,6 +70,7 @@ public sealed class ReorderList : ItemsControl
         AddHandler(KeyDownEvent, OnTabKey, RoutingStrategies.Bubble);
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Local);
         _scroll.Tick += (_, _) => ScrollStep();
+        _glide.Tick += (_, _) => StopAtOnce();
     }
 
     /// <summary>How the rows move; null: they can't, and no grip shows.</summary>
@@ -68,10 +83,13 @@ public sealed class ReorderList : ItemsControl
     /// <summary>Where the dragged row would land now; null when none is dragged.</summary>
     internal int? Landing => _drag?.Landing;
 
+    /// <summary>Whether a row that was let go is still on its way to its place.</summary>
+    internal bool IsGliding => _landed is not null;
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        EndDrag();
+        StopAtOnce();
         _layer = e.NameScope.Find<Canvas>("PART_DragLayer");
         _ghost = e.NameScope.Find<Image>("PART_Ghost");
         _lifted = e.NameScope.Find<Border>("PART_Lifted");
@@ -89,11 +107,13 @@ public sealed class ReorderList : ItemsControl
     {
         base.PrepareContainerForItemOverride(container, item, index);
         Show(container, index);
+        if (_drag is not null) _new.Add(container);
     }
 
     protected override void ClearContainerForItemOverride(Control container)
     {
-        SetShift(container, 0);
+        _new.Remove(container);
+        SetShift(container, 0, slide: false);
         base.ClearContainerForItemOverride(container);
     }
 
@@ -107,7 +127,7 @@ public sealed class ReorderList : ItemsControl
     {
         base.OnPropertyChanged(change);
         if (change.Property != SourceProperty) return;
-        EndDrag();
+        StopAtOnce();
         ShowAll();
     }
 
@@ -127,7 +147,7 @@ public sealed class ReorderList : ItemsControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        EndDrag();
+        StopAtOnce();
         PointAt(null);
         _window?.RemoveHandler(KeyDownEvent, OnReorderKey);
         _window?.RemoveHandler(PointerMovedEvent, OnMouseMoved);
@@ -139,18 +159,22 @@ public sealed class ReorderList : ItemsControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void Show(Control container, int index)
+    /// <param name="slide">Whether a row that has to make way slides there; one that has just come into being is there
+    /// already.</param>
+    private void Show(Control container, int index, bool slide = false)
     {
         // Tab leaves the list from its last row as shown: the panel keeps moved rows in the order it made them.
         KeyboardNavigation.SetTabNavigation(container, KeyboardNavigationMode.Local);
         KeyboardNavigation.SetTabIndex(container, index);
-        (container as ReorderRow)?.Show(Source is not null, dragged: index == _drag?.From);
-        SetShift(container, _drag?.Slots.Shift(index, _drag.Landing) ?? 0);
+        var lifted = index == _drag?.From || (_landed is not null && index >= 0 && index < ItemCount && ItemsView[index] == _landed);
+        (container as ReorderRow)?.Show(Source is not null, dragged: lifted);
+        SetShift(container, _drag?.Slots.Shift(index, _drag.Landing) ?? 0, slide);
     }
 
-    private void ShowAll()
+    private void ShowAll(bool slide = false)
     {
-        foreach (var container in GetRealizedContainers()) Show(container, IndexFromContainer(container));
+        foreach (var container in GetRealizedContainers()) Show(container, IndexFromContainer(container), slide && !_new.Contains(container));
+        _new.Clear();
     }
 
     /// <summary>The row an event came from; null from outside one.</summary>
@@ -181,6 +205,7 @@ public sealed class ReorderList : ItemsControl
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         if (!pressed.GetSelfAndVisualAncestors().OfType<Control>().Any(c => c.Classes.Contains(ReorderRow.GripClass))) return;
         if (RowOf(pressed) is not { } container || ItemFromContainer(container) is not { } row) return;
+        StopAtOnce(); // the last one may still be gliding
         e.Handled = true;
         e.PreventGestureRecognition(); // a finger on the grip drags the row, not the page
         e.Pointer.Capture(this);
@@ -193,7 +218,7 @@ public sealed class ReorderList : ItemsControl
         if (_press is not { } press || e.Pointer != press.Pointer) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
-            Drop(); // let go while another button is down: no release arrives until that one is up too
+            LetGo(drop: true); // let go while another button is down: no release arrives until that one is up too
             return;
         }
         var now = e.GetPosition(_window);
@@ -206,29 +231,31 @@ public sealed class ReorderList : ItemsControl
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (e.Pointer == _press?.Pointer) Drop();
+        if (e.Pointer == _press?.Pointer) LetGo(drop: true);
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        if (e.Pointer == _press?.Pointer) EndDrag();
+        if (e.Pointer == _press?.Pointer) LetGo(drop: false);
     }
 
-    private void OnDeactivated(object? sender, EventArgs e) => EndDrag();
+    private void OnDeactivated(object? sender, EventArgs e) => LetGo(drop: false);
 
     private bool StartDrag(Press press, Point pointer)
     {
         if (ContainerFromItem(press.Row) is not { Bounds: { Width: > 0, Height: > 0 } bounds } container || _layer is null) return false;
         // One picture for both: the row itself may be scrolled out of existence.
         var scaling = _window!.RenderScaling;
-        var picture = new RenderTargetBitmap(PixelSize.FromSize(bounds.Size, scaling), new Vector(96 * scaling, 96 * scaling));
-        picture.Render(container);
+        _picture = new RenderTargetBitmap(PixelSize.FromSize(bounds.Size, scaling), new Vector(96 * scaling, 96 * scaling));
+        _picture.Render(container);
         foreach (var image in new[] { _ghost!, _liftedImage! })
         {
             (image.Width, image.Height) = (bounds.Width, bounds.Height);
-            image.Source = picture;
+            image.Source = _picture;
         }
+        Canvas.SetTop(_ghost!, TopAtRest(container));
+        _ghost!.Transitions = [new DoubleTransition { Property = Canvas.TopProperty, Duration = SlideTime, Easing = new CubicEaseOut() }];
         _drag = new Drag(press.Row, IndexFromContainer(container), bounds.Size, pointer);
         _layer.IsVisible = true;
         Cursor = new Cursor(StandardCursorType.SizeNorthSouth);
@@ -250,47 +277,102 @@ public sealed class ReorderList : ItemsControl
         drag.Landing = drag.Slots.Landing(top);
         Canvas.SetTop(_lifted!, top);
         Canvas.SetTop(_ghost!, drag.Slots.TopAt(drag.Landing));
-        ShowAll();
+        ShowAll(slide: true);
     }
 
-    /// <summary>Where the rows that exist would be if none had slid: Bounds leaves the slide out.</summary>
-    private List<ReorderSlot> RowsAtRest()
-    {
-        var panelTop = ItemsPanelRoot?.TranslatePoint(default, this)?.Y ?? 0;
-        return [.. GetRealizedContainers().Select(c => new ReorderSlot(IndexFromContainer(c), panelTop + c.Bounds.Top, c.Bounds.Height))
+    /// <summary>Where the rows that exist would be if none had slid.</summary>
+    private List<ReorderSlot> RowsAtRest() =>
+        [.. GetRealizedContainers().Select(c => new ReorderSlot(IndexFromContainer(c), TopAtRest(c), c.Bounds.Height))
             .Where(r => r.Index >= 0).OrderBy(r => r.Index)];
-    }
 
-    private void Drop()
+    /// <summary>The top of the row's own place in the list: Bounds leaves the slide out.</summary>
+    private double TopAtRest(Control container) => (ItemsPanelRoot?.TranslatePoint(default, this)?.Y ?? 0) + container.Bounds.Top;
+
+    /// <summary>Gives up the mouse; the drag that was under way, if one was.</summary>
+    private Drag? Release()
     {
+        if (_press is not { } press) return null;
         var drag = _drag;
-        EndDrag();
-        if (drag is null) return;
-        if (drag.Landing != drag.From) Source!.MoveTo(drag.Row, drag.Landing);
-        _held = drag.Row; // it needn't be right under the pointer
-    }
-
-    /// <summary>Ends a press or a drag and puts every row back.</summary>
-    private void EndDrag()
-    {
-        if (_press is not { } press) return;
-        _press = null; // first: giving up the mouse comes back here
+        (_press, _drag) = (null, null); // first: giving up the mouse comes back here
         press.Pointer.Capture(null);
         _scroll.Stop();
-        if (_drag is null) return;
-        _drag = null;
         LayoutUpdated -= OnLayoutUpdated;
         ClearValue(CursorProperty);
+        return drag;
+    }
+
+    /// <summary>Ends a drag, making its move at once on a <paramref name="drop"/>. What's on screen then slides from where
+    /// it is to where it belongs: the rows, and the picture of the dragged one.</summary>
+    private void LetGo(bool drop)
+    {
+        if (Release() is not { } drag) return;
+        var seen = new Dictionary<object, double>(ReferenceEqualityComparer.Instance);
+        foreach (var container in GetRealizedContainers())
+            if (ItemFromContainer(container) is { } row) seen[row] = TopAtRest(container) + (container.RenderTransform?.Value.M32 ?? 0);
+        if (drop)
+        {
+            _moving = true;
+            try
+            {
+                if (drag.Landing != drag.From) Source?.MoveTo(drag.Row, drag.Landing);
+            }
+            catch
+            {
+                StopAtOnce();
+                throw;
+            }
+            finally
+            {
+                _moving = false;
+            }
+            _held = drag.Row; // it needn't be right under the pointer
+            UpdateLayout(); // the rows' new places
+        }
+        if (_picture is null) return; // the move took the list away
+        if (ContainerFromItem(drag.Row) is not { } landed)
+        {
+            StopAtOnce();
+            return;
+        }
+        _landed = drag.Row;
+        foreach (var container in GetRealizedContainers())
+        {
+            if (container != landed && ItemFromContainer(container) is { } row && seen.TryGetValue(row, out var top))
+                SetShift(container, top - TopAtRest(container), slide: false);
+            else SetShift(container, 0, slide: false);
+        }
+        ShowAll(slide: true);
+        _ghost!.IsVisible = false;
+        _lifted!.Transitions = [new DoubleTransition { Property = Canvas.TopProperty, Duration = SlideTime, Easing = new CubicEaseOut() }];
+        Canvas.SetTop(_lifted, TopAtRest(landed));
+        _glide.Start();
+    }
+
+    /// <summary>Ends a press, a drag or a glide with nothing left to see of it, and every row in its place.</summary>
+    private void StopAtOnce()
+    {
+        Release();
+        _glide.Stop();
+        if (_picture is null) return;
+        _landed = null;
         _layer!.IsVisible = false;
-        var picture = _ghost!.Source as RenderTargetBitmap;
+        _ghost!.IsVisible = true;
+        _ghost.Transitions = _lifted!.Transitions = null;
         _ghost.Source = _liftedImage!.Source = null;
-        picture?.Dispose();
+        _picture.Dispose();
+        _picture = null;
         ShowAll();
     }
 
-    private static void SetShift(Control container, double shift)
+    private static void SetShift(Control container, double shift, bool slide)
     {
+        if (!slide) container.Transitions = null; // also stops a slide under way
         if (ShiftOf(container) == shift) return;
+        if (slide)
+        {
+            container.RenderTransform ??= Slide(0);
+            container.Transitions ??= [new TransformOperationsTransition { Property = RenderTransformProperty, Duration = SlideTime, Easing = new CubicEaseOut() }];
+        }
         container.RenderTransform = Slide(shift);
     }
 
@@ -373,7 +455,7 @@ public sealed class ReorderList : ItemsControl
         if (_drag is not null && (e.Key == Key.Escape || (e.KeyModifiers == KeyModifiers.Alt && e.Key is (Key.Up or Key.Down))))
         {
             e.Handled = true; // Esc puts the row back; it doesn't leave the page too
-            if (e.Key == Key.Escape) EndDrag();
+            if (e.Key == Key.Escape) LetGo(drop: false);
             return;
         }
         if (Source is not { } source || e.KeyModifiers != KeyModifiers.Alt || e.Key is not (Key.Up or Key.Down)) return;

@@ -103,12 +103,29 @@ public sealed class ReorderListTests
     private static T Part<T>(ReorderList list, string name) where T : Control =>
         list.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
-    private static double GhostTop(ReorderList list) => Canvas.GetTop(Part<Image>(list, "PART_Ghost"));
+    private static double GhostTop(ReorderList list) => Part<Image>(list, "PART_Ghost").GetBaseValue(Canvas.TopProperty).Value; // where it is or is sliding to
 
     private static double LiftedTop(ReorderList list) => Canvas.GetTop(Part<Border>(list, "PART_Lifted"));
 
-    private static void AssertAtRest(ReorderList list)
+    /// <summary>How far the row is drawn from its place now, part way through a slide or not.</summary>
+    private static double Seen(ReorderList list, int row) => list.ContainerFromIndex(row)!.RenderTransform?.Value.M32 ?? 0;
+
+    private static async Task WaitFor(Func<bool> done)
     {
+        for (var i = 0; i < 200 && !done(); i++)
+        {
+            await Task.Delay(10);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+        }
+        Assert.True(done());
+    }
+
+    /// <summary>No drag, and once the row has glided into place nothing of it is left.</summary>
+    private static async Task AssertAtRest(ReorderList list)
+    {
+        Assert.Null(list.Landing);
+        await WaitFor(() => !list.IsGliding);
         Assert.Null(list.Landing);
         Assert.All(list.GetRealizedContainers(), c => Assert.Equal(0, ReorderList.ShiftOf(c)));
         Assert.Empty(Hidden(list));
@@ -122,7 +139,7 @@ public sealed class ReorderListTests
     [InlineData(3, 0, "40 40 40 0", "r3 r0 r1 r2", true)]
     [InlineData(0, 3, "0 -40 -40 -40", "r1 r2 r3 r0", false)]
     [InlineData(0, 3, "0 -40 -40 -40", "r1 r2 r3 r0", true)]
-    public void ADropLandsWhereTheGhostIs(int from, int to, string shifts, string order, bool virtualized)
+    public async Task ADropLandsWhereTheGhostIs(int from, int to, string shifts, string order, bool virtualized)
     {
         var (window, list, source, _) = Shown(4, virtualized);
 
@@ -136,7 +153,7 @@ public sealed class ReorderListTests
         Drop(window);
         Assert.Equal(order, source.Order);
         Assert.Equal([$"r{from}>{to}"], source.Moves);
-        AssertAtRest(list);
+        await AssertAtRest(list);
         window.Close();
     }
 
@@ -161,7 +178,7 @@ public sealed class ReorderListTests
     }
 
     [AvaloniaFact]
-    public void ADropOnItsOwnPlaceMovesNothing()
+    public async Task ADropOnItsOwnPlaceMovesNothing()
     {
         var (window, list, source, _) = Shown(4);
         PickUp(window, list, 1);
@@ -171,12 +188,12 @@ public sealed class ReorderListTests
         Drop(window);
 
         Assert.Empty(source.Moves);
-        AssertAtRest(list);
+        await AssertAtRest(list);
         window.Close();
     }
 
     [AvaloniaFact]
-    public void OnlyTheGripStartsADragAndAClickOnItDoesNothing()
+    public async Task OnlyTheGripStartsADragAndAClickOnItDoesNothing()
     {
         var (window, list, source, _) = Shown(4);
         var button = list.ContainerFromIndex(1)!.GetVisualDescendants().OfType<Button>().First();
@@ -187,7 +204,7 @@ public sealed class ReorderListTests
 
         window.MouseDown(Grip(window, list, 1), MouseButton.Left);
         MoveTo(window, Grip(window, list, 1) + new Point(1, 2)); // a hand isn't perfectly still
-        AssertAtRest(list);
+        await AssertAtRest(list);
         Drop(window);
 
         Assert.Empty(source.Moves);
@@ -217,7 +234,7 @@ public sealed class ReorderListTests
     [InlineData("rows")]
     [InlineData("source")]
     [InlineData("gone")]
-    public void ACancelledDragPutsEverythingBack(string how)
+    public async Task ACancelledDragPutsEverythingBack(string how)
     {
         var (window, list, source, _) = Shown(4);
         IPointer? pointer = null;
@@ -233,10 +250,10 @@ public sealed class ReorderListTests
         if (how == "gone") window.Content = null;
         Dispatcher.UIThread.RunJobs();
 
-        AssertAtRest(list);
+        await AssertAtRest(list);
         MoveTo(window, new Point(12, 100));
         Drop(window);
-        AssertAtRest(list);
+        await AssertAtRest(list);
         Assert.Empty(source.Moves);
         window.Close();
     }
@@ -502,7 +519,7 @@ public sealed class ReorderListTests
     }
 
     [AvaloniaFact]
-    public void ARowScrolledOutOfSightStillDrops()
+    public async Task ARowScrolledOutOfSightStillDrops()
     {
         var (window, list, source, scroller) = Shown(200, virtualized: true);
         PickUp(window, list, 0);
@@ -520,7 +537,7 @@ public sealed class ReorderListTests
 
         Drop(window);
         Assert.Equal([$"r0>{landing}"], source.Moves);
-        AssertAtRest(list);
+        await AssertAtRest(list);
         window.Close();
     }
 
@@ -568,6 +585,121 @@ public sealed class ReorderListTests
         await Task.Delay(80);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(left, scroller.Offset.Y);
+        window.Close();
+    }
+
+    // ---- Slides ----
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RowsSlideRatherThanJump(bool virtualized)
+    {
+        var (window, list, _, _) = Shown(4, virtualized);
+        PickUp(window, list, 0);
+
+        DragTo(window, list, Middle(2));
+        Assert.Equal(-40, ReorderList.ShiftOf(list.ContainerFromIndex(1)!));
+        Assert.True(Seen(list, 1) > -40);
+
+        await WaitFor(() => Seen(list, 1) == -40);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheMoveIsMadeBeforeTheGlideEnds(bool virtualized)
+    {
+        var (window, list, source, _) = Shown(4, virtualized);
+        PickUp(window, list, 0);
+        DragTo(window, list, Middle(2) + 8);
+        await WaitFor(() => Seen(list, 2) == -40);
+
+        Drop(window);
+
+        Assert.Equal("r1 r2 r0 r3", source.Order);
+        Assert.True(list.IsGliding);
+        Assert.Equal([2], Hidden(list)); // its picture is still on the way
+        Assert.False(Part<Image>(list, "PART_Ghost").IsVisible);
+        Assert.Equal(0, Seen(list, 0)); // r1 had made way: it's simply in its new place
+        await AssertAtRest(list);
+        Assert.Equal(2 * RowHeight, LiftedTop(list));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ARowLetGoMidSlideGoesOnFromWhereItIs()
+    {
+        var (window, list, source, _) = Shown(4);
+        PickUp(window, list, 0);
+        DragTo(window, list, Middle(2)); // r1 has barely started up
+
+        Drop(window);
+
+        Assert.Equal("r1 r2 r0 r3", source.Order);
+        Assert.InRange(Seen(list, 0), 1, 40); // still near its old place, one row lower
+        await WaitFor(() => Seen(list, 0) == 0);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task EscGlidesTheRowBack()
+    {
+        var (window, list, source, _) = Shown(4);
+        PickUp(window, list, 0);
+        DragTo(window, list, Middle(2));
+        await WaitFor(() => Seen(list, 1) == -40);
+
+        window.KeyPress(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
+
+        Assert.True(list.IsGliding);
+        Assert.True(Seen(list, 1) < 0);
+        await AssertAtRest(list);
+        Assert.Equal(0, LiftedTop(list));
+        Assert.Empty(source.Moves);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ARowScrolledIntoViewIsAlreadyInPlace()
+    {
+        var (window, list, _, scroller) = Shown(200, virtualized: true);
+        PickUp(window, list, 0);
+        MoveTo(window, new Point(12, 200));
+
+        scroller.Offset = new Vector(0, 100 * RowHeight);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(-40, Seen(list, 101));
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("row added")]
+    [InlineData("new drag")]
+    [InlineData("list removed")]
+    public async Task AChangeDuringTheGlideLeavesNoRowHidden(string change)
+    {
+        var (window, list, source, _) = Shown(4);
+        PickUp(window, list, 0);
+        DragTo(window, list, Middle(2));
+        Drop(window); // r1 r2 r0 r3
+        Assert.True(list.IsGliding);
+
+        if (change == "row added") source.Rows.Add(new Row("new"));
+        if (change == "list removed") window.Content = null;
+        if (change == "new drag")
+        {
+            PickUp(window, list, 3);
+            Assert.False(list.IsGliding);
+            Assert.Equal([3], Hidden(list));
+            Assert.Equal(3, list.Landing);
+            Assert.True(Part<Image>(list, "PART_Ghost").IsVisible);
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        }
+        else Assert.False(list.IsGliding);
+        await AssertAtRest(list);
         window.Close();
     }
 }
