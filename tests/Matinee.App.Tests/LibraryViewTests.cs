@@ -78,6 +78,23 @@ public sealed class LibraryViewTests : IDisposable
         Assert.Equal(1, _f.Root.LoginShown);
     }
 
+    [Fact]
+    public async Task AuthExpiredOnALetterJumpGoesToLogin()
+    {
+        _f.Server.LibraryPage = (_, query, start, count) => query.NameLessThan is not null
+            ? throw new Jellyfin.AuthExpiredException()
+            : new PagedResult<MediaItem>(Enumerable.Range(start, Math.Min(count, 1000 - start)).Select(Item).ToList(), 1000);
+        var vm = new LibraryViewModel(new MediaLibrary("lib", "Movies", LibraryKind.Movies), _f.Context, new ShellViewModel(_f.Context));
+        await vm.OnNavigatedToAsync(CancellationToken.None);
+        var jumps = 0;
+        vm.ScrollToIndex += _ => jumps++;
+
+        await vm.JumpToCommand.ExecuteAsync("M");
+
+        Assert.Equal(1, _f.Root.LoginShown);
+        Assert.Equal(0, jumps);
+    }
+
     [AvaloniaFact]
     public async Task GridRealizesOnlyVisibleRows()
     {

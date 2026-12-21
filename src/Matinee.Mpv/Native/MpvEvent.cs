@@ -27,4 +27,5 @@ public readonly record struct MpvEvent(
     object? Value,
     MpvEndFileReason? EndReason,
     string? LogLevel,
-    string? LogText);
+    string? LogText,
+    long? PlaylistEntryId = null);

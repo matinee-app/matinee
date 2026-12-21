@@ -242,8 +242,20 @@ public sealed partial class RootViewModel(
         IsPinnedPlayback = false;
         TitleText = AppTitle;
         UpdateCanGoBack();
-        if (_refreshAfterPlayer) (Current as IRefreshable)?.Refresh();
+        if (_refreshAfterPlayer) RefreshAfterAsync(player.StopReported).Forget();
     });
+
+    /// <summary>The page shows what the server says (resume position, watched), so it reloads once the server has the
+    /// stop report. Not if the user went elsewhere meanwhile, or plays something else: that one's close refreshes.</summary>
+    private async Task RefreshAfterAsync(Task reported)
+    {
+        var page = Current;
+        await reported;
+        OnUi(() =>
+        {
+            if (Player is null && Current == page) (page as IRefreshable)?.Refresh();
+        });
+    }
 
     partial void OnCurrentChanged(ObservableObject? oldValue, ObservableObject? newValue)
     {

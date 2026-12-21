@@ -139,9 +139,10 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
         OnPropertyChanged(nameof(ShowChips));
         OnPropertyChanged(nameof(ShowRecent));
         if (Cancel() is not { } query) return;
-        var search = _search = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
+        _search = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
+        var token = _search.Token; // taken now: a newer search disposes the source
         var filter = Filter;
-        _timer = Context.Time.CreateTimer(_ => OnUi(() => _inFlight = RunAsync(query, filter, search.Token)), null, Debounce,
+        _timer = Context.Time.CreateTimer(_ => OnUi(() => _inFlight = RunAsync(query, filter, token)), null, Debounce,
             Timeout.InfiniteTimeSpan);
     }
 
@@ -160,6 +161,7 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
     {
         _timer?.Dispose();
         _search?.Cancel();
+        _search?.Dispose(); // drops its registration on the page's token
         _search = null;
         var query = Query.Trim();
         if (query.Length >= MinimumLength) return query;

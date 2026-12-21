@@ -3,7 +3,10 @@ using TaskExtensions = Matinee.App.Diagnostics.TaskExtensions;
 
 namespace Matinee.App.Tests;
 
-// The reporter is static: these tests must not run alongside others that set it.
+/// <summary>The reporter is static, and any test running alongside can report a fault to it.</summary>
+[CollectionDefinition(nameof(TaskExtensionsTests), DisableParallelization = true)]
+public sealed class TaskExtensionsCollection;
+
 [Collection(nameof(TaskExtensionsTests))]
 public sealed class TaskExtensionsTests : IDisposable
 {

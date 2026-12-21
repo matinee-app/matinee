@@ -13,29 +13,45 @@ namespace Matinee.App.Playback;
 public sealed class GrabberFrameSource(Func<MpvFrameGrabber> create, Uri stream, IReadOnlyDictionary<string, string> headers, int width)
     : IFrameSource
 {
-    private readonly Lock _gate = new();
+    private readonly Lock _gate = new(); // never held while mpv starts: closing takes it on the UI thread
     private MpvFrameGrabber? _grabber;
-    private Task? _open;
+    private Task<MpvFrameGrabber>? _open;
     private bool _disposed;
 
-    public Task OpenAsync(CancellationToken ct) => Opened(out _).WaitAsync(ct);
+    public Task OpenAsync(CancellationToken ct) => Opened().WaitAsync(ct);
 
     public async Task<VideoFrame> GetAsync(TimeSpan position, CancellationToken ct)
     {
-        var open = Opened(out var grabber);
-        await open.WaitAsync(ct).ConfigureAwait(false);
+        var grabber = await Opened().WaitAsync(ct).ConfigureAwait(false);
         return await grabber.GrabAsync(position, width, ct).ConfigureAwait(false);
     }
 
     /// <summary>The one open of the hidden mpv, started by whichever call comes first.</summary>
-    private Task Opened(out MpvFrameGrabber grabber)
+    private Task<MpvFrameGrabber> Opened()
     {
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            grabber = _grabber ??= create();
-            return _open ??= grabber.OpenAsync(stream, headers, CancellationToken.None);
+            return _open ??= Task.Run(CreateAndOpenAsync);
         }
+    }
+
+    private async Task<MpvFrameGrabber> CreateAndOpenAsync()
+    {
+        var grabber = create();
+        bool tooLate;
+        lock (_gate)
+        {
+            tooLate = _disposed;
+            if (!tooLate) _grabber = grabber; // from here on DisposeAsync closes it
+        }
+        if (tooLate)
+        {
+            await grabber.DisposeAsync().ConfigureAwait(false);
+            throw new ObjectDisposedException(nameof(GrabberFrameSource));
+        }
+        await grabber.OpenAsync(stream, headers, CancellationToken.None).ConfigureAwait(false);
+        return grabber;
     }
 
     public ValueTask DisposeAsync()

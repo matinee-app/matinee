@@ -52,10 +52,13 @@ public sealed class PlayerFixture : IDisposable
 
     private void OnUi(Action action) => _ui.Run(action);
 
+    /// <summary>The playback session's clock.</summary>
+    public TimeProvider SessionTime { get; set; } = TimeProvider.System;
+
     public PlayerViewModel CreatePlayer(PlayRequest request)
     {
         var player = new PlayerViewModel(request, p => new PlaybackSession(p, Shell.Server, Shell.Context.Planner, Shell.Memory,
-                Shell.Settings.Load, TimeProvider.System, OnUi), Shell.Settings, TimeProvider.System, OnUi, Shell.Shortcuts)
+                Shell.Settings.Load, SessionTime, OnUi), Shell.Settings, TimeProvider.System, OnUi, Shell.Shortcuts)
         {
             PlayerFactory = hwnd => PlayerFactory(hwnd),
         };
@@ -143,6 +146,29 @@ public sealed class PlayerIntegrationTests : IDisposable
         Assert.True(Named<ContentControl>(window, "ShellHost").IsVisible);
         Assert.Equal("Matinee", _f.Root.TitleText);
         Assert.Equal(detailsCalls + 1, _f.Shell.Server.Calls.Count(c => c.StartsWith("GetItemDetailsAsync", StringComparison.Ordinal)));
+    }
+
+    /// <summary>The page reads the new resume position, so it reloads once the server has the stop report.</summary>
+    [AvaloniaFact]
+    public async Task ThePageShowsAtOnceAndRefreshesWhenTheStopIsReported()
+    {
+        _f.SessionTime = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(); // the report never times out
+        await _f.OpenDetailsAsync();
+        Window();
+        var player = await _f.PlayAsync();
+        var answer = new TaskCompletionSource();
+        _f.Shell.Server.BeforeCall = (member, _) =>
+            member == nameof(IMediaServer.ReportPlaybackStoppedAsync) ? answer.Task : Task.CompletedTask;
+        int Loads() => _f.Shell.Server.Calls.Count(c => c.StartsWith("GetItemDetailsAsync", StringComparison.Ordinal));
+        var before = Loads();
+
+        var close = player.CloseAsync();
+        await Wait.Until(() => _f.Root.Player is null, "the player to go away");
+        Assert.Equal(before, Loads());
+
+        answer.SetResult();
+        await close;
+        await Wait.Until(() => Loads() == before + 1, "the page to refresh");
     }
 
     [AvaloniaFact]

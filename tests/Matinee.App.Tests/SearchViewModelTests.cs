@@ -52,6 +52,27 @@ public sealed class SearchViewModelTests : IDisposable
         Assert.False(vm.IsSearching);
     }
 
+    /// <summary>A search's token is linked to the page's: undisposed, each one stays registered until the page closes.</summary>
+    [Fact]
+    public async Task AReplacedSearchLetsGoOfItsToken()
+    {
+        CancellationToken first = default;
+        _f.Server.BeforeCall = (_, ct) =>
+        {
+            if (first == default) first = ct;
+            return Task.CompletedTask;
+        };
+        var vm = Create();
+        vm.Query = "first";
+        await Settle(vm);
+
+        vm.Query = "second";
+        await Settle(vm);
+
+        Assert.True(first.IsCancellationRequested);
+        Assert.Throws<ObjectDisposedException>(() => first.WaitHandle);
+    }
+
     [Fact]
     public async Task NewKeystrokeCancelsPendingSearch()
     {

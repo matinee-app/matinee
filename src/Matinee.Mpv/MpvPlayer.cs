@@ -37,8 +37,11 @@ public sealed class MpvPlayer : IPlayer
     private IReadOnlyList<MpvTrack> _tracks = [];
     private bool _loaded;
     private bool _endedRaised;
-    // From a load until mpv starts the new file: property events still queued for the previous file are ignored.
+    // From a load until mpv starts the new file: events still queued for the previous file are ignored.
     private bool _previousFile;
+    // The playlist entry of the last load. mpv counts them up, also when a stream turns out to point to another file, so
+    // an event of a lower one is about a file that has been replaced.
+    private long? _entry;
 
     private MpvPlayer(MpvHandle mpv, PlayerOptions options, Action<Action> post, TimeSpan joinTimeout)
     {
@@ -148,6 +151,7 @@ public sealed class MpvPlayer : IPlayer
             _endedRaised = false;
             _tracks = [];
             _previousFile = true;
+            _entry = null;
             // A new file: nothing of the previous one's position, duration or cache carries over (volume and mute do).
             Volatile.Write(ref _state, _state with
             {
@@ -167,7 +171,12 @@ public sealed class MpvPlayer : IPlayer
         _mpv.SetProperty("sub-delay", "0");
         _mpv.SetProperty("audio-delay", "0");
         // Escaped (AbsoluteUri, never ToString()): a space or a non-ASCII letter in a path must reach the server encoded.
-        _mpv.Command("loadfile", media.StreamUri.AbsoluteUri, "replace");
+        // Under the gate, so the event thread can't see the new file start before its number is known.
+        lock (_gate)
+        {
+            _mpv.Command("loadfile", media.StreamUri.AbsoluteUri, "replace");
+            if (_load == load) _entry = _mpv.GetInt64("playlist/0/id");
+        }
 
         await using (ct.Register(() =>
         {
@@ -335,13 +344,13 @@ public sealed class MpvPlayer : IPlayer
                     OnProperty((Prop)e.ReplyUserdata, e.Value);
                     break;
                 case MpvEventId.StartFile:
-                    lock (_gate) _previousFile = false;
+                    lock (_gate) _previousFile = !(e.PlaylistEntryId >= _entry);
                     break;
                 case MpvEventId.FileLoaded:
                     OnFileLoaded();
                     break;
                 case MpvEventId.EndFile when e.EndReason == MpvEndFileReason.Error:
-                    OnEndFileError(e.Error);
+                    OnEndFileError(e.Error, e.PlaylistEntryId);
                     break;
                 case MpvEventId.LogMessage when e.LogText is not null:
                     _options.Log?.Invoke(MpvLog.Redact(e.LogText));
@@ -352,11 +361,16 @@ public sealed class MpvPlayer : IPlayer
 
     private void OnFileLoaded()
     {
+        lock (_gate)
+        {
+            if (_previousFile) return; // a file that a newer load has replaced
+        }
         var tracks = ReadTracks();
         TaskCompletionSource? load;
         PlayerMedia? media;
         lock (_gate)
         {
+            if (_previousFile) return; // replaced just now
             _tracks = tracks;
             _loaded = true;
             load = _load;
@@ -371,13 +385,14 @@ public sealed class MpvPlayer : IPlayer
         load?.TrySetResult();
     }
 
-    private void OnEndFileError(int error)
+    private void OnEndFileError(int error, long? entry)
     {
         var reason = MpvHandle.ErrorString(error);
         TaskCompletionSource? load;
         bool loaded;
         lock (_gate)
         {
+            if (!(entry >= _entry)) return; // a file that a newer load has replaced
             load = _load;
             loaded = _loaded;
         }

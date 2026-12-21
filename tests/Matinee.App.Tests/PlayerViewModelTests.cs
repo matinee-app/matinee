@@ -591,6 +591,28 @@ public sealed class PlayerViewModelTests : IDisposable
         Assert.Contains(_server.Calls, c => c.StartsWith(nameof(IMediaServer.ReportPlaybackStoppedAsync), StringComparison.Ordinal));
     }
 
+    /// <summary>A slow server must not keep the video playing, or the player on screen. Quitting still waits for the
+    /// report: <see cref="PlayerViewModel.CloseAsync"/> ends after it.</summary>
+    [Fact]
+    public async Task ClosingDoesNotWaitForASlowServerToStopTheVideo()
+    {
+        var vm = await Started();
+        var answer = new TaskCompletionSource();
+        _server.BeforeCall = (member, _) => member == nameof(IMediaServer.ReportPlaybackStoppedAsync) ? answer.Task : Task.CompletedTask;
+        var closed = 0;
+        vm.Closed += () => closed++;
+
+        var close = vm.CloseAsync();
+        await Wait.Until(() => closed == 1, "the player to close");
+
+        Assert.Equal(1, _player.DisposeCount);
+        Assert.False(vm.StopReported.IsCompleted);
+        Assert.False(close.IsCompleted);
+        answer.SetResult();
+        await close.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(vm.StopReported.IsCompleted);
+    }
+
     [Fact]
     public async Task SessionFinishedRaisesClosed()
     {
