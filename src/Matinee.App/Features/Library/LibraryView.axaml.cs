@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Threading;
+using Matinee.App.Controls;
 using Matinee.App.Diagnostics;
+using Matinee.App.Features.Cards;
 
 namespace Matinee.App.Features.Library;
 
@@ -26,6 +28,8 @@ public partial class LibraryView : UserControl
         {
             if (DataContext is LibraryViewModel vm) vm.ScrollOffset = Scroller.Offset.Y;
         };
+        VirtualizedPage.KeepScrollWhenShownAgain(this, Scroller);
+        VirtualizedPage.TabThroughLines<PosterCard>(RowsList);
         // The choices load with the grid; opening the flyout asks again if that failed.
         ((Avalonia.Controls.Primitives.PopupFlyoutBase)FilterButton.Flyout!).Opening += (_, _) => _vm?.LoadFilterOptionsAsync().Forget();
     }
