@@ -1,6 +1,5 @@
 using Avalonia.Input;
 using Matinee.App.Features.Player;
-using Matinee.App.Shortcuts;
 using Matinee.Core;
 using Matinee.Core.Playback;
 using Matinee.Core.Settings;
@@ -47,28 +46,6 @@ public sealed class PlayerVideoOptionsTests : IDisposable
             _settings, _time, a => a()) { FramesFolder = Path.Combine(_dir.Path, "frames") };
         await vm.StartAsync(_player);
         return vm;
-    }
-
-    [Theory]
-    [InlineData(Key.C, PlayerCommand.CycleAspect)]
-    [InlineData(Key.W, PlayerCommand.ToggleFillScreen)]
-    [InlineData(Key.D, PlayerCommand.ToggleDeinterlace)]
-    [InlineData(Key.P, PlayerCommand.SaveFrame)]
-    public void PlainKeysMap(Key key, PlayerCommand command)
-    {
-        Assert.Equal(command, PlayerKeys.Map(key, KeyModifiers.None));
-        Assert.Null(PlayerKeys.Map(key, KeyModifiers.Control));
-        Assert.Null(PlayerKeys.Map(key, KeyModifiers.Control | KeyModifiers.Alt));
-    }
-
-    [Fact]
-    public void KeyHelpListsThem()
-    {
-        var help = PlayerKeys.Help();
-        Assert.Contains(new PlayerKeyHelp("C", "Next aspect ratio"), help);
-        Assert.Contains(new PlayerKeyHelp("W", "Fill screen"), help);
-        Assert.Contains(new PlayerKeyHelp("D", "Deinterlace"), help);
-        Assert.Contains(new PlayerKeyHelp("P", "Save the frame as a picture"), help);
     }
 
     [Fact]

@@ -32,6 +32,7 @@ public sealed class WindowsKeyNames : IKeyNames
         [PhysicalKey.IntlBackslash] = 0x56, [PhysicalKey.IntlRo] = 0x73, [PhysicalKey.IntlYen] = 0x7D,
     };
 
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window, object> _watched = [];
     private nint _layout = Win32.GetKeyboardLayout(0);
 
     /// <summary>Takes up <paramref name="layout"/>, or the one Windows says is current. True when it's another one.</summary>
@@ -59,9 +60,11 @@ public sealed class WindowsKeyNames : IKeyNames
     }
 
     /// <summary>Tells <paramref name="shortcuts"/> when the layout changes: Windows says so to the window in front, and a
-    /// switch made in another app shows when Matinee is next in front.</summary>
+    /// switch made in another app shows when Matinee is next in front. A window already watched (shown again) is left
+    /// as it is.</summary>
     public void Watch(Window window, ShortcutService shortcuts)
     {
+        if (!_watched.TryAdd(window, this)) return;
         WndProcHookChain.Add(window, (nint _, uint msg, nint _, nint lParam, ref bool _) =>
         {
             if (msg == WM_INPUTLANGCHANGE && Refresh(lParam)) shortcuts.NamesChanged();

@@ -1,3 +1,4 @@
+using Avalonia.Headless;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -180,7 +181,10 @@ public sealed class ViewSmokeTests : IDisposable
 
         var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RefreshButton");
         Assert.Same(shell.ReloadAllCommand, button.Command);
-        Assert.Contains(view.KeyBindings, k => k.Gesture.Key == Avalonia.Input.Key.F5 && k.Command == shell.ReloadAllCommand);
+        button.Focus();
+        Assert.Null(shell.ReloadAllCommand.ExecutionTask);
+        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.F5, Avalonia.Input.RawInputModifiers.None);
+        Assert.NotNull(shell.ReloadAllCommand.ExecutionTask);
         window.Close();
     }
 

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Avalonia.Input;
+using Matinee.App.Shortcuts;
 using Matinee.App.Features.Details;
 using Matinee.App.Formatting;
 using Matinee.App.Diagnostics;
@@ -41,8 +42,10 @@ public sealed partial class PlayerViewModel : ObservableObject
     private (IReadOnlyList<MediaItem>? Episodes, string? CurrentId) _menuBuiltFrom;
 
     public PlayerViewModel(PlayRequest request, Func<IPlayer, PlaybackSession> createSession, SettingsStore settings,
-        TimeProvider time, Action<Action>? post = null)
+        TimeProvider time, Action<Action>? post = null, ShortcutService? shortcuts = null)
     {
+        Shortcuts = shortcuts ?? new ShortcutService();
+        Shortcuts.Changed += OnShortcutsChanged;
         _request = request;
         _createSession = createSession;
         _settings = settings;
@@ -194,11 +197,13 @@ public sealed partial class PlayerViewModel : ObservableObject
     }
 
     /// <returns>True when the key belongs to the player.</returns>
-    /// <param name="symbol">The text the key types (<c>KeyEventArgs.KeySymbol</c>), for keys known by their symbol ("?").</param>
-    public bool HandleKey(Key key, KeyModifiers modifiers, string? symbol = null)
+    /// <param name="physical">The key's place (<c>KeyEventArgs.PhysicalKey</c>), which is what shortcuts go by; without one,
+    /// the place a US keyboard has <paramref name="key"/> at.</param>
+    public bool HandleKey(Key key, KeyModifiers modifiers, PhysicalKey physical = PhysicalKey.None)
     {
-        if (PlayerKeys.Map(key, modifiers, symbol) is not { } command) return false;
-        if (!PlayerKeys.IsMediaKey(key) || _mediaGate.Allow(command, MediaCommandSource.Keyboard)) Execute(command);
+        var chord = KeyChord.From(key, modifiers, physical);
+        if (Shortcuts.Set.Find(ShortcutGroup.Player, chord)?.Player is not { } command) return false;
+        if (!chord.IsMedia || _mediaGate.Allow(command, MediaCommandSource.Keyboard)) Execute(command);
         return true;
     }
 
@@ -210,7 +215,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private void Execute(PlayerCommand command)
     {
-        if (PlayerKeys.PercentOf(command) is { } percent)
+        if (PlayerCommands.PercentOf(command) is { } percent)
         {
             SeekPercent(percent);
             return;
@@ -396,6 +401,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private async Task CloseOnceAsync(string? failure)
     {
+        Shortcuts.Changed -= OnShortcutsChanged; // it outlives this player
         Info.Dispose();
         _hideTimer?.Dispose();
         _noticeTimer?.Dispose();

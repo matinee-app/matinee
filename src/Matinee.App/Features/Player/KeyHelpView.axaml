@@ -5,14 +5,14 @@
              x:Class="Matinee.App.Features.Player.KeyHelpView"
              x:DataType="p:PlayerViewModel"
              Background="#66000000">
-  <!-- The player's keys, built from PlayerKeys (so a key added there shows here). Dims the video; a click closes it. -->
+  <!-- The player's keys, built from the shortcuts in use. Dims the video; a click closes it. -->
   <Border HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,72"
           Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource CardRadius}" Padding="28,22"
           MaxWidth="820">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,14">
         <TextBlock Classes="title" Text="Keyboard shortcuts" />
-        <TextBlock Classes="caption" Text="Press ? or Esc, or click, to close." />
+        <TextBlock Classes="caption" Text="{Binding KeyHelpHint}" />
       </StackPanel>
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding KeyHelp}">

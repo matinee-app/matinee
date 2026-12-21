@@ -7,15 +7,6 @@
              xmlns:prof="using:Matinee.App.Features.Profiles"
              x:Class="Matinee.App.Features.Shell.ShellView"
              x:DataType="vm:ShellViewModel">
-  <UserControl.KeyBindings>
-    <!-- Ctrl+F anywhere in the shell: Search (the view focuses its box). -->
-    <KeyBinding Gesture="Ctrl+F" Command="{Binding SelectCommand}" CommandParameter="{Binding Search}" />
-    <!-- Ctrl+L (the browser's address bar key): back to the search box, only while Search is the page. -->
-    <KeyBinding Gesture="Ctrl+L" Command="{Binding FocusSearchBoxCommand}" />
-    <!-- F5 anywhere in the shell: the same as the rail's refresh button. -->
-    <KeyBinding Gesture="F5" Command="{Binding ReloadAllCommand}" />
-  </UserControl.KeyBindings>
-
   <UserControl.DataTemplates>
     <!-- One rail button: 48×48 hit area, 24-DIP icon, label in the tooltip, accent bar when selected. -->
     <DataTemplate x:DataType="vm:RailItem">

@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Matinee.App.Navigation;
 using Matinee.App.Diagnostics;
 using Matinee.App.Platform;
+using Matinee.App.Shortcuts;
 using Matinee.Core.Settings;
 using Avalonia;
 
@@ -14,7 +15,8 @@ namespace Matinee.App;
 /// <summary>
 /// Key handling: while playing, every key goes to the player first (tunnel, so a hidden focused control can't take
 /// Space or the arrows). Otherwise Esc goes back on the bubble route, so an open ComboBox dropdown or flyout consumes
-/// it first; Alt+Left and mouse back stay on the tunnel route.
+/// it first; mouse back and the Back shortcut (Alt+Left) stay on the tunnel route, unless that shortcut was changed to one
+/// a text box may want first.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -126,16 +128,24 @@ public partial class MainWindow : Window
         }
         if (Root?.Player is { } player)
         {
-            // The player's key map covers Alt+Left too (back closes the player), from either window.
-            if (player.HandleKey(e.Key, e.KeyModifiers, e.KeySymbol)) e.Handled = true;
+            // The player has a shortcut of its own for closing it (Alt+Left too), from either window.
+            if (player.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
             return;
         }
-        if (e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Alt && Root?.TryGoBack() == true) e.Handled = true;
+        if (IsBack(e, beatsTextEditing: true) && Root!.TryGoBack()) e.Handled = true;
+    }
+
+    private bool IsBack(KeyEventArgs e, bool beatsTextEditing)
+    {
+        if (Root is not { Shortcuts: { IsRecording: false } shortcuts }) return false;
+        var chord = KeyChord.From(e.Key, e.KeyModifiers, e.PhysicalKey);
+        return chord.BeatsTextEditing == beatsTextEditing && shortcuts.Set.Find(ShortcutGroup.App, chord)?.App == AppCommand.Back;
     }
 
     private void OnKeyDownBubble(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && Root is { Player: null } root && root.TryGoBack()) e.Handled = true;
+        if (e.Handled || Root is not { Player: null, Dialog: null } root) return;
+        if ((e.Key == Key.Escape && !root.Shortcuts.IsRecording || IsBack(e, beatsTextEditing: false)) && root.TryGoBack()) e.Handled = true;
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)

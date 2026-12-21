@@ -34,6 +34,7 @@ public sealed class ShellFixture : IDisposable
     public TrackMemoryStore Memory { get; }
     public SettingsStore Settings { get; }
     public ShellContext Context { get; }
+    public Matinee.App.Shortcuts.ShortcutService Shortcuts { get; } = new();
     public string DataDirectory => _dir.Path;
 
     public ShellFixture()
@@ -62,6 +63,7 @@ public sealed class ShellFixture : IDisposable
                 return Task.FromResult(PromptAnswer);
             },
             HomeLayout: new HomeLayoutStore(_dir.Path),
+            Shortcuts: Shortcuts,
             Confirm: (title, _, _) =>
             {
                 Confirms.Add(title);
