@@ -66,12 +66,17 @@ through Jellyfin.</sub>
     thumbnail has play/pause and next-episode buttons.
 - **Settings**, in categories: seek step, autoplay, hardware decoding, preview storage, default audio and subtitle
   languages, subtitle size and style (font, colours, outline, shadow, background box, position, with a preview that
-  stays in view as you change them; styled ASS subtitles keep their own look unless you choose otherwise), network
-  cache, automatic skipping, the chapter names that count as intros and credits.
+  stays in view as you change them; styled ASS subtitles keep their own look unless you choose otherwise), keyboard
+  shortcuts, network cache, automatic skipping, the chapter names that count as intros and credits.
 - **Light on the server**: images are requested resized, cached, and downloaded a few at a time.
 - **Fast**: an interactive Home in under a second on a fast PC, using about 70 MB of memory while browsing.
 
-## Player keys
+## Shortcuts
+
+These are the defaults on a US keyboard; change them in **Settings → Shortcuts**, where each profile has its own. They
+follow the key's place, so other layouts show other names. Esc and the media keys can't be changed.
+
+In the player:
 
 | Key | Action |
 |---|---|
@@ -82,16 +87,33 @@ through Jellyfin.</sub>
 | Left / Right | Seek back / forward by the step |
 | Page Up / Page Down | Previous / next chapter |
 | 0–9 (main row or numpad) | Jump to 0 %, 10 %, … 90 % |
+| [ / ] | Slower / faster |
+| Backspace | Normal speed |
 | Up / Down | Volume up / down, in steps of 5 |
 | M | Mute |
+| N | Night mode |
 | S | Next subtitle track (Off included), remembered for the show |
 | A | Next audio track, remembered for the show |
-| F, F11, double-click | Fullscreen |
-| ? | Show the keys over the video |
-| Esc | Close a menu or the key list, then leave fullscreen, then stop playback |
 | Z / X | Subtitles 100 ms earlier / later (for this video) |
 | Ctrl+Z / Ctrl+X | Audio 100 ms earlier / later (for this video) |
+| C | Next aspect ratio |
+| W | Fill screen |
+| D | Deinterlace |
+| P | Save the frame as a picture |
+| F, F11, double-click | Fullscreen |
 | I | Show / hide playback info |
+| ? | Show the keys over the video |
+| Alt+Left | Close the player |
+| Esc | Close a menu or the key list, then leave fullscreen, then stop playback |
+
+Everywhere else:
+
+| Key | Action |
+|---|---|
+| Ctrl+F | Search |
+| Ctrl+L | Go to the search box (on the Search page) |
+| F5 | Refresh |
+| Alt+Left, Esc | Back |
 
 A single click on the video never pauses.
 
