@@ -442,6 +442,14 @@
         </Grid>
       </ScrollViewer>
 
+      <ScrollViewer x:Name="ShortcutsScroller" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Shortcuts}}">
+        <Grid>
+          <!-- Reading width, every card as wide. -->
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="704" /></Grid.ColumnDefinitions>
+          <vm:ShortcutsPage Margin="32" DataContext="{Binding Shortcuts}" />
+        </Grid>
+      </ScrollViewer>
+
       <ScrollViewer x:Name="HomePage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Home}}">
         <Grid>
           <!-- Reading width, every card as wide. -->
