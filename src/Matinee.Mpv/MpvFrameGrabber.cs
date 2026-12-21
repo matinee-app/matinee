@@ -12,8 +12,9 @@ namespace Matinee.Mpv;
 /// A hidden libmpv that draws keyframes into memory for seek-bar previews. It never touches the playing instance and
 /// reads the file over its own connection. Settings measured in the trickplay spike: FFmpeg's HTTP reader
 /// (<c>lavf://</c>, mpv's curl reader reads megabytes ahead after every seek), no demuxer thread (a ~200 ms wait per
-/// seek otherwise), no cache, keyframe seeks, software decoding. HDR files get a tone-mapping filter, since the software
-/// renderer would blow them out.
+/// seek otherwise), no cache, keyframe seeks, software decoding on two threads (every decoder thread keeps frames of its
+/// own: with one per core a 4K 10-bit file took some 700 MB, with two 240 MB and grabs about as fast). HDR files get a
+/// tone-mapping filter, since the software renderer would blow them out.
 /// One thread owns mpv: grabs queue up and run one at a time, in call order.
 /// </summary>
 public sealed class MpvFrameGrabber : IAsyncDisposable
@@ -93,7 +94,7 @@ public sealed class MpvFrameGrabber : IAsyncDisposable
     private static readonly (string, string)[] Options =
     [
         ("config", "no"), ("terminal", "no"), ("input-default-bindings", "no"), ("load-scripts", "no"), ("ytdl", "no"),
-        ("osc", "no"), ("vo", "libmpv"), ("hwdec", "no"), ("aid", "no"), ("sid", "no"), ("sub-auto", "no"),
+        ("osc", "no"), ("vo", "libmpv"), ("hwdec", "no"), ("vd-lavc-threads", "2"), ("aid", "no"), ("sid", "no"), ("sub-auto", "no"),
         ("audio-file-auto", "no"), ("pause", "yes"), ("idle", "yes"), ("keep-open", "yes"), ("hr-seek", "no"),
         ("cache", "no"), ("demuxer-readahead-secs", "0"), ("demuxer-max-back-bytes", "0"), ("demuxer-thread", "no"),
     ];
