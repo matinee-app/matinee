@@ -6,8 +6,9 @@
              x:Class="Matinee.App.Features.Series.SeasonView"
              x:DataType="vm:SeasonViewModel">
   <Grid>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="40,32,40,40" Spacing="24">
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+      <!-- The bottom margin is 40 with the last line's own 24. -->
+      <StackPanel Margin="40,32,40,16" Spacing="24">
         <StackPanel Spacing="4">
           <Button Classes="link" Command="{Binding OpenSeriesCommand}" ToolTip.Tip="{Binding SeriesName}"
                   IsVisible="{Binding HasSeriesLink}" HorizontalAlignment="Left">
@@ -51,12 +52,22 @@
 
         <TextBlock Classes="muted" Text="No episodes yet." IsVisible="{Binding HasNoEpisodes}" />
 
-        <ItemsControl ItemsSource="{Binding Episodes}">
+        <!-- Lines are virtualized: only the visible ones exist as controls. -->
+        <ItemsControl x:Name="EpisodeLines" ItemsSource="{Binding EpisodeRows}">
           <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><WrapPanel ItemSpacing="16" LineSpacing="24" /></ItemsPanelTemplate>
+            <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:LandscapeCard /></DataTemplate>
+            <DataTemplate x:DataType="vm:EpisodeRow">
+              <ItemsControl ItemsSource="{Binding Cards}" Margin="0,0,0,24">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:LandscapeCard /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </StackPanel>

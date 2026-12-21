@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Matinee.App.Features.Cards;
+using Matinee.App.Features.Library;
 using Matinee.App.Features.Shell;
 using Matinee.App.Formatting;
 using Matinee.Core;
@@ -9,6 +10,9 @@ using Matinee.Core.Episodes;
 using Matinee.Core.Playback;
 
 namespace Matinee.App.Features.Series;
+
+/// <summary>One line of a season's episode grid.</summary>
+public sealed record EpisodeRow(IReadOnlyList<MediaCardViewModel> Cards);
 
 /// <summary>One season's episodes in order, with "Continue" on the first one not yet watched.</summary>
 public sealed partial class SeasonViewModel(
@@ -74,7 +78,31 @@ public sealed partial class SeasonViewModel(
 
     public ImageRef? Backdrop => series?.Backdrop ?? Season.Backdrop;
 
+    private const double CardWidth = 320, Gap = 16;
+
     public ObservableCollection<MediaCardViewModel> Episodes { get; } = [];
+
+    /// <summary><see cref="Episodes"/> split into lines, so the page builds only those near the screen: every card
+    /// built holds its decoded image.</summary>
+    public ObservableCollection<EpisodeRow> EpisodeRows { get; } = [];
+
+    private int _columns = 3; // until the view reports its width, which it does before the episodes arrive
+
+    /// <summary>Re-flows the lines when the number of columns changes.</summary>
+    public void OnViewportWidthChanged(double width)
+    {
+        var columns = GridRows.Columns(width, CardWidth, Gap);
+        if (columns == _columns) return;
+        _columns = columns;
+        FillEpisodeRows();
+    }
+
+    private void FillEpisodeRows()
+    {
+        EpisodeRows.Clear();
+        foreach (var row in GridRows.Build(Episodes.Count, _columns))
+            EpisodeRows.Add(new EpisodeRow(Episodes.Skip(row.Start).Take(row.Count).ToList()));
+    }
 
     /// <summary>Every season of the show, as a row on the page; the current one is marked and scrolled to.</summary>
     public ObservableCollection<MediaCardViewModel> SiblingSeasons { get; } = [];
@@ -158,6 +186,7 @@ public sealed partial class SeasonViewModel(
                 AiredOrder.IsPlacedIn(episode, Season.SeasonNumber) ? Labels.SpecialAndName(episode) : Labels.NumberAndName(episode),
                 markWatchedUpToHere: () => MarkWatchedUpToAsync(episode)));
         }
+        FillEpisodeRows();
         NextToWatch = episodes.FirstOrDefault(e => !e.Played);
         HasNoEpisodes = episodes.Count == 0;
 
