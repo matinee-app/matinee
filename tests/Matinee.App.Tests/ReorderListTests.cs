@@ -92,6 +92,46 @@ public sealed class ReorderListTests
     }
 
     [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PressingTheGripStartsADragAndItsEndClearsTheMark(bool movable)
+    {
+        var (window, list, source, _) = Shown(4, movable: movable);
+        var end = new TaskCompletionSource<DragDropEffects>();
+        var started = new List<IDataTransfer>();
+        list.StartDrag = (_, data, _) =>
+        {
+            started.Add(data);
+            return end.Task;
+        };
+
+        var button = list.ContainerFromIndex(1)!.GetVisualDescendants().OfType<Button>().First();
+        window.MouseDown(button.TranslatePoint(new Point(5, 5), window)!.Value, MouseButton.Left);
+        window.MouseUp(button.TranslatePoint(new Point(5, 5), window)!.Value, MouseButton.Left);
+        Assert.Empty(started); // only the grip drags
+
+        window.MouseDown(At(window, list, 1, 0.5).WithX(12), MouseButton.Left);
+        if (!movable)
+        {
+            Assert.Empty(started);
+            window.Close();
+            return;
+        }
+        var data = Assert.Single(started);
+        Drag(window, At(window, list, 3, 0.75), data, drop: false);
+        Assert.Equal("3_", Marks(list));
+
+        end.SetResult(DragDropEffects.None); // Esc, or let go outside
+        await end.Task;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("", Marks(list));
+
+        Drag(window, At(window, list, 3, 0.75), data);
+        Assert.Equal(["r1>3"], source.Moves); // it carried the row that was pressed
+        window.Close();
+    }
+
+    [AvaloniaTheory]
     [InlineData(1, 0.25)]
     [InlineData(1, 0.75)]
     [InlineData(0, 0.75)]

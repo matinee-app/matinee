@@ -290,6 +290,158 @@ public sealed class PlaylistEditingTests : IDisposable
         Assert.Equal(0, resets); // the list stays where it's scrolled
     }
 
+    // ---- Edits when things go wrong around them ----
+
+    [Fact]
+    public async Task ADroppedConnectionGoesBackAndLaterEditsStillWork()
+    {
+        var page = await Opened();
+        _f.Server.Throws["MoveInPlaylistAsync"] = new IOException("the response ended early");
+
+        page.MoveTo(page.Rows[0], 2);
+        await page.PendingEdits;
+        Assert.Equal("a b c d", Order(page));
+        Assert.Equal(["Can't reach Pi."], _f.Notices);
+
+        _f.Server.Throws.Clear();
+        page.MoveTo(page.Rows[0], 1);
+        await page.PendingEdits;
+        Assert.Equal("MoveInPlaylistAsync(p1, entry-a, entry-b)", Edits[^1]);
+        Assert.Equal(2, Edits.Count);
+        await page.RetryCommand.ExecuteAsync(null);
+        Assert.Null(page.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task AnUnexpectedErrorDoesntStopTheEditsAfterIt()
+    {
+        var page = await Opened();
+        _f.Server.Throws["MoveInPlaylistAsync"] = new InvalidOperationException("a bug");
+        page.MoveTo(page.Rows[0], 2);
+        await page.PendingEdits;
+        Assert.Equal("a b c d", Order(page));
+
+        _f.Server.Throws.Clear();
+        page.MoveTo(page.Rows[0], 1);
+        await page.PendingEdits;
+
+        Assert.Equal(2, Edits.Count);
+        Assert.Equal("b a c d", Order(page));
+    }
+
+    [Fact]
+    public async Task APageOpenedWhileTheLastOnesEditIsUnderWayWaitsForIt()
+    {
+        var page = await Opened();
+        var gate = Hold("RemoveFromPlaylistAsync");
+        page.Rows[0].RemoveCommand.Execute(null);
+        _shell.TryGoBack();
+        var loads = _f.Server.Calls.Count(c => c.StartsWith("GetPlaylistItems", StringComparison.Ordinal));
+
+        _shell.Open(Playlist);
+        var second = (PlaylistViewModel)_shell.Pages.Current!;
+        Assert.Equal(loads, _f.Server.Calls.Count(c => c.StartsWith("GetPlaylistItems", StringComparison.Ordinal)));
+        _items = [.. _items.Skip(1)];
+        gate.SetResult();
+        await second.CurrentLoad!;
+
+        Assert.Equal("b c d", Order(second));
+    }
+
+    [Fact]
+    public async Task MovingARowNextToATitleThatsThereTwiceShowsWhatTheServerMadeOfIt()
+    {
+        _items = [_items[0], _items[1], _items[0]]; // an old playlist: "after a" could be either
+        var page = await Opened();
+        var made = _items = [_items[0], _items[0], _items[1]];
+
+        page.MoveTo(page.Rows[2], 0);
+        await page.PendingEdits;
+        await page.CurrentLoad!;
+
+        Assert.Equal(2, _f.Server.Calls.Count(c => c.StartsWith("GetPlaylistItems", StringComparison.Ordinal)));
+        Assert.Equal(made.Select(i => i.Id), page.Rows.Select(r => r.Card.Item.Id));
+    }
+
+    [Fact]
+    public async Task AReloadCorrectsAMarkChangedHereAndUndoneElsewhere()
+    {
+        var page = await Opened();
+        await _f.Context.UserData.SetPlayedAsync(_items[0], true);
+        Assert.True(page.Rows[0].Card.Played);
+
+        await page.RetryCommand.ExecuteAsync(null); // the server still has it unwatched
+
+        Assert.False(page.Rows[0].Card.Played);
+    }
+
+    [Fact]
+    public async Task AnUndoThatOnlyGotHalfwayShowsTheItemWhereItIs()
+    {
+        var page = await Opened();
+        var all = _items;
+        page.Rows[0].RemoveCommand.Execute(null);
+        await page.PendingEdits;
+        _items = [.. all.Skip(1), all[0]]; // added at the end…
+        _f.Server.Throws["MoveInPlaylistAsync"] = new HttpRequestException("down"); // …and then nothing
+
+        _f.NoticeAction!();
+        await page.PendingEdits;
+        await page.CurrentLoad!;
+
+        Assert.Equal("b c d a", Order(page));
+    }
+
+    [Fact]
+    public async Task NoUndoIsOfferedOnceTheSessionIsOver()
+    {
+        var page = await Opened();
+        var gate = Hold("RemoveFromPlaylistAsync");
+        page.Rows[0].RemoveCommand.Execute(null);
+
+        _shell.Close(); // another account or profile
+        gate.SetResult();
+        await page.PendingEdits;
+
+        Assert.Null(_f.NoticeAction);
+    }
+
+    [Fact]
+    public async Task DeletingWaitsForTheEditsUnderWay()
+    {
+        var page = await Opened();
+        var gate = Hold("MoveInPlaylistAsync");
+        page.MoveTo(page.Rows[0], 2);
+
+        var deleting = page.DeleteCommand.ExecuteAsync(null);
+        Assert.DoesNotContain("DeletePlaylistAsync(p1)", _f.Server.Calls);
+        gate.SetResult();
+        await deleting;
+
+        Assert.Equal(["Deleted Marathon."], _f.Notices);
+    }
+
+    [Fact]
+    public async Task StepsOfOneRowThatAreStillWaitingBecomeOneMove()
+    {
+        var page = await Opened();
+        var gate = Hold("MoveInPlaylistAsync");
+        var row = page.Rows[0];
+
+        page.MoveTo(row, 1); // under way
+        page.MoveTo(row, 2); // waits…
+        page.MoveTo(row, 3); // …and this takes its place (Alt+↓ held down)
+        gate.SetResult();
+        await page.PendingEdits;
+
+        Assert.Equal(["MoveInPlaylistAsync(p1, entry-a, entry-b)", "MoveInPlaylistAsync(p1, entry-a, entry-d)"], Edits);
+        Assert.Equal("b c d a", Order(page));
+
+        page.MoveTo(page.Rows[0], 1); // a later edit is its own
+        await page.PendingEdits;
+        Assert.Equal(3, Edits.Count);
+    }
+
     // ---- Someone else's playlist ----
 
     [Fact]

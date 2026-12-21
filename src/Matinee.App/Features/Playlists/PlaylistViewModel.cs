@@ -21,11 +21,9 @@ public sealed partial class PlaylistViewModel : ServerPageViewModel, IReorderSou
     private readonly PlaylistActions _actions;
     private int _generation;
 
-    /// <summary>The edits still on their way to the server, one after the other; never faults.</summary>
-    private Task _edits = Task.CompletedTask;
-    private int _editVersion; // counts edits, so a load knows its answer is older than one
     private int _editBatch; // a failed edit starts a new batch; those waiting behind it are dropped
     private IReadOnlyList<PlaylistRowViewModel> _confirmed = [];
+    private WaitingMove? _waitingMove; // the newest edit, when it's a move that hasn't started
 
     public PlaylistViewModel(MediaItem playlist, ShellContext context, ShellViewModel shell) : base(context)
     {
@@ -73,23 +71,23 @@ public sealed partial class PlaylistViewModel : ServerPageViewModel, IReorderSou
     public const string EmptyMessage = "This playlist is empty.";
 
     /// <summary>The edits on their way (tests await them).</summary>
-    internal Task PendingEdits => _edits;
+    internal Task PendingEdits => _actions.PendingEdits(Playlist.Id);
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
         var generation = ++_generation;
         var canEdit = _actions.CanEditAsync(Playlist.Id); // alongside the list; never faults
         IReadOnlyList<PlaylistEntry> entries;
-        int version;
+        Task edits;
         try
         {
             do
             {
-                await _edits;
-                version = _editVersion;
+                edits = PendingEdits;
+                await edits;
                 entries = await Server.GetPlaylistItemsAsync(Playlist.Id, ct);
             }
-            while (version != _editVersion && generation == _generation); // edited meanwhile: this answer may predate that
+            while (edits != PendingEdits && generation == _generation); // edited meanwhile: this answer may predate that
         }
         catch (Exception e) when (generation == _generation)
         {
@@ -115,7 +113,8 @@ public sealed partial class PlaylistViewModel : ServerPageViewModel, IReorderSou
         {
             var times = seen[entry.Id] = seen.GetValueOrDefault(entry.Id) + 1;
             var key = times == 1 ? entry.Id : $"{entry.Id}#{times}";
-            if (shown.TryGetValue(key, out var row) && row.Entry == entry)
+            if (shown.TryGetValue(key, out var row) && row.Entry == entry
+                && row.Card.Played == entry.Item.Played && row.Card.IsFavorite == entry.Item.IsFavorite) // changed here, undone elsewhere
             {
                 rows.Add(row);
                 continue;
@@ -176,10 +175,34 @@ public sealed partial class PlaylistViewModel : ServerPageViewModel, IReorderSou
         if (!CanEdit || at < 0 || at == index || index < 0 || index >= Rows.Count) return false;
         Rows.Move(at, index);
         RowsChanged();
-        var after = index == 0 ? null : Rows[index - 1].Entry.Id;
-        Edit(() => Server.MoveInPlaylistAsync(Playlist.Id, row.Entry.Id, after, CancellationToken.None),
-            $"Couldn't move {row.Entry.Item.Name}.");
+        // Steps of the same row that are still waiting (Alt+↓ held down) become one move.
+        var waiting = _waitingMove is { Started: false } last && last.Row == row;
+        var move = waiting ? _waitingMove! : _waitingMove = new WaitingMove(row);
+        move.After = index == 0 ? null : Rows[index - 1].Entry.Id;
+        move.Rows = [.. Rows];
+        if (!waiting)
+        {
+            Edit(() =>
+            {
+                move.Started = true;
+                return Server.MoveInPlaylistAsync(Playlist.Id, row.Entry.Id, move.After, CancellationToken.None);
+            }, () => move.Rows, $"Couldn't move {row.Entry.Item.Name}.", () =>
+            {
+                // An old playlist's title that's there twice: the server can't tell which of the two is meant.
+                if (IsTwice(row.Entry.Id) || (move.After is { } after && IsTwice(after))) ReloadAsync().Forget();
+            });
+        }
         return true;
+
+        bool IsTwice(string entryId) => Rows.Count(r => r.Entry.Id == entryId) > 1;
+    }
+
+    private sealed class WaitingMove(PlaylistRowViewModel row)
+    {
+        public PlaylistRowViewModel Row { get; } = row;
+        public bool Started { get; set; }
+        public string? After { get; set; }
+        public IReadOnlyList<PlaylistRowViewModel> Rows { get; set; } = [];
     }
 
     /// <summary>Takes the row out at once; the notice then has an Undo. An old playlist's second copy of the title goes
@@ -193,45 +216,62 @@ public sealed partial class PlaylistViewModel : ServerPageViewModel, IReorderSou
         for (var i = Rows.Count - 1; i >= 0; i--)
             if (Rows[i].Entry.Id == entry.Id) Rows.RemoveAt(i);
         RowsChanged();
-        Edit(() => Server.RemoveFromPlaylistAsync(Playlist.Id, entry.Id, CancellationToken.None), $"Couldn't remove {name}.",
-            () => Context.NotifyAction?.Invoke($"Removed {name}.", "Undo", () => PutBack(entry.Item, above)));
+        _waitingMove = null;
+        IReadOnlyList<PlaylistRowViewModel> left = [.. Rows];
+        Edit(() => Server.RemoveFromPlaylistAsync(Playlist.Id, entry.Id, CancellationToken.None), () => left, $"Couldn't remove {name}.",
+            () =>
+            {
+                if (!_actions.IsClosed) Context.NotifyAction?.Invoke($"Removed {name}.", "Undo", () => PutBack(entry.Item, above));
+            });
     }
 
     /// <summary>Undo: Jellyfin adds the item at the end, then it moves after the nearest entry that was above it and is
     /// still there. Works after this page has closed too: whichever page shows the playlist then reloads.</summary>
     /// <param name="above">The entries that were above it, nearest first.</param>
-    private void PutBack(MediaItem item, List<string> above) => Edit(async () =>
+    private void PutBack(MediaItem item, List<string> above)
     {
-        await Server.AddToPlaylistAsync(Playlist.Id, [item.Id], CancellationToken.None);
-        var entries = await Server.GetPlaylistItemsAsync(Playlist.Id, CancellationToken.None);
-        var added = entries.LastOrDefault(e => e.Item.Id == item.Id) ?? throw new InvalidDataException("The item wasn't added.");
-        var after = above.FirstOrDefault(id => entries.Any(e => e.Id == id));
-        await Server.MoveInPlaylistAsync(Playlist.Id, added.Id, after, CancellationToken.None);
-    }, $"Couldn't put {item.Name} back.", () => _actions.Raise(new(Playlist.Id, PlaylistChangeKind.Contents)));
-
-    /// <summary>Queues <paramref name="call"/>, which makes the server's playlist what <see cref="Rows"/> shows now.</summary>
-    private void Edit(Func<Task> call, string failed, Action? done = null)
-    {
-        _editVersion++;
-        _edits = RunEditAsync(_edits, _editBatch, call, [.. Rows], failed, done);
+        _waitingMove = null;
+        Edit(async () =>
+        {
+            await Server.AddToPlaylistAsync(Playlist.Id, [item.Id], CancellationToken.None);
+            // From here on it's in the playlist, wherever it ends up; the pages reload once this edit is over.
+            _actions.Raise(new(Playlist.Id, PlaylistChangeKind.Contents));
+            var entries = await Server.GetPlaylistItemsAsync(Playlist.Id, CancellationToken.None);
+            var added = entries.LastOrDefault(e => e.Item.Id == item.Id) ?? throw new InvalidDataException("The item wasn't added.");
+            var after = above.FirstOrDefault(id => entries.Any(e => e.Id == id));
+            await Server.MoveInPlaylistAsync(Playlist.Id, added.Id, after, CancellationToken.None);
+        }, () => _confirmed, $"Couldn't put {item.Name} back.");
     }
 
-    private async Task RunEditAsync(Task before, int batch, Func<Task> call, IReadOnlyList<PlaylistRowViewModel> after, string failed,
-        Action? done)
+    /// <summary>Queues an edit <see cref="Rows"/> already shows.</summary>
+    /// <param name="after">The rows once the server has done it.</param>
+    private void Edit(Func<Task> call, Func<IReadOnlyList<PlaylistRowViewModel>> after, string failed, Action? done = null)
     {
-        await before;
-        if (batch != _editBatch) return; // one before it failed, and the page went back
-        var outcome = await _actions.TryAsync(call, failed);
-        if (outcome == PlaylistOutcome.Done)
+        var batch = _editBatch;
+        _actions.QueueEditAsync(Playlist.Id, async () =>
         {
-            _confirmed = after;
-            done?.Invoke();
-            return;
-        }
-        _editBatch++;
-        if (IsLoaded) Show(_confirmed);
-        // The server has something else than this page thought: show that. (Out of reach, there's nothing to ask.)
-        if (outcome == PlaylistOutcome.Refused) ReloadAsync().Forget();
+            if (batch != _editBatch) return; // one before it failed, and the page went back
+            var outcome = PlaylistOutcome.NoAnswer;
+            try
+            {
+                outcome = await _actions.TryAsync(call, failed);
+                if (outcome == PlaylistOutcome.Done)
+                {
+                    _confirmed = after();
+                    done?.Invoke();
+                    return;
+                }
+            }
+            catch (Exception e)
+            {
+                Diagnostics.TaskExtensions.Report(e); // a bug: said and logged as any other, without stopping the edits after this one
+            }
+            _editBatch++;
+            _waitingMove = null;
+            if (IsLoaded) Show(_confirmed);
+            // The server has something else than this page thought: show that. (Out of reach, there's nothing to ask.)
+            if (outcome == PlaylistOutcome.Refused) ReloadAsync().Forget();
+        }).Forget();
     }
 
     // ---- The playlist itself ----

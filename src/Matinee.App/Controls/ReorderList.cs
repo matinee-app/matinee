@@ -113,6 +113,10 @@ public sealed class ReorderList : ItemsControl
 
     // ---- Dragging ----
 
+    /// <summary>Runs a drag until it ends (tests replace it: headless has no drag source).</summary>
+    internal Func<PointerPressedEventArgs, IDataTransfer, DragDropEffects, Task<DragDropEffects>> StartDrag { get; set; } =
+        (e, data, effects) => DragDrop.DoDragDropAsync(e, data, effects);
+
     private async Task StartDragAsync(PointerPressedEventArgs e)
     {
         if (Source is null || e.Source is not Visual pressed || !e.GetCurrentPoint(pressed).Properties.IsLeftButtonPressed) return;
@@ -121,7 +125,7 @@ public sealed class ReorderList : ItemsControl
         e.Handled = true;
         try
         {
-            await DragDrop.DoDragDropAsync(e, DataFor(row), DragDropEffects.Move);
+            await StartDrag(e, DataFor(row), DragDropEffects.Move);
         }
         finally
         {

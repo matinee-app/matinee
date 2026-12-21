@@ -23,7 +23,35 @@ public sealed class PlaylistActions(ShellContext context)
     private Task<IReadOnlyList<MediaItem>>? _playlists;
     private readonly ConcurrentDictionary<string, bool> _canEdit = new();
 
+    private readonly Dictionary<string, Task> _edits = [];
+
     public event Action<PlaylistChange>? Changed;
+
+    /// <summary>The session is over: nothing it still finishes may offer an Undo in the next one.</summary>
+    public bool IsClosed { get; private set; }
+
+    public void Close() => IsClosed = true;
+
+    /// <summary>The edits of a playlist's entries still on their way; never faults. Kept here, not on the page, so a page
+    /// opened right after leaving one waits for what that one was doing.</summary>
+    public Task PendingEdits(string playlistId) => _edits.GetValueOrDefault(playlistId, Task.CompletedTask);
+
+    /// <summary>Runs <paramref name="edit"/>, which mustn't throw, once the playlist's earlier edits are done.</summary>
+    internal async Task QueueEditAsync(string playlistId, Func<Task> edit)
+    {
+        var before = PendingEdits(playlistId);
+        var done = new TaskCompletionSource();
+        _edits[playlistId] = done.Task;
+        try
+        {
+            await before;
+            await edit();
+        }
+        finally
+        {
+            done.SetResult();
+        }
+    }
 
     /// <summary>The playlists the user may add to, by name. A failed load isn't kept, so the next menu asks again.</summary>
     public async Task<IReadOnlyList<MediaItem>> GetPlaylistsAsync()
@@ -109,6 +137,7 @@ public sealed class PlaylistActions(ShellContext context)
     {
         if (context.Confirm is not { } confirm || !await confirm($"Delete {playlist.Name}?",
                 "The playlist is deleted from the server. The movies and episodes in it stay in your library.", "Delete")) return;
+        await PendingEdits(playlist.Id); // or they'd fail on a playlist that's gone
         var deleted = await TryAsync(async () =>
         {
             try
@@ -146,7 +175,7 @@ public sealed class PlaylistActions(ShellContext context)
                 Clear(); // the playlist may be gone, or no longer the user's to edit
                 context.Notify(failed);
             }
-            catch (Exception e) when (ServerErrors.IsUnreachable(e))
+            catch (Exception e) when (ServerErrors.IsUnreachable(e) || e is IOException) // IOException: cut off mid-reply
             {
                 context.Notify($"Can't reach {context.ServerName}.");
             }

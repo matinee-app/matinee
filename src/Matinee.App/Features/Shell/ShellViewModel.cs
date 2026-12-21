@@ -197,6 +197,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     {
         Switcher?.Close();
         ProfileSwitcher?.Close();
+        _playlists.Close();
         Pages.Clear();
     }
 
