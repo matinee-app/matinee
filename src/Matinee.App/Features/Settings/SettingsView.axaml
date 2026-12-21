@@ -458,7 +458,17 @@
                   </controls:ReorderList.ItemsPanel>
                   <controls:ReorderList.ItemTemplate>
                     <DataTemplate x:DataType="vm:HomeRowSetting">
-                      <CheckBox Margin="0,2" VerticalAlignment="Center" Content="{Binding Title}" IsChecked="{Binding Visible}" />
+                      <!-- The box starts at the control's very edge, so its focus highlight goes around it, into the row's
+                           free space; a clipping check box would cut it off. -->
+                      <CheckBox Margin="0,2" VerticalAlignment="Center" Content="{Binding Title}" IsChecked="{Binding Visible}"
+                                ClipToBounds="False">
+                        <CheckBox.FocusAdorner>
+                          <FocusAdornerTemplate>
+                            <Border Margin="-7,0" BorderThickness="2"
+                                    BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                          </FocusAdornerTemplate>
+                        </CheckBox.FocusAdorner>
+                      </CheckBox>
                     </DataTemplate>
                   </controls:ReorderList.ItemTemplate>
                 </controls:ReorderList>
