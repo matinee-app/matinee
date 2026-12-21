@@ -224,6 +224,103 @@ public sealed class ReorderListTests
         window.Close();
     }
 
+    private static void AltArrow(Window window, Key key)
+    {
+        window.KeyPress(key, RawInputModifiers.Alt, key == Key.Up ? PhysicalKey.ArrowUp : PhysicalKey.ArrowDown, null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AltArrowsMoveTheRowUnderTheMouseAndKeepMovingItUntilTheMouseMoves(bool virtualized)
+    {
+        var (window, list, source, _) = Shown(5, virtualized);
+        window.MouseMove(At(window, list, 1, 0.5));
+
+        AltArrow(window, Key.Down);
+        Assert.Equal("r0 r2 r1 r3 r4", source.Order);
+        AltArrow(window, Key.Down); // r2 is under the pointer now, but r1 is the one being moved
+        Assert.Equal("r0 r2 r3 r1 r4", source.Order);
+        var focused = Assert.IsAssignableFrom<Control>(window.FocusManager!.GetFocusedElement());
+        Assert.Equal("r1", ((Row)focused.DataContext!).Id); // so it's highlighted
+
+        window.MouseMove(At(window, list, 1, 0.5) + new Point(2, 1)); // a nudge of the desk
+        AltArrow(window, Key.Up);
+        Assert.Equal("r0 r2 r1 r3 r4", source.Order);
+
+        window.MouseMove(At(window, list, 0, 0.5));
+        AltArrow(window, Key.Down);
+        Assert.Equal("r2 r0 r1 r3 r4", source.Order);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheMouseOrTheKeyboardPicksTheRowWhicheverCameLast()
+    {
+        var (window, list, source, _) = Shown(4);
+        window.MouseMove(At(window, list, 0, 0.5));
+        list.ContainerFromIndex(2)!.GetVisualDescendants().OfType<Button>().First().Focus(NavigationMethod.Tab);
+
+        AltArrow(window, Key.Down);
+        Assert.Equal("r0 r1 r3 r2", source.Order);
+
+        window.MouseMove(At(window, list, 0, 0.6));
+        AltArrow(window, Key.Down);
+        Assert.Equal("r1 r0 r3 r2", source.Order);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AfterScrollingTheRowNowUnderTheMouseMoves()
+    {
+        var (window, _, source, scroller) = Shown(40, virtualized: true);
+        window.MouseMove(new Point(200, 100));
+        AltArrow(window, Key.Down);
+        Assert.Equal(["r2>3"], source.Moves);
+
+        window.MouseWheel(new Point(200, 100), new Vector(0, -4));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(scroller.Offset.Y > 0);
+        var under = (int)((scroller.Offset.Y + 100) / RowHeight);
+        AltArrow(window, Key.Down);
+
+        Assert.Equal($"r{under}>{under + 1}", source.Moves[^1]);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ARowTheMouseOnlySeemsToBeOnDoesntMove()
+    {
+        var (window, _, source, scroller) = Shown(4);
+        window.MouseMove(new Point(200, 300)); // below the rows
+        AltArrow(window, Key.Down);
+
+        var over = new Border { Background = Avalonia.Media.Brushes.Black }; // a dialog over the page
+        window.Content = null;
+        window.Content = new Panel { Children = { scroller, over } };
+        Dispatcher.UIThread.RunJobs();
+        window.MouseMove(new Point(200, 60));
+        AltArrow(window, Key.Down);
+
+        Assert.Empty(source.Moves);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AfterADropTheKeysGoOnWithTheDroppedRow()
+    {
+        var (window, list, source, _) = Shown(5);
+        window.MouseMove(At(window, list, 0, 0.5));
+        Drag(window, At(window, list, 2, 0.75), list.DataFor(source.Rows[0]));
+        Assert.Equal("r1 r2 r0 r3 r4", source.Order);
+
+        AltArrow(window, Key.Down);
+
+        Assert.Equal("r1 r2 r3 r0 r4", source.Order);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void PlainArrowsAndTheEndsMoveNothing()
     {

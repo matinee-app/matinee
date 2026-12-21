@@ -10,7 +10,8 @@ namespace Matinee.App.Controls;
 
 /// <summary>
 /// Matinee's only drag-to-reorder list: drag a row by its grip (a line marks the gap it would land in, and the list
-/// scrolls near an edge), or Alt+↑/↓ on a row, where focus stays on the moved row so the keys keep moving the same one.
+/// scrolls near an edge), or Alt+↑/↓ on the row under the mouse or the focused one, whichever was used last. The keys
+/// keep moving the same row, which gets the focus, although another has slid under the pointer.
 /// Works over a virtualizing panel too. There are no per-row arrow buttons: a second click on one landed on the row that
 /// had just slid under the pointer.
 /// </summary>
@@ -30,15 +31,28 @@ public sealed class ReorderList : ItemsControl
     private Point _pointer; // the drag, in the scroll viewer's coordinates (which don't move as it scrolls)
     private int? _gap;
 
+    /// <summary>How far the mouse may shift, as a hand on it does, before Alt+↑/↓ picks a new row.</summary>
+    private const double Nudge = 4;
+
+    private TopLevel? _window;
+    private Point? _mouse; // in the window's coordinates; null: not over the window, or the keyboard was used since
+    private object? _held; // the row Alt+↑/↓ is moving, until the mouse moves
+
     public ReorderList()
     {
         DragDrop.SetAllowDrop(this, true);
         AddHandler(PointerPressedEvent, (_, e) => StartDragAsync(e).Forget(), RoutingStrategies.Bubble);
         DragDrop.AddDragOverHandler(this, OnDragOver);
-        DragDrop.AddDragLeaveHandler(this, (_, _) => EndDrag());
+        DragDrop.AddDragLeaveHandler(this, (_, _) =>
+        {
+            EndDrag();
+            PointAt(null);
+        });
         DragDrop.AddDropHandler(this, OnDrop);
-        // Tunnel: before a scroll viewer or a control takes the arrow keys.
-        AddHandler(KeyDownEvent, OnReorderKey, RoutingStrategies.Tunnel);
+        AddHandler(GotFocusEvent, (_, e) =>
+        {
+            if (!_refocusing && e.NavigationMethod is (NavigationMethod.Tab or NavigationMethod.Directional)) PointAt(null);
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         _scroll.Tick += (_, _) => ScrollStep();
     }
 
@@ -86,9 +100,27 @@ public sealed class ReorderList : ItemsControl
         ShowAll();
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        // On the window: the row under the mouse needn't have the focus. Tunnel: before a scroll viewer or a control
+        // takes the arrow keys.
+        _window = TopLevel.GetTopLevel(this);
+        _window?.AddHandler(KeyDownEvent, OnReorderKey, RoutingStrategies.Tunnel);
+        _window?.AddHandler(PointerMovedEvent, OnMouseMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
+        _window?.AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel, handledEventsToo: true);
+        _window?.AddHandler(PointerExitedEvent, OnMouseLeft, RoutingStrategies.Direct);
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         EndDrag();
+        PointAt(null);
+        _window?.RemoveHandler(KeyDownEvent, OnReorderKey);
+        _window?.RemoveHandler(PointerMovedEvent, OnMouseMoved);
+        _window?.RemoveHandler(PointerWheelChangedEvent, OnWheel);
+        _window?.RemoveHandler(PointerExitedEvent, OnMouseLeft);
+        _window = null;
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -152,6 +184,7 @@ public sealed class ReorderList : ItemsControl
         e.DragEffects = DragDropEffects.Move;
         e.Handled = true;
         ShowGap(GapAt(e.GetPosition(this)));
+        if (_window is not null) PointAt(e.GetPosition(_window)); // no mouse moves arrive during a drag
         _scroller = this.FindAncestorOfType<ScrollViewer>();
         if (_scroller is null) return;
         _pointer = e.GetPosition(_scroller);
@@ -166,7 +199,9 @@ public sealed class ReorderList : ItemsControl
         var gap = GapAt(e.GetPosition(this));
         EndDrag();
         var to = gap > at ? gap - 1 : gap;
-        if (to != at) Source!.MoveTo(ItemsView[at]!, to);
+        var row = ItemsView[at]!;
+        if (to != at) Source!.MoveTo(row, to);
+        _held = row; // it needn't be right under the pointer
     }
 
     private void EndDrag()
@@ -212,16 +247,48 @@ public sealed class ReorderList : ItemsControl
 
     // ---- Alt+↑/↓ ----
 
+    private bool _refocusing;
+
+    private void PointAt(Point? mouse)
+    {
+        _mouse = mouse;
+        _held = null;
+    }
+
+    private void OnMouseMoved(object? sender, PointerEventArgs e)
+    {
+        var now = e.GetPosition(_window);
+        if (_held is not null && _mouse is { } was && Point.Distance(was, now) <= Nudge) return;
+        PointAt(now);
+    }
+
+    private void OnWheel(object? sender, PointerWheelEventArgs e) => PointAt(e.GetPosition(_window));
+
+    private void OnMouseLeft(object? sender, PointerEventArgs e) => PointAt(null);
+
+    /// <summary>The row Alt+↑/↓ is about: the one they're moving already, else the one under the mouse, else the focused.</summary>
+    private object? RowFor(KeyEventArgs e)
+    {
+        if (_mouse is { } mouse && IsEffectivelyVisible && _window?.InputHitTest(mouse) is { } under)
+        {
+            if (_held is not null && ItemsView.Contains(_held) && (under as Visual)?.FindAncestorOfType<ReorderList>(true) == this) return _held;
+            if (RowOf(under) is { } hovered) return ItemFromContainer(hovered);
+        }
+        return RowOf(e.Source) is { } focused ? ItemFromContainer(focused) : null;
+    }
+
     private void OnReorderKey(object? sender, KeyEventArgs e)
     {
         if (Source is not { } source || e.KeyModifiers != KeyModifiers.Alt || e.Key is not (Key.Up or Key.Down)) return;
-        if (RowOf(e.Source) is not { } container || ItemFromContainer(container) is not { } row) return;
+        if (RowFor(e) is not { } row) return;
         e.Handled = true; // at the end of the list too: Alt+arrow never scrolls the page instead
-        var to = IndexFromContainer(container) + (e.Key == Key.Up ? -1 : 1);
+        var at = ItemsView.IndexOf(row);
+        var to = at + (e.Key == Key.Up ? -1 : 1);
         if (to < 0 || to >= ItemCount) return;
-        var part = Focusables(container).IndexOf((e.Source as InputElement)!);
+        var part = ContainerFromIndex(at) is { } container ? Focusables(container).IndexOf((e.Source as InputElement)!) : -1;
         if (!source.MoveTo(row, to)) return;
-        // The moved row's container may be a new one: give focus back to the row, not to the place it left.
+        _held = row;
+        // The moved row's container may be a new one: give focus to the row, not to the place it left.
         Dispatcher.UIThread.Post(() =>
         {
             var index = ItemsView.IndexOf(row);
@@ -229,7 +296,16 @@ public sealed class ReorderList : ItemsControl
             ScrollIntoView(index);
             if (ContainerFromIndex(index) is not { } moved) return;
             var parts = Focusables(moved);
-            if (parts.Count > 0) parts[Math.Clamp(part, 0, parts.Count - 1)].Focus(NavigationMethod.Directional);
+            if (parts.Count == 0) return;
+            _refocusing = true;
+            try
+            {
+                parts[Math.Clamp(part, 0, parts.Count - 1)].Focus(NavigationMethod.Directional);
+            }
+            finally
+            {
+                _refocusing = false;
+            }
         });
     }
 

@@ -45,5 +45,7 @@ Non-goals: sharing playlists with other users; per-row arrow buttons (rejected i
 - Edits on a page go to the server one at a time, in order. After a failure the ones still waiting are dropped, the page
   shows the last order the server confirmed, and it reloads if the server answered.
 - Undo puts the item after the nearest entry that was above it and is still there.
+- Alt+↑/↓ moves the row under the mouse or the focused one, whichever was used last, and keeps moving that row until
+  the mouse moves.
 - A list that can't be edited shows no grip and ignores drags and Alt+arrows.
 - While dragging within 48 px of the scroll viewer's top or bottom edge, the list scrolls.
