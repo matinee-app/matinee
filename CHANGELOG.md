@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.23.1](https://github.com/mtfarkas/matinee/compare/v0.23.0...v0.23.1) (2026-12-21)
+
+
+### Bug fixes
+
+* **app:** close the player at once, and other small fixes from the resource audit ([#138](https://github.com/mtfarkas/matinee/issues/138)) ([583eab5](https://github.com/mtfarkas/matinee/commit/583eab542194a9b3c875835477ead78880b3976a))
+
+
+### Performance
+
+* **app:** build only the episodes on screen, and keep your place when going back ([#137](https://github.com/mtfarkas/matinee/issues/137)) ([930568d](https://github.com/mtfarkas/matinee/commit/930568daf827061cf1ee3b9ed2854165f20f4051))
+* **player:** close the hidden preview mpv once every thumbnail is made ([#135](https://github.com/mtfarkas/matinee/issues/135)) ([ffa9890](https://github.com/mtfarkas/matinee/commit/ffa9890f8feade1fbfb5dea056b58f9350c52a9e))
+
 ## [0.23.0](https://github.com/mtfarkas/matinee/compare/v0.22.0...v0.23.0) (2026-12-21)
 
 
