@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -105,14 +106,18 @@ public sealed class ReorderListTests
 
     private static double GhostTop(ReorderList list) => Part<Image>(list, "PART_Ghost").GetBaseValue(Canvas.TopProperty).Value; // where it is or is sliding to
 
-    private static double LiftedTop(ReorderList list) => Canvas.GetTop(Part<Border>(list, "PART_Lifted"));
+    private static double LiftedTop(ReorderList list) => Part<Border>(list, "PART_Lifted").GetBaseValue(Canvas.TopProperty).Value;
 
     /// <summary>How far the row is drawn from its place now, part way through a slide or not.</summary>
     private static double Seen(ReorderList list, int row) => list.ContainerFromIndex(row)!.RenderTransform?.Value.M32 ?? 0;
 
+    /// <summary>A slide no machine is slow enough to finish: what's asserted "on its way" really is.</summary>
+    private static readonly TimeSpan Endless = TimeSpan.FromHours(1);
+
+    /// <summary>Waits for something that must happen; the limit only ends a test that has failed, on a slow machine too.</summary>
     private static async Task WaitFor(Func<bool> done)
     {
-        for (var i = 0; i < 200 && !done(); i++)
+        for (var waited = Stopwatch.StartNew(); !done() && waited.Elapsed < TimeSpan.FromSeconds(30);)
         {
             await Task.Delay(10);
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -125,7 +130,7 @@ public sealed class ReorderListTests
     private static async Task AssertAtRest(ReorderList list)
     {
         Assert.Null(list.Landing);
-        await WaitFor(() => !list.IsGliding);
+        await WaitFor(() => !list.IsGliding && list.GetRealizedContainers().All(c => (c.RenderTransform?.Value.M32 ?? 0) == 0));
         Assert.Null(list.Landing);
         Assert.All(list.GetRealizedContainers(), c => Assert.Equal(0, ReorderList.ShiftOf(c)));
         Assert.Empty(Hidden(list));
@@ -571,11 +576,7 @@ public sealed class ReorderListTests
 
         MoveTo(window, new Point(12, y));
         var landing = list.Landing!.Value;
-        for (var i = 0; i < 200 && Math.Abs(scroller.Offset.Y - start) < 80; i++)
-        {
-            await Task.Delay(10);
-            Dispatcher.UIThread.RunJobs();
-        }
+        await WaitFor(() => Math.Abs(scroller.Offset.Y - start) >= 80);
         Assert.Equal(direction, Math.Sign(scroller.Offset.Y - start));
         Assert.Equal(direction, Math.Sign(list.Landing!.Value - landing)); // the ghost follows
 
@@ -596,12 +597,18 @@ public sealed class ReorderListTests
     public async Task RowsSlideRatherThanJump(bool virtualized)
     {
         var (window, list, _, _) = Shown(4, virtualized);
+        var time = list.SlideTime;
+        list.SlideTime = Endless;
         PickUp(window, list, 0);
-
         DragTo(window, list, Middle(2));
         Assert.Equal(-40, ReorderList.ShiftOf(list.ContainerFromIndex(1)!));
         Assert.True(Seen(list, 1) > -40);
 
+        list.SlideTime = time;
+        window.KeyPress(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
+        await AssertAtRest(list);
+        PickUp(window, list, 0);
+        DragTo(window, list, Middle(2));
         await WaitFor(() => Seen(list, 1) == -40);
         window.Close();
     }
@@ -614,7 +621,8 @@ public sealed class ReorderListTests
         var (window, list, source, _) = Shown(4, virtualized);
         PickUp(window, list, 0);
         DragTo(window, list, Middle(2) + 8);
-        await WaitFor(() => Seen(list, 2) == -40);
+        await WaitFor(() => Seen(list, 1) == -40 && Seen(list, 2) == -40);
+        list.SlideTime = Endless;
 
         Drop(window);
 
@@ -623,15 +631,15 @@ public sealed class ReorderListTests
         Assert.Equal([2], Hidden(list)); // its picture is still on the way
         Assert.False(Part<Image>(list, "PART_Ghost").IsVisible);
         Assert.Equal(0, Seen(list, 0)); // r1 had made way: it's simply in its new place
-        await AssertAtRest(list);
-        Assert.Equal(2 * RowHeight, LiftedTop(list));
+        Assert.Equal(2 * RowHeight, LiftedTop(list)); // where it's going
         window.Close();
     }
 
     [AvaloniaFact]
-    public async Task ARowLetGoMidSlideGoesOnFromWhereItIs()
+    public void ARowLetGoMidSlideGoesOnFromWhereItIs()
     {
         var (window, list, source, _) = Shown(4);
+        list.SlideTime = Endless;
         PickUp(window, list, 0);
         DragTo(window, list, Middle(2)); // r1 has barely started up
 
@@ -639,7 +647,7 @@ public sealed class ReorderListTests
 
         Assert.Equal("r1 r2 r0 r3", source.Order);
         Assert.InRange(Seen(list, 0), 1, 40); // still near its old place, one row lower
-        await WaitFor(() => Seen(list, 0) == 0);
+        Assert.Equal(0, ReorderList.ShiftOf(list.ContainerFromIndex(0)!)); // on its way to the new one
         window.Close();
     }
 
@@ -650,13 +658,14 @@ public sealed class ReorderListTests
         PickUp(window, list, 0);
         DragTo(window, list, Middle(2));
         await WaitFor(() => Seen(list, 1) == -40);
+        list.SlideTime = Endless;
 
         window.KeyPress(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
 
         Assert.True(list.IsGliding);
         Assert.True(Seen(list, 1) < 0);
-        await AssertAtRest(list);
-        Assert.Equal(0, LiftedTop(list));
+        Assert.Equal(0, ReorderList.ShiftOf(list.ContainerFromIndex(1)!));
+        Assert.Equal(0, LiftedTop(list)); // where it's going
         Assert.Empty(source.Moves);
         window.Close();
     }
@@ -665,6 +674,7 @@ public sealed class ReorderListTests
     public void ARowScrolledIntoViewIsAlreadyInPlace()
     {
         var (window, list, _, scroller) = Shown(200, virtualized: true);
+        list.SlideTime = Endless;
         PickUp(window, list, 0);
         MoveTo(window, new Point(12, 200));
 
@@ -684,6 +694,8 @@ public sealed class ReorderListTests
         var (window, list, source, _) = Shown(4);
         PickUp(window, list, 0);
         DragTo(window, list, Middle(2));
+        var time = list.SlideTime;
+        list.SlideTime = Endless;
         Drop(window); // r1 r2 r0 r3
         Assert.True(list.IsGliding);
 
@@ -696,6 +708,7 @@ public sealed class ReorderListTests
             Assert.Equal([3], Hidden(list));
             Assert.Equal(3, list.Landing);
             Assert.True(Part<Image>(list, "PART_Ghost").IsVisible);
+            list.SlideTime = time;
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         }
         else Assert.False(list.IsGliding);

@@ -43,10 +43,7 @@ public sealed class ReorderList : ItemsControl
     private readonly HashSet<Control> _new = []; // rows made since the landing place was last worked out
     private bool _moving; // the list changes because a drop says so
 
-    /// <summary>How long a row takes to make way, and a dropped one to glide into place.</summary>
-    private static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(160);
-
-    private readonly DispatcherTimer _glide = new() { Interval = SlideTime + TimeSpan.FromMilliseconds(16) };
+    private readonly DispatcherTimer _glide = new();
 
     /// <summary>How far the mouse may shift, as a hand on it does, before Alt+↑/↓ picks a new row or a press on the grip
     /// becomes a drag.</summary>
@@ -82,6 +79,10 @@ public sealed class ReorderList : ItemsControl
 
     /// <summary>Where the dragged row would land now; null when none is dragged.</summary>
     internal int? Landing => _drag?.Landing;
+
+    /// <summary>How long a row takes to make way, and a dropped one to glide into place. (Tests stretch it to look at a
+    /// row on its way, however slow the machine is.)</summary>
+    internal TimeSpan SlideTime { get; set; } = TimeSpan.FromMilliseconds(160);
 
     /// <summary>Whether a row that was let go is still on its way to its place.</summary>
     internal bool IsGliding => _landed is not null;
@@ -345,6 +346,7 @@ public sealed class ReorderList : ItemsControl
         _ghost!.IsVisible = false;
         _lifted!.Transitions = [new DoubleTransition { Property = Canvas.TopProperty, Duration = SlideTime, Easing = new CubicEaseOut() }];
         Canvas.SetTop(_lifted, TopAtRest(landed));
+        _glide.Interval = SlideTime + TimeSpan.FromMilliseconds(16);
         _glide.Start();
     }
 
@@ -364,7 +366,7 @@ public sealed class ReorderList : ItemsControl
         ShowAll();
     }
 
-    private static void SetShift(Control container, double shift, bool slide)
+    private void SetShift(Control container, double shift, bool slide)
     {
         if (!slide) container.Transitions = null; // also stops a slide under way
         if (ShiftOf(container) == shift) return;
