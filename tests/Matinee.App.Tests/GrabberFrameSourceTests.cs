@@ -6,7 +6,7 @@ namespace Matinee.App.Tests;
 public sealed class GrabberFrameSourceTests
 {
     /// <summary>Starting an mpv takes a while. The player closes its previews on the UI thread, which mustn't wait.</summary>
-    [Fact]
+    [WindowsFact("starts a real mpv")]
     public async Task ClosingWhileMpvStartsDoesNotWaitForIt()
     {
         using var starting = new ManualResetEventSlim();
