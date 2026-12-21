@@ -5,8 +5,10 @@
              xmlns:nav="using:Matinee.App.Navigation"
              xmlns:upd="using:Matinee.App.Updates"
              xmlns:prof="using:Matinee.App.Features.Profiles"
+             xmlns:s="using:Matinee.App.Shortcuts"
              x:Class="Matinee.App.Features.Shell.ShellView"
-             x:DataType="vm:ShellViewModel">
+             x:DataType="vm:ShellViewModel"
+             s:ShortcutTip.Source="{Binding Shortcuts}">
   <UserControl.DataTemplates>
     <!-- One rail button: 48×48 hit area, 24-DIP icon, label in the tooltip, accent bar when selected. -->
     <DataTemplate x:DataType="vm:RailItem">
@@ -27,7 +29,7 @@
       <DockPanel x:Name="Rail" Margin="0,16">
         <ContentControl DockPanel.Dock="Bottom" Content="{Binding SettingsItem}" />
         <!-- Refresh, just above Settings: not a page, so not a RailItem. -->
-        <Button x:Name="RefreshButton" DockPanel.Dock="Bottom" Classes="rail" ToolTip.Tip="Refresh (F5)"
+        <Button x:Name="RefreshButton" DockPanel.Dock="Bottom" Classes="rail" s:ShortcutTip.Actions="App.Refresh" s:ShortcutTip.Tip="Refresh"
                 Command="{Binding ReloadAllCommand}" Margin="0,0,0,4">
           <Grid Width="72" Height="48">
             <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconRefresh}" />
