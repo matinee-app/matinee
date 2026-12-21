@@ -325,4 +325,43 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.True(new SettingsStore(_dir).Load().FillScreen);
         Assert.NotEqual(AppSettings.Default, new SettingsStore(_dir).Load());
     }
+
+    private static AppSettings WithShortcuts(params (string Action, string[] Keys)[] changes) =>
+        AppSettings.Default with { Shortcuts = changes.ToDictionary(c => c.Action, c => (IReadOnlyList<string>)c.Keys) };
+
+    [Fact]
+    public async Task ShortcutsRoundTrip()
+    {
+        var settings = WithShortcuts(("ToggleMute", ["U"]), ("SaveFrame", []));
+        await new SettingsStore(_dir).SaveAsync(settings, CancellationToken.None);
+
+        var loaded = new SettingsStore(_dir).Load();
+
+        Assert.Equal(settings, loaded);
+        Assert.Equal(["U"], loaded.Shortcuts["ToggleMute"]);
+        Assert.Empty(loaded.Shortcuts["SaveFrame"]);
+        Assert.Equal(WithShortcuts(("SaveFrame", []), ("ToggleMute", ["U"])), loaded); // the order of the actions says nothing
+        Assert.NotEqual(WithShortcuts(("SaveFrame", []), ("ToggleMute", ["J"])), loaded);
+        Assert.NotEqual(AppSettings.Default, loaded);
+    }
+
+    [Fact]
+    public async Task NoShortcutsWritesNoMember()
+    {
+        await new SettingsStore(_dir).SaveAsync(AppSettings.Default with { SeekStepSeconds = 30 }, CancellationToken.None);
+        Assert.DoesNotContain("Shortcuts", await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json")));
+    }
+
+    [Fact]
+    public async Task ANullShortcutListIsSkipped()
+    {
+        Directory.CreateDirectory(_dir);
+        await File.WriteAllTextAsync(Path.Combine(_dir, "settings.json"),
+            """{ "SeekStepSeconds": 30, "Shortcuts": { "ToggleMute": null, "SaveFrame": ["J", null] } }""");
+
+        var loaded = new SettingsStore(_dir).Load();
+
+        Assert.Equal(30, loaded.SeekStepSeconds);
+        Assert.Equal(["J"], Assert.Single(loaded.Shortcuts).Value);
+    }
 }

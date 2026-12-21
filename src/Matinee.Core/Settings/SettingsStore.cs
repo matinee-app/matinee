@@ -155,6 +155,15 @@ internal sealed class SettingsFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Playback.MaxResolution? MaxResolution { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? PreferSdr { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AutomaticUpdateChecks { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, List<string?>?>? Shortcuts { get; set; }
+
+    internal static Dictionary<string, List<string?>?> WriteShortcuts(IReadOnlyDictionary<string, IReadOnlyList<string>> shortcuts) =>
+        shortcuts.ToDictionary(s => s.Key, s => (List<string?>?)[.. s.Value]);
+
+    /// <summary>A null list or key (a hand edit) is skipped.</summary>
+    private static Dictionary<string, IReadOnlyList<string>> ReadShortcuts(Dictionary<string, List<string?>?> shortcuts) =>
+        shortcuts.Where(s => s.Value is not null)
+            .ToDictionary(s => s.Key, s => (IReadOnlyList<string>)[.. s.Value!.OfType<string>()]);
 
     /// <summary>Sparse: a member equal to its default is left out (null, not written), so the file pins only what the
     /// user changed and a later change of a default reaches them.</summary>
@@ -181,6 +190,7 @@ internal sealed class SettingsFile
             MaxResolution = s.MaxResolution == d.MaxResolution ? null : s.MaxResolution,
             PreferSdr = s.PreferSdr == d.PreferSdr ? null : s.PreferSdr,
             AutomaticUpdateChecks = s.AutomaticUpdateChecks, // its default is null (not picked yet)
+            Shortcuts = s.Shortcuts.Count == 0 ? null : WriteShortcuts(s.Shortcuts),
         };
     }
 
@@ -211,6 +221,7 @@ internal sealed class SettingsFile
             MaxResolution = MaxResolution is { } max && Enum.IsDefined(max) ? max : d.MaxResolution,
             PreferSdr = PreferSdr ?? d.PreferSdr,
             AutomaticUpdateChecks = AutomaticUpdateChecks,
+            Shortcuts = Shortcuts is null ? d.Shortcuts : ReadShortcuts(Shortcuts),
         };
     }
 }

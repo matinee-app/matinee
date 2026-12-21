@@ -238,4 +238,28 @@ public sealed class ProfileSettingsStoreTests : IDisposable
             : t.IsValueType ? Activator.CreateInstance(t)!
             : System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(t);
     }
+
+    private static Dictionary<string, IReadOnlyList<string>> MuteOn(string key) => new() { ["ToggleMute"] = [key] };
+
+    [Fact]
+    public async Task ShortcutsArePersonal()
+    {
+        await Bound("a").UpdateAsync(s => s with { Shortcuts = MuteOn("U") }, CancellationToken.None);
+
+        Assert.Equal(["U"], Bound("a").Load().Shortcuts["ToggleMute"]);
+        Assert.Empty(Bound("b").Load().Shortcuts);
+        Assert.False(File.Exists(SharedPath));
+    }
+
+    [Fact]
+    public async Task ClearingInheritedShortcutsSticks()
+    {
+        await ShareAsync(s => s with { Shortcuts = MuteOn("U") });
+        Assert.Equal(["U"], Bound("a").Load().Shortcuts["ToggleMute"]);
+
+        await Bound("a").UpdateAsync(s => s with { Shortcuts = new Dictionary<string, IReadOnlyList<string>>() }, CancellationToken.None);
+
+        Assert.Empty(Bound("a").Load().Shortcuts);
+        Assert.Equal(["U"], Bound("b").Load().Shortcuts["ToggleMute"]);
+    }
 }
