@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Controls;
@@ -12,8 +11,7 @@ using Matinee.Core;
 
 namespace Matinee.App.Tests;
 
-/// <summary>Settings › Home's reordering in the real view: Alt+↑/↓ on a row, and dropping a dragged row. (Headless has
-/// no drag source, so a drag is started here by its drop events, with the data the grip puts on it.)</summary>
+/// <summary>Settings › Home's reordering in the real view: Alt+↑/↓ on a row, and dragging one by its grip.</summary>
 public sealed class HomeLayoutSettingsViewTests : IDisposable
 {
     private readonly ShellFixture _f = new();
@@ -75,43 +73,25 @@ public sealed class HomeLayoutSettingsViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task DroppingARowInTheLowerHalfOfAnotherPutsItAfter()
+    public async Task DraggingARowByItsGripMovesAndSavesIt()
     {
         var (window, page, list) = await Shown();
-        var target = list.ContainerFromIndex(2)!; // latest:m
-        var lower = target.TranslatePoint(new Point(20, target.Bounds.Height * 0.75), window)!.Value;
-        var data = list.DataFor(page.HomeLayout.Rows[0]); // next-up
+        Point Middle(int row)
+        {
+            var grip = list.ContainerFromIndex(row)!.GetVisualDescendants().OfType<Control>().Single(c => c.Classes.Contains("grip"));
+            return grip.TranslatePoint(new Point(grip.Bounds.Width / 2, grip.Bounds.Height / 2), window)!.Value;
+        }
 
-        window.DragDrop(lower, RawDragEventType.DragEnter, data, DragDropEffects.Move);
-        window.DragDrop(lower, RawDragEventType.DragOver, data, DragDropEffects.Move);
+        var to = Middle(2); // latest:m
+        window.MouseDown(Middle(0), MouseButton.Left); // next-up
+        window.MouseMove(to, RawInputModifiers.LeftMouseButton);
         Dispatcher.UIThread.RunJobs();
-        Assert.Contains(":dropabove", list.ContainerFromIndex(3)!.Classes); // the gap after latest:m is the one above favorites:m
-
-        window.DragDrop(lower, RawDragEventType.Drop, data, DragDropEffects.Move);
+        Assert.Equal(2, list.Landing);
+        window.MouseUp(to, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(["continue-watching", "latest:m", "next-up", "favorites:m"], Ids(page));
-        Assert.All(list.GetRealizedContainers(), r => Assert.DoesNotContain(":dropabove", r.Classes));
         Assert.Equal(Ids(page), _f.Context.HomeLayout!.Load().Select(c => c.Id));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task OtherDropsAreIgnored()
-    {
-        var (window, page, list) = await Shown();
-        var target = list.ContainerFromIndex(0)!;
-        var point = target.TranslatePoint(new Point(20, 4), window)!.Value;
-        var text = new DataTransfer();
-        text.Add(DataTransferItem.CreateText("next-up"));
-
-        window.DragDrop(point, RawDragEventType.DragEnter, text, DragDropEffects.Move);
-        window.DragDrop(point, RawDragEventType.DragOver, text, DragDropEffects.Move);
-        window.DragDrop(point, RawDragEventType.Drop, text, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(["next-up", "continue-watching", "latest:m", "favorites:m"], Ids(page));
-        Assert.All(list.GetRealizedContainers(), r => Assert.DoesNotContain(":dropabove", r.Classes));
         window.Close();
     }
 
