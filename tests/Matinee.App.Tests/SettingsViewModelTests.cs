@@ -390,15 +390,14 @@ public sealed class SettingsViewModelTests : IDisposable
             gate.Wait();
             return s with { IntroKeywords = ["prologue"] };
         }, CancellationToken.None));
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await entered.Task.WaitAsync(Wait.DefaultTimeout);
 
         var vm = new SettingsViewModel(f.Context);
         var opening = vm.OnNavigatedToAsync(CancellationToken.None);
-        await Task.Delay(100);
-        Assert.False(opening.IsCompleted);
+        Assert.False(opening.IsCompleted); // held until the save lets go of the file
 
         gate.Set();
-        await opening.WaitAsync(TimeSpan.FromSeconds(5));
+        await opening.WaitAsync(Wait.DefaultTimeout);
         await save;
         Assert.Equal("prologue", vm.IntroKeywordsText);
     }

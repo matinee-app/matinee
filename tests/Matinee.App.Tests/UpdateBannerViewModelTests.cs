@@ -36,13 +36,9 @@ public sealed class UpdateBannerViewModelTests : IDisposable
 
     public void Dispose()
     {
-        try
-        {
-            foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
-                File.SetAttributes(file, FileAttributes.Normal);
-            Directory.Delete(_root, recursive: true);
-        }
-        catch (IOException) { }
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            File.SetAttributes(file, FileAttributes.Normal);
+        Directory.Delete(_root, recursive: true);
     }
 
     private string SetupSha => Convert.ToHexStringLower(SHA256.HashData(_setup));

@@ -14,6 +14,7 @@ using Matinee.Core;
 using Matinee.Core.Playback;
 using Matinee.Tests.Fakes;
 using Matinee.Core.Threading;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Matinee.App.Tests;
 
@@ -40,25 +41,25 @@ public sealed class PlayerFixture : IDisposable
                 SubtitleTracks = [new SubtitleTrack(3, "eng", "English", false, false, false, null)],
             });
         Shell.Server.Sources = ShellFixture.Source;
-        Root = new RootViewModel(_ => new Login(), () => ShellVm = new ShellViewModel(Shell.Context), TimeProvider.System) { Shortcuts = Shell.Shortcuts };
+        Root = new RootViewModel(_ => new Login(), () => ShellVm = new ShellViewModel(Shell.Context), Time) { Shortcuts = Shell.Shortcuts };
         Launcher = new PlayerLauncher(Root, CreatePlayer);
     }
 
-    // The UI context of the test that made this fixture (each headless test has its own dispatcher). Work from a
-    // real-time timer (the controls' auto-hide, the up-next countdown) runs there, inline when already on it, like the
-    // app's dispatcher post; Dispatcher.UIThread could name another test's dispatcher by the time a late timer fires.
+    // The UI context of the test that made this fixture (each headless test has its own dispatcher). Posted work runs
+    // there, inline when already on it, like the app's dispatcher post.
     private readonly UiContext _ui = UiContext.Capture();
     private readonly List<PlayerViewModel> _players = [];
 
     private void OnUi(Action action) => _ui.Run(action);
 
-    /// <summary>The playback session's clock.</summary>
-    public TimeProvider SessionTime { get; set; } = TimeProvider.System;
+    /// <summary>The clock of the notices, the players and their sessions: a notice stays, and the controls stay up, however
+    /// slow the test.</summary>
+    public FakeTimeProvider Time { get; } = new();
 
     public PlayerViewModel CreatePlayer(PlayRequest request)
     {
         var player = new PlayerViewModel(request, p => new PlaybackSession(p, Shell.Server, Shell.Context.Planner, Shell.Memory,
-                Shell.Settings.Load, SessionTime, OnUi), Shell.Settings, TimeProvider.System, OnUi, Shell.Shortcuts)
+                Shell.Settings.Load, Time, OnUi), Shell.Settings, Time, OnUi, Shell.Shortcuts)
         {
             PlayerFactory = hwnd => PlayerFactory(hwnd),
         };
@@ -152,7 +153,6 @@ public sealed class PlayerIntegrationTests : IDisposable
     [AvaloniaFact]
     public async Task ThePageShowsAtOnceAndRefreshesWhenTheStopIsReported()
     {
-        _f.SessionTime = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(); // the report never times out
         await _f.OpenDetailsAsync();
         Window();
         var player = await _f.PlayAsync();

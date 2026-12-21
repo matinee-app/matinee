@@ -202,6 +202,7 @@ public sealed class DetailsViewModelTests : IDisposable
         Assert.Equal(TimeSpan.Parse("00:18:40", CultureInfo.InvariantCulture), request.StartPosition);
         Assert.Equal(new TrackSelection(2, 5), request.Tracks);
         Assert.Equal("Resume from 18:40", vm.ResumeLabel);
+        await vm.PendingSave!;
     }
 
     [Fact]

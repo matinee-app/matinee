@@ -164,3 +164,56 @@ public sealed class FakeAccounts(params Features.Shell.AccountEntry[] signedIn) 
         OnPropertyChanged(nameof(IsBusy));
     }
 }
+
+public static class StoreDrain
+{
+    /// <summary>Waits for every track-memory save already started: saves run one at a time in call order, so one more
+    /// ends after them.</summary>
+    public static void Drain(this Core.Tracks.TrackMemoryStore memory) =>
+        memory.TrySaveAsync().WaitAsync(Wait.DefaultTimeout).GetAwaiter().GetResult();
+}
+
+/// <summary>A server that never answers: each request ends only when it's cancelled.</summary>
+public sealed class SilentHandler : HttpMessageHandler
+{
+    private int _requests;
+
+    /// <summary>How many requests have arrived.</summary>
+    public int Requests => Volatile.Read(ref _requests);
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _requests);
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        throw new OperationCanceledException(cancellationToken);
+    }
+}
+
+/// <summary>Holds the signed-in account's next grid write until a change of session waits for it (<see
+/// cref="Core.Settings.GridStateStore.Flush"/> blocks the UI thread), or, were there no such wait, until that change has
+/// moved on without it. Make it on the UI thread.</summary>
+internal sealed class HeldGridWrite : IDisposable
+{
+    private readonly ManualResetEventSlim _changing = new();
+    private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public HeldGridWrite(AppServices services)
+    {
+        var ui = Thread.CurrentThread;
+        services.Accounts.PropertyChanged += (_, _) =>
+        {
+            if (services.Accounts.IsBusy) _changing.Set();
+        };
+        services.SignedInState!.Grids.BeforeQueryWrite = () =>
+        {
+            _started.TrySetResult();
+            _changing.Wait();
+            SpinWait.SpinUntil(() => ui.ThreadState.HasFlag(ThreadState.WaitSleepJoin));
+        };
+    }
+
+    /// <summary>Done once the write has its turn and is held.</summary>
+    public Task Started => _started.Task;
+
+    public void Dispose() => _changing.Set();
+}

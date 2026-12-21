@@ -48,7 +48,11 @@ public sealed class PlayerMoreControlsTests : IDisposable
         _server.Episodes = _ => [E1];
     }
 
-    public void Dispose() => _dir.Dispose();
+    public void Dispose()
+    {
+        _memory.Drain(); // a track pick is saved in the background
+        _dir.Dispose();
+    }
 
     private static PlaybackSource Source(string id, IReadOnlyList<Chapter>? chapters = null,
         IReadOnlyList<AudioTrack>? audio = null, IReadOnlyList<SubtitleTrack>? subtitles = null) => new(

@@ -329,16 +329,20 @@ public sealed class SettingsPageTests : IDisposable
         for (var i = 0; i < 30; i++) cache.Open(new Playback.PreviewCacheKey("srv", $"v{i}", "ms", TimeSpan.FromMinutes(24), null), long.MaxValue).Save(0, bytes);
         await cache.Trimmed;
         using var release = new ManualResetEventSlim();
-        cache.BeforeDelete = _ => release.Wait(TimeSpan.FromSeconds(10));
+        cache.BeforeDelete = _ => release.Wait();
         var page = new SettingsViewModel(_f.Context with { Previews = cache });
         await page.OnNavigatedToAsync(CancellationToken.None);
 
-        var set = Task.Run(() => page.PreviewStorageMiB = 50);
-        var returned = await Task.WhenAny(set, Task.Delay(TimeSpan.FromSeconds(2))) == set;
-        release.Set();
+        try
+        {
+            await Task.Run(() => page.PreviewStorageMiB = 50).WaitAsync(Wait.DefaultTimeout); // the deletes are still held
+        }
+        finally
+        {
+            release.Set();
+        }
         await cache.Trimmed;
 
-        Assert.True(returned, "the setting waited for the deletes");
         Assert.True(cache.TotalBytes() <= 50L * 1024 * 1024);
     }
 

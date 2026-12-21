@@ -285,7 +285,7 @@ public sealed class LayoutBehaviourTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void ScalingChangeReloadsPostersAtTheNewSize()
+    public async Task ScalingChangeReloadsPostersAtTheNewSize()
     {
         var http = new Matinee.Jellyfin.Tests.StubHttpHandler();
         for (var i = 0; i < 4; i++) http.Enqueue(System.Net.HttpStatusCode.NotFound);
@@ -300,11 +300,11 @@ public sealed class LayoutBehaviourTests : IDisposable
             Matinee.App.Images.RemoteImage.SetDecodeWidth(image, 150);
             Matinee.App.Images.RemoteImage.SetSource(image, new ImageRef("m1", ImageKind.Primary, "t"));
             var window = Show(image, 400, 400);
-            SpinWait.SpinUntil(() => { Dispatcher.UIThread.RunJobs(); return http.Requests.Count >= 1; }, TimeSpan.FromSeconds(5));
+            await Wait.Until(() => { Dispatcher.UIThread.RunJobs(); return http.Requests.Count >= 1; }, "the first request");
             Assert.Contains("maxWidth=160", http.Requests[0].Query);
 
             window.SetRenderScaling(1.5);
-            SpinWait.SpinUntil(() => { Dispatcher.UIThread.RunJobs(); return http.Requests.Count >= 2; }, TimeSpan.FromSeconds(5));
+            await Wait.Until(() => { Dispatcher.UIThread.RunJobs(); return http.Requests.Count >= 2; }, "the request at the new size");
 
             Assert.Contains(http.Requests, r => r.Query.Contains("maxWidth=240"));
         }

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Matinee.Core.Tests;
 
 /// <summary>Shared setup for the session tests: a fake player and server, a temp-dir track memory, fake time.</summary>
-public abstract class PlaybackSessionTestBase : IDisposable
+public abstract class PlaybackSessionTestBase : IAsyncDisposable
 {
     protected const string Playing = nameof(IMediaServer.ReportPlaybackStartAsync);
     protected const string Progress = nameof(IMediaServer.ReportPlaybackProgressAsync);
@@ -31,8 +31,11 @@ public abstract class PlaybackSessionTestBase : IDisposable
         Server.Sources = id => Source(id);
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        // A track pick is saved in the background. Saves run one at a time, so a session's last one ends after the others.
+        foreach (var session in _sessions)
+            if (session.PendingSave is { } save) await save;
         if (Directory.Exists(DataDirectory)) Directory.Delete(DataDirectory, recursive: true);
         GC.SuppressFinalize(this);
     }
@@ -50,7 +53,15 @@ public abstract class PlaybackSessionTestBase : IDisposable
 
     protected PlaybackPlanner Planner() => new(Server, Memory, () => Settings.DefaultTracks);
 
-    protected PlaybackSession Session() => new(Player, Server, Planner(), Memory, () => Settings, Time, a => a());
+    private readonly List<PlaybackSession> _sessions = [];
+
+    /// <param name="post">The session's post to the UI thread; inline by default.</param>
+    protected PlaybackSession Session(Action<Action>? post = null)
+    {
+        var session = new PlaybackSession(Player, Server, Planner(), Memory, () => Settings, Time, post ?? (a => a()));
+        _sessions.Add(session);
+        return session;
+    }
 
     protected static PlayRequest Request(MediaItem item, PlaybackSource? source = null, TrackSelection? tracks = null, TimeSpan start = default) =>
         new(item, source ?? Source(item.Id), tracks ?? new TrackSelection(1, 3), start);
@@ -75,7 +86,7 @@ public sealed class PlaybackSessionTests : PlaybackSessionTestBase
         // them, rather than polling Segments and then reading a counter that thread may not have bumped yet.
         var announced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        await session.StartAsync(Request(Episode()), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        await session.StartAsync(Request(Episode()), CancellationToken.None).WaitAsync(Wait.DefaultTimeout);
         session.Changed += () =>
         {
             if (session.Segments.Count > 0) announced.TrySetResult();
@@ -85,7 +96,7 @@ public sealed class PlaybackSessionTests : PlaybackSessionTestBase
         Assert.Empty(session.Segments);
 
         release.SetResult();
-        await announced.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await announced.Task.WaitAsync(Wait.DefaultTimeout);
         Assert.Equal([new SkipSegment(SegmentKind.Intro, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(100))], session.Segments);
     }
 
@@ -303,7 +314,7 @@ public sealed class PlaybackSessionTests : PlaybackSessionTestBase
             skipped.Add(s);
             resolved.TrySetResult();
         };
-        await session.StartAsync(Request(Episode()), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        await session.StartAsync(Request(Episode()), CancellationToken.None).WaitAsync(Wait.DefaultTimeout);
         session.Changed += () =>
         {
             if (session.ActiveSegment is not null) resolved.TrySetResult();
@@ -312,7 +323,7 @@ public sealed class PlaybackSessionTests : PlaybackSessionTestBase
         session.Seek(TimeSpan.FromSeconds(30));
         At(TimeSpan.FromSeconds(30));
         release.SetResult();
-        await resolved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await resolved.Task.WaitAsync(Wait.DefaultTimeout);
         At(TimeSpan.FromSeconds(31));
 
         Assert.Empty(skipped);

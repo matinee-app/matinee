@@ -974,7 +974,7 @@ public sealed class AppServices
 
     private async Task RevokeAsync(ServerAccount account, JellyfinSession session)
     {
-        using var timeout = new CancellationTokenSource(RevokeTimeout);
+        using var timeout = new CancellationTokenSource(RevokeTimeout, Time);
         try
         {
             await new JellyfinAuthenticator(Api, ClientFor(account.DeviceId)).LogoutAsync(session, timeout.Token);

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using Matinee.App.Features.Login;
 using Matinee.App.Features.Profiles;
@@ -7,6 +6,7 @@ using Matinee.App.Navigation;
 using Matinee.Core.Account;
 using Matinee.Jellyfin;
 using Matinee.Jellyfin.Tests;
+using Microsoft.Extensions.Time.Testing;
 using SkiaSharp;
 
 namespace Matinee.App.Tests;
@@ -15,6 +15,7 @@ namespace Matinee.App.Tests;
 public sealed class ProfilesTests : IDisposable
 {
     private readonly TempDir _dir = new();
+    private readonly FakeTimeProvider _time = new(T0.AddDays(1));
 
     public void Dispose() => _dir.Dispose();
 
@@ -25,7 +26,7 @@ public sealed class ProfilesTests : IDisposable
     private string FilePath => Path.Combine(_dir.Path, "profiles.json");
 
     private AppServices Create(ISecretStore secrets, HttpMessageHandler http) =>
-        AppServices.Create(new AppEnvironment(_dir.Path, secrets, http, http, TimeProvider.System));
+        AppServices.Create(new AppEnvironment(_dir.Path, secrets, http, http, _time));
 
     private Task<string> SeedProfileAsync(string name, string color = "teal") =>
         new ProfileStore(_dir.Path).CreateProfileAsync(name, color, CancellationToken.None);
@@ -318,9 +319,9 @@ public sealed class ProfilesTests : IDisposable
         var (mate, jill, alex, _) = await SeedTwoProfilesAsync(secrets);
         var services = Create(secrets, new StubHttpHandler());
         await services.ProfileService.SwitchToAsync(mate);
-        var grids = services.SignedInState!.Grids;
-        grids.BeforeQueryWrite = () => Thread.Sleep(500);
-        _ = grids.SaveQuery("lib-1", Core.LibraryQuery.Default with { Descending = true });
+        using var held = new HeldGridWrite(services);
+        _ = services.SignedInState!.Grids.SaveQuery("lib-1", Core.LibraryQuery.Default with { Descending = true });
+        await held.Started;
 
         await services.ProfileService.SwitchToAsync(jill);
 
@@ -513,13 +514,15 @@ public sealed class ProfilesTests : IDisposable
         var secrets = new InMemorySecretStore();
         var (mate, jill, _, bob) = await SeedTwoProfilesAsync(secrets);
         await SeedAccountAsync(secrets, jill, ServerA, "user-4", "dora", "tok-dora", T0.AddHours(2));
-        var services = Create(secrets, new SilentHandler());
+        var http = new SilentHandler();
+        var services = Create(secrets, http);
         await services.ProfileService.SwitchToAsync(mate);
 
-        var watch = Stopwatch.StartNew();
-        await services.ProfileService.RemoveAsync(jill);
+        var remove = services.ProfileService.RemoveAsync(jill);
+        await Wait.Until(() => http.Requests == 2, "both accounts' sign-outs to ask their servers at once");
+        _time.Advance(TimeSpan.FromSeconds(3)); // one limit for all of them
+        await remove;
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
         Assert.Null(secrets.ReadToken(bob.SignInId));
         Assert.Equal([mate], services.Profiles.Load().Profiles.Select(p => p.Id));
     }
@@ -622,12 +625,4 @@ public sealed class ProfilesTests : IDisposable
         }
     }
 
-    private sealed class SilentHandler : HttpMessageHandler
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            await Task.Delay(Timeout.Infinite, cancellationToken);
-            throw new OperationCanceledException(cancellationToken);
-        }
-    }
 }

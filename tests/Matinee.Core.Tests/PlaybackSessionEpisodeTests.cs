@@ -91,7 +91,7 @@ public sealed class PlaybackSessionEpisodeTests : PlaybackSessionTestBase
             if (session.Episodes.Count == 1) applied.TrySetResult();
         };
         hold.SetResult();
-        await applied.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await applied.Task.WaitAsync(Wait.DefaultTimeout);
         Assert.Equal([E1], session.Episodes);
     }
 
@@ -101,7 +101,7 @@ public sealed class PlaybackSessionEpisodeTests : PlaybackSessionTestBase
         // Runs posts inline, and signals once the held fetch has posted its (stale) result.
         var armed = false;
         var stalePosted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var session = new PlaybackSession(Player, Server, Planner(), Memory, () => Settings, Time, a =>
+        var session = Session(a =>
         {
             a();
             if (armed) stalePosted.TrySetResult();
@@ -115,7 +115,7 @@ public sealed class PlaybackSessionEpisodeTests : PlaybackSessionTestBase
         Server.Episodes = _ => [E1]; // what the held, older fetch now returns
         armed = true;
         hold.SetResult();
-        await stalePosted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await stalePosted.Task.WaitAsync(Wait.DefaultTimeout);
 
         Assert.Equal([E2, E3], session.Episodes);
     }
@@ -138,7 +138,7 @@ public sealed class PlaybackSessionEpisodeTests : PlaybackSessionTestBase
     {
         // Like segments, the list lands through the session's post, not on whatever thread the fetch finished on.
         var posted = new Queue<Action>();
-        var session = new PlaybackSession(Player, Server, Planner(), Memory, () => Settings, Time, posted.Enqueue);
+        var session = Session(posted.Enqueue);
         var changes = 0;
         session.Changed += () => changes++;
 
@@ -479,7 +479,7 @@ public sealed class PlaybackSessionEpisodeTests : PlaybackSessionTestBase
     public async Task QueuedCountdownTickAfterPlayNowDoesNothing()
     {
         var queued = new List<Action>();
-        var session = new PlaybackSession(Player, Server, Planner(), Memory, () => Settings, Time, queued.Add);
+        var session = Session(queued.Add);
         await session.StartAsync(Request(E1), CancellationToken.None);
         await EndOfFile(session);
 

@@ -5,6 +5,7 @@ using Matinee.App.Navigation;
 using Matinee.Core.Account;
 using Matinee.Jellyfin;
 using Matinee.Jellyfin.Tests;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Matinee.App.Tests;
 
@@ -12,6 +13,7 @@ namespace Matinee.App.Tests;
 public sealed class AccountsTests : IDisposable
 {
     private readonly TempDir _dir = new();
+    private readonly FakeTimeProvider _time = new(T0.AddDays(1));
 
     public void Dispose() => _dir.Dispose();
 
@@ -23,7 +25,7 @@ public sealed class AccountsTests : IDisposable
     private static readonly DateTimeOffset T0 = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
     private AppServices Create(ISecretStore secrets, HttpMessageHandler http) =>
-        AppServices.Create(new AppEnvironment(_dir.Path, secrets, http, http, TimeProvider.System));
+        AppServices.Create(new AppEnvironment(_dir.Path, secrets, http, http, _time));
 
     /// <summary>Commits a sign-in as an earlier run would have (used at <paramref name="usedAt"/>), with its token when
     /// one is given. The last one seeded is the profile's last account.</summary>
@@ -118,9 +120,9 @@ public sealed class AccountsTests : IDisposable
         var secrets = new InMemorySecretStore();
         var (alex, bob) = await SeedTwoAsync(secrets);
         var services = Create(secrets, new StubHttpHandler());
-        var grids = services.SignedInState!.Grids;
-        grids.BeforeQueryWrite = () => Thread.Sleep(500); // the write is still queued when the switch starts
-        _ = grids.SaveQuery("lib-1", Core.LibraryQuery.Default with { Descending = true });
+        using var held = new HeldGridWrite(services);
+        _ = services.SignedInState!.Grids.SaveQuery("lib-1", Core.LibraryQuery.Default with { Descending = true });
+        await held.Started;
 
         await services.Accounts.SwitchToAsync(alex.Id);
 
@@ -338,10 +340,14 @@ public sealed class AccountsTests : IDisposable
     {
         var secrets = new InMemorySecretStore();
         var (alex, bob) = await SeedTwoAsync(secrets);
-        var services = Create(secrets, new SilentHandler());
+        var http = new SilentHandler();
+        var services = Create(secrets, http);
         var shell = services.Root.Current;
 
-        await services.Accounts.SignOutAsync(alex.Id);
+        var signOut = services.Accounts.SignOutAsync(alex.Id);
+        await Wait.Until(() => http.Requests == 1, "the sign-out to ask the server");
+        _time.Advance(TimeSpan.FromSeconds(3));
+        await signOut;
 
         Assert.Null(secrets.ReadToken(alex.SignInId));
         Assert.Equal("tok-bob", secrets.ReadToken(bob.SignInId));
@@ -405,7 +411,7 @@ public sealed class AccountsTests : IDisposable
         Assert.True(login.CanCancel);
 
         login.CancelCommand.Execute(null);
-        await Wait.Until(() => services.Root.Screen == RootScreen.Shell, "the switch");
+        await Wait.Until(() => services.Root.Screen == RootScreen.Shell && !services.Accounts.IsBusy, "the switch");
 
         Assert.Equal(alex.Id, services.Account?.Id);
     }
@@ -441,7 +447,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(ServerA, login.ServerAddress);
         Assert.True(login.CanCancel); // back to bob, still signed in
         login.CancelCommand.Execute(null);
-        await Wait.Until(() => services.Root.Screen == RootScreen.Shell, "the switch back");
+        await Wait.Until(() => services.Root.Screen == RootScreen.Shell && !services.Accounts.IsBusy, "the switch back");
         Assert.Equal(bob.Id, services.Account?.Id);
     }
 
@@ -588,15 +594,6 @@ public sealed class AccountsTests : IDisposable
     }
 
     /// <summary>A server that never answers: every request waits until it is cancelled.</summary>
-    private sealed class SilentHandler : HttpMessageHandler
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            await Task.Delay(Timeout.Infinite, cancellationToken);
-            throw new OperationCanceledException(cancellationToken);
-        }
-    }
-
     // Signed-out accounts: listing, signing back in, removing for good
 
     private string ProfilesFile => Path.Combine(_dir.Path, "profiles.json");

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Matinee.Core;
 using Matinee.Core.Playback;
 using Matinee.Mpv.Tests.Support;
@@ -24,6 +23,47 @@ public sealed class MpvPlayerTests : IDisposable
 
     private static MpvPlayer CreatePlayer() =>
         MpvPlayer.Create(new NullVideoSurface(), new PlayerOptions(true, 1.0, 64, NullAudio: true), a => a());
+
+    /// <summary>Holds a player's event thread in the post of a state change, outside mpv_wait_event, so mpv's events queue
+    /// up. A trailing post from the throttle's timer still runs inline: no thread-pool thread ever blocks here.</summary>
+    private sealed class HeldEvents : IDisposable
+    {
+        private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ManualResetEventSlim _released = new();
+        private bool _armed;
+
+        public MpvPlayer CreatePlayer(TimeSpan? joinTimeout = null)
+        {
+            var options = new PlayerOptions(true, 1.0, 64, NullAudio: true);
+            return joinTimeout is { } limit
+                ? MpvPlayer.Create(new NullVideoSurface(), options, Post, limit)
+                : MpvPlayer.Create(new NullVideoSurface(), options, Post);
+        }
+
+        private void Post(Action action)
+        {
+            if (Volatile.Read(ref _armed) && Thread.CurrentThread.Name == "mpv events")
+            {
+                _entered.TrySetResult();
+                _released.Wait();
+            }
+            action();
+        }
+
+        /// <summary>Changes the speed (which needs no file), and returns once the event thread is held in a post.</summary>
+        public async Task HoldAsync(MpvPlayer player)
+        {
+            Volatile.Write(ref _armed, true);
+            player.SetSpeed(1.25);
+            await _entered.Task.WaitAsync(Timeout);
+        }
+
+        public void Dispose()
+        {
+            Volatile.Write(ref _armed, false);
+            _released.Set();
+        }
+    }
 
     private PlayerMedia Media(TimeSpan start = default, bool withSubtitle = false, Uri? stream = null)
     {
@@ -122,9 +162,10 @@ public sealed class MpvPlayerTests : IDisposable
 
         player.SetVolume(150);
         await Wait.Until(() => player.State.Volume == 150, "volume 150");
+        player.SetVolume(40);
+        await Wait.Until(() => player.State.Volume == 40, "volume 40");
         player.SetVolume(400);
-        await Task.Delay(200);
-        Assert.Equal(150, player.State.Volume);
+        await Wait.Until(() => player.State.Volume == 150, "volume 400 held at 150");
     }
 
     [Fact]
@@ -138,7 +179,7 @@ public sealed class MpvPlayerTests : IDisposable
 
         await player.LoadAsync(Media(TimeSpan.FromSeconds(1)), CancellationToken.None).WaitAsync(Timeout);
 
-        await Task.Delay(200);
+        Assert.Equal(1.5, player.Handle.GetDouble("speed"));
         Assert.Equal(1.5, player.State.Speed);
     }
 
@@ -177,9 +218,10 @@ public sealed class MpvPlayerTests : IDisposable
 
         player.SetSpeed(2);
         await Wait.Until(() => player.State.Speed == 2, "speed 2");
+        player.SetSpeed(1);
+        await Wait.Until(() => player.State.Speed == 1, "speed 1");
         player.SetSpeed(4);
-        await Task.Delay(200);
-        Assert.Equal(2, player.State.Speed);
+        await Wait.Until(() => player.State.Speed == 2, "speed 4 held at 2");
     }
 
     [Fact]
@@ -191,7 +233,10 @@ public sealed class MpvPlayerTests : IDisposable
         await player.LoadAsync(Media(TimeSpan.FromSeconds(5)), CancellationToken.None).WaitAsync(Timeout);
 
         await Wait.Until(() => Volatile.Read(ref ended) > 0, "Ended");
-        await Task.Delay(300);
+        // mpv reports changed properties in the order they were observed, the speed after the end of file: once this
+        // speed has arrived, so has everything the end brought.
+        player.SetSpeed(1.5);
+        await Wait.Until(() => player.State.Speed == 1.5, "speed 1.5");
         Assert.Equal(1, Volatile.Read(ref ended));
     }
 
@@ -218,14 +263,17 @@ public sealed class MpvPlayerTests : IDisposable
     [Fact]
     public async Task NewLoadResetsPositionAndDuration()
     {
-        await using var player = CreatePlayer();
+        using var held = new HeldEvents();
+        await using var player = held.CreatePlayer();
         await player.LoadAsync(Media(TimeSpan.FromSeconds(3)), CancellationToken.None).WaitAsync(Timeout);
         await Wait.Until(() => player.State.Duration is not null && player.State.Position >= TimeSpan.FromSeconds(3), "first file");
+        await held.HoldAsync(player); // else the new file's own duration can arrive before it's checked
 
         var second = player.LoadAsync(Media(TimeSpan.FromSeconds(1)), CancellationToken.None);
 
         Assert.Null(player.State.Duration);
         Assert.Equal(TimeSpan.FromSeconds(1), player.State.Position);
+        held.Dispose();
         await second.WaitAsync(Timeout);
     }
 
@@ -238,13 +286,12 @@ public sealed class MpvPlayerTests : IDisposable
         await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
         player.SetPaused(true);
         await Wait.Until(() => last is { IsPaused: true }, "paused");
-        await Task.Delay(400);
 
         player.Seek(TimeSpan.FromSeconds(2));
-        await Task.Delay(50);
+        await Wait.Until(() => last!.Position.TotalSeconds is >= 1.8 and <= 2.2, "the first seek's position");
         player.Seek(TimeSpan.FromSeconds(4));
 
-        // The second seek lands within the throttle's interval of the first: only its trailing post brings 4 s.
+        // The first position was posted just now, so this one lands within the throttle's interval: its trailing post brings it.
         await Wait.Until(() => last!.Position.TotalSeconds is >= 3.8 and <= 4.2, "the last seek's position");
     }
 
@@ -275,14 +322,16 @@ public sealed class MpvPlayerTests : IDisposable
     }
 
     [Fact]
-    public async Task DisposeIsIdempotentAndQuick()
+    public async Task DisposeStopsTheEventThreadAndIsIdempotent()
     {
-        var player = CreatePlayer();
+        // No join timeout: the dispose only ends if the event thread does.
+        var player = MpvPlayer.Create(new NullVideoSurface(), new PlayerOptions(true, 1.0, 64, NullAudio: true), a => a(),
+            joinTimeout: System.Threading.Timeout.InfiniteTimeSpan);
         await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
-        var sw = Stopwatch.StartNew();
+
+        await player.DisposeAsync().AsTask().WaitAsync(Timeout);
+        Assert.True(player.Destroyed);
         await player.DisposeAsync();
-        await player.DisposeAsync();
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(2), $"took {sw.Elapsed}");
     }
 
     [Fact]
@@ -320,32 +369,15 @@ public sealed class MpvPlayerTests : IDisposable
     [Fact]
     public async Task DisposeWaitsForTheEventThreadBeforeDestroying()
     {
-        var armed = false;
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var gate = new ManualResetEventSlim();
-        var player = MpvPlayer.Create(new NullVideoSurface(), new PlayerOptions(true, 1.0, 64, NullAudio: true), action =>
-        {
-            // Only the event thread is held (outside mpv_wait_event); a trailing post from the throttle's timer runs
-            // inline, so no thread-pool timer thread ever blocks here.
-            if (Volatile.Read(ref armed) && Thread.CurrentThread.Name == "mpv events")
-            {
-                entered.TrySetResult();
-                gate.Wait();
-            }
-            action();
-        }, joinTimeout: TimeSpan.FromMilliseconds(200));
+        using var held = new HeldEvents();
+        var player = held.CreatePlayer(joinTimeout: TimeSpan.FromMilliseconds(200));
         await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
-        Volatile.Write(ref armed, true);
-        player.SetPaused(true);
-        await entered.Task.WaitAsync(Timeout);
+        await held.HoldAsync(player);
 
-        var sw = Stopwatch.StartNew();
-        await player.DisposeAsync().AsTask().WaitAsync(Timeout);
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(1), $"took {sw.Elapsed}");
+        await player.DisposeAsync().AsTask().WaitAsync(Timeout); // returns while the event thread is still held
         Assert.False(player.Destroyed);
 
-        Volatile.Write(ref armed, false);
-        gate.Set();
+        held.Dispose();
         await Wait.Until(() => player.Destroyed, "destroyed after the event thread stopped");
     }
 
@@ -354,54 +386,39 @@ public sealed class MpvPlayerTests : IDisposable
     [Fact]
     public async Task ALateEventOfAReplacedFileDoesNotFinishTheNextLoad()
     {
-        var armed = false;
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var gate = new ManualResetEventSlim();
-        await using var player = MpvPlayer.Create(new NullVideoSurface(), new PlayerOptions(true, 1.0, 64, NullAudio: true), action =>
-        {
-            // Holds the event thread, so mpv's events queue up.
-            if (Volatile.Read(ref armed) && Thread.CurrentThread.Name == "mpv events")
-            {
-                entered.TrySetResult();
-                gate.Wait();
-            }
-            action();
-        });
-        try
-        {
-            await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
-            Volatile.Write(ref armed, true);
-            player.SetPaused(true);
-            await entered.Task.WaitAsync(Timeout);
+        using var held = new HeldEvents();
+        await using var player = held.CreatePlayer();
+        await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
+        await held.HoldAsync(player);
 
-            var first = player.LoadAsync(Media(TimeSpan.FromSeconds(3)), CancellationToken.None);
-            await Wait.Until(() => player.Handle.GetDouble("time-pos") >= 2.5, "mpv to load the first file");
-            var second = player.LoadAsync(Media(stream: _server.Url("/Videos/missing")), CancellationToken.None);
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(Timeout));
-            Volatile.Write(ref armed, false);
-            gate.Set();
+        var first = player.LoadAsync(Media(TimeSpan.FromSeconds(3)), CancellationToken.None);
+        await Wait.Until(() => player.Handle.GetDouble("time-pos") >= 2.5, "mpv to load the first file");
+        var second = player.LoadAsync(Media(stream: _server.Url("/Videos/missing")), CancellationToken.None);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(Timeout));
+        held.Dispose();
 
-            await Assert.ThrowsAsync<PlayerException>(() => second.WaitAsync(Timeout));
-        }
-        finally
-        {
-            Volatile.Write(ref armed, false);
-            gate.Set();
-        }
+        await Assert.ThrowsAsync<PlayerException>(() => second.WaitAsync(Timeout));
     }
 
     [Fact]
     public async Task JoinTimeoutIsPerPlayer()
     {
-        var shortened = MpvPlayer.Create(new NullVideoSurface(), new PlayerOptions(true, 1.0, 64, NullAudio: true), a => a(),
-            joinTimeout: TimeSpan.FromMilliseconds(200));
-        var regular = MpvPlayer.Create(new NullVideoSurface(), new PlayerOptions(true, 1.0, 64, NullAudio: true), a => a());
+        using var heldShort = new HeldEvents();
+        using var heldEndless = new HeldEvents();
+        var shortened = heldShort.CreatePlayer(joinTimeout: TimeSpan.FromMilliseconds(200));
+        var endless = heldEndless.CreatePlayer(joinTimeout: System.Threading.Timeout.InfiniteTimeSpan);
+        await heldShort.HoldAsync(shortened);
+        await heldEndless.HoldAsync(endless);
 
-        await shortened.DisposeAsync().AsTask().WaitAsync(Timeout);
-        await regular.DisposeAsync().AsTask().WaitAsync(Timeout);
+        var endlessDispose = endless.DisposeAsync().AsTask();
+        await shortened.DisposeAsync().AsTask().WaitAsync(Timeout); // gives up on its held event thread
+        Assert.False(endlessDispose.IsCompleted); // the other still waits for its own
 
-        Assert.True(shortened.Destroyed);
-        Assert.True(regular.Destroyed);
+        heldShort.Dispose();
+        heldEndless.Dispose();
+        await endlessDispose.WaitAsync(Timeout);
+        Assert.True(endless.Destroyed);
+        await Wait.Until(() => shortened.Destroyed, "destroyed after the event thread stopped");
     }
 
     [Fact]
