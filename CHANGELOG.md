@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.22.0](https://github.com/mtfarkas/matinee/compare/v0.21.0...v0.22.0) (2026-12-21)
+
+
+### Features
+
+* **app:** drag rows with a ghost and sliding neighbours ([#132](https://github.com/mtfarkas/matinee/issues/132)) ([84e2a5e](https://github.com/mtfarkas/matinee/commit/84e2a5e7eba569c6b0adc9425df47f36f58290e0))
+* **playlists:** remove, reorder, rename and delete ([#130](https://github.com/mtfarkas/matinee/issues/130)) ([08796e9](https://github.com/mtfarkas/matinee/commit/08796e98d380b7964d82ff591659e801b3209eb6))
+
 ## [0.21.0](https://github.com/mtfarkas/matinee/compare/v0.20.0...v0.21.0) (2026-12-20)
 
 
