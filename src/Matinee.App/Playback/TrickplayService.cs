@@ -19,7 +19,8 @@ public interface IFrameSource : IAsyncDisposable
 /// and never replaced, so hovering anywhere in a slot always shows the same picture. Saved thumbnails come from the
 /// store first; the source is opened at once only if some are missing. Then, one grab at a time: the slot under the
 /// pointer and its neighbours (unless playback is stalled), the background fill in halving order while playback has
-/// room (<see cref="PreviewGate"/>), and one retry of each slot that failed. Only a failed open turns previews off.
+/// room (<see cref="PreviewGate"/>), and one retry of each slot that failed. Once nothing is left to make the source is
+/// closed: the hidden mpv holds a lot of memory. Only a failed open turns previews off.
 /// </summary>
 public sealed class TrickplayService : IAsyncDisposable
 {
@@ -114,7 +115,7 @@ public sealed class TrickplayService : IAsyncDisposable
                 return;
             }
 
-            while (true)
+            while (!_table.IsFinished)
             {
                 ct.ThrowIfCancellationRequested();
                 var state = _player.State;
@@ -140,6 +141,7 @@ public sealed class TrickplayService : IAsyncDisposable
                 _table.Completed(slot, succeeded: true);
                 Post(() => SlotReady?.Invoke(slot));
             }
+            await _source.DisposeAsync().ConfigureAwait(false); // DisposeAsync does it again, which is harmless
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

@@ -163,6 +163,47 @@ public sealed class TrickplayServiceTests : IAsyncDisposable
         Assert.Equal(Episode.Count, _source.Requests.Count);
     }
 
+    /// <summary>The hidden mpv holds hundreds of MB on a 4K file, so it mustn't stay for the rest of the video.</summary>
+    [Fact]
+    public async Task ClosesTheSourceOnceEverySlotIsMade()
+    {
+        _source.Auto = true;
+        _player.Emit(Healthy);
+        var service = Start();
+
+        await Wait.Until(() => _source.Disposed, "the source to close");
+        Assert.Equal(Episode.Count, _ready.Count);
+        service.Hover(At(10)); // still served, from memory
+        Assert.Equal([10, 0], service.ImageFor(10));
+        Assert.Equal(Episode.Count, _source.Requests.Count);
+    }
+
+    [Fact]
+    public async Task ClosesTheSourceWhenTheSlotsLeftHaveFailedForGood()
+    {
+        _source.Auto = true;
+        _source.Fails = at => at == At(10);
+        _player.Emit(Healthy);
+        Start();
+
+        await Wait.Until(() => _source.Disposed, "the source to close");
+        Assert.Equal(Episode.Count - 1, _ready.Count);
+        Assert.Equal(2, _source.Requests.Count(at => at == At(10))); // its retry came first
+    }
+
+    [Fact]
+    public async Task KeepsTheSourceWhileSlotsAreMissing()
+    {
+        _source.Auto = true;
+        _player.Emit(LowBuffer); // no fill: only what's hovered
+        var service = Start();
+        service.Hover(At(10));
+
+        await Wait.Until(() => _ready.Count == 3, "the hovered slot and its neighbours");
+        await Settle();
+        Assert.False(_source.Disposed);
+    }
+
     [Fact]
     public async Task FillWaitsWhileTheBufferIsLow()
     {

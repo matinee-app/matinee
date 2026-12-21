@@ -39,6 +39,15 @@ public sealed class MpvFrameGrabberTests : IDisposable
         Assert.NotEqual(Hash(a), Hash(b));
     }
 
+    /// <summary>Each decoder thread keeps frames of its own: one per core held some 700 MB on a 4K 10-bit file.</summary>
+    [Fact]
+    public async Task DecodesWithTwoThreads()
+    {
+        await using var grabber = MpvFrameGrabber.Create();
+
+        Assert.Equal(2, grabber.Handle.GetInt64("vd-lavc-threads"));
+    }
+
     [Fact]
     public async Task EachGrabDrawsItsOwnPosition()
     {

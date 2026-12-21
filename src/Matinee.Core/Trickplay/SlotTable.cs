@@ -15,7 +15,7 @@ public sealed class SlotTable
     private readonly List<int> _hover = [];
     private readonly Func<int, int, bool>? _neighbour;
     private int _fillCursor;
-    private int _ready;
+    private int _ready, _failedForGood;
 
     /// <param name="neighbour">Whether a hover on the first slot also queues the second, one of its neighbours (the
     /// server's tiles: only one on the same sheet, so a hover at a sheet's edge doesn't fetch and decode the next
@@ -31,6 +31,12 @@ public sealed class SlotTable
     public int MissingCount
     {
         get { lock (_gate) return _states.Length - _ready; }
+    }
+
+    /// <summary>Nothing is left to make: every slot is ready or has failed for good.</summary>
+    public bool IsFinished
+    {
+        get { lock (_gate) return _ready + _failedForGood == _states.Length; }
     }
 
     /// <summary>A thumbnail that already exists (loaded from disk).</summary>
@@ -95,7 +101,12 @@ public sealed class SlotTable
         {
             if (!InRange(index)) return;
             if (succeeded) SetReady(index);
-            else _states[index] = _failedBefore.Add(index) ? State.FailedOnce : State.FailedForGood;
+            else if (_failedBefore.Add(index)) _states[index] = State.FailedOnce;
+            else
+            {
+                _states[index] = State.FailedForGood;
+                _failedForGood++;
+            }
         }
     }
 

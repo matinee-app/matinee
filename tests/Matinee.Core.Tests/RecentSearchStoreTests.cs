@@ -8,22 +8,33 @@ public sealed class RecentSearchStoreTests : IDisposable
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "matinee-tests", Guid.NewGuid().ToString("N"));
     private string FilePath => Path.Combine(_dir, "recent-searches.json");
 
+    private readonly List<RecentSearchStore> _stores = [];
+
+    /// <summary>The stores write in the background: every write ends before the folder goes.</summary>
     public void Dispose()
     {
+        foreach (var store in _stores) store.Flush(Timeout.InfiniteTimeSpan);
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
         if (File.Exists(_dir)) File.Delete(_dir);
+    }
+
+    private RecentSearchStore Open()
+    {
+        var store = new RecentSearchStore(_dir);
+        _stores.Add(store);
+        return store;
     }
 
     private RecentSearchStore Reopen(RecentSearchStore store)
     {
         Assert.True(store.Flush(Wait));
-        return new RecentSearchStore(_dir);
+        return Open();
     }
 
     [Fact]
     public void AddPutsNewestFirst()
     {
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
         store.Add("a1");
 
         Assert.Equal(["b2", "a1"], store.Add("b2"));
@@ -33,7 +44,7 @@ public sealed class RecentSearchStoreTests : IDisposable
     [Fact]
     public void AddTrimsAndMovesDuplicateToTop()
     {
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
         store.Add("Dune");
         store.Add("Alien");
 
@@ -43,7 +54,7 @@ public sealed class RecentSearchStoreTests : IDisposable
     [Fact]
     public void KeepsFive()
     {
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
         for (var i = 1; i <= 6; i++) store.Add($"q{i}");
 
         Assert.Equal(["q6", "q5", "q4", "q3", "q2"], store.Load());
@@ -53,7 +64,7 @@ public sealed class RecentSearchStoreTests : IDisposable
     [Fact]
     public void RemoveIsCaseInsensitive()
     {
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
         store.Add("Dune");
         store.Add("Alien");
 
@@ -64,7 +75,7 @@ public sealed class RecentSearchStoreTests : IDisposable
     [Fact]
     public void ClearEmptiesAndPersists()
     {
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
         store.Add("Dune");
 
         Assert.Empty(store.Clear());
@@ -76,7 +87,7 @@ public sealed class RecentSearchStoreTests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(FilePath, "{nope");
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
 
         Assert.Empty(store.Load());
         Assert.Equal(["x"], store.Add("x"));
@@ -89,7 +100,7 @@ public sealed class RecentSearchStoreTests : IDisposable
         Directory.CreateDirectory(_dir);
         File.WriteAllText(FilePath, """["a",null,"  ","b","c","d","e","f","g"]""");
 
-        Assert.Equal(["a", "b", "c", "d", "e"], new RecentSearchStore(_dir).Load());
+        Assert.Equal(["a", "b", "c", "d", "e"], Open().Load());
     }
 
     [Fact]
@@ -97,7 +108,7 @@ public sealed class RecentSearchStoreTests : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_dir)!);
         File.WriteAllText(_dir, "a file where the folder should be");
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
 
         Assert.Equal(["x"], store.Add("x"));
         Assert.True(store.Flush(Wait));
@@ -107,7 +118,7 @@ public sealed class RecentSearchStoreTests : IDisposable
     [Fact]
     public void AddIgnoresBlank()
     {
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
 
         Assert.Empty(store.Add("  "));
         Assert.True(store.Flush(Wait));
@@ -117,7 +128,7 @@ public sealed class RecentSearchStoreTests : IDisposable
     [Fact]
     public void RemoveNullChangesNothing()
     {
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
         store.Add("Dune");
 
         Assert.Equal(["Dune"], store.Remove(null));
@@ -129,7 +140,7 @@ public sealed class RecentSearchStoreTests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(FilePath, """["Dune"]""");
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
         var written = File.GetLastWriteTimeUtc(FilePath);
         File.SetLastWriteTimeUtc(FilePath, written.AddDays(-1));
 
@@ -143,7 +154,7 @@ public sealed class RecentSearchStoreTests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(FilePath, """["Dune"]""");
-        var store = new RecentSearchStore(_dir);
+        var store = Open();
 
         await store.PreloadAsync();
         File.Delete(FilePath);
