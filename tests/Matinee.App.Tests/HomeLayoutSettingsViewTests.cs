@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Matinee.App.Controls;
 using Matinee.App.Features.Settings;
 using Matinee.Core;
 
@@ -19,7 +20,7 @@ public sealed class HomeLayoutSettingsViewTests : IDisposable
 
     public void Dispose() => _f.Dispose();
 
-    private async Task<(Window, SettingsViewModel, ItemsControl)> Shown()
+    private async Task<(Window, SettingsViewModel, ReorderList)> Shown()
     {
         _f.Server.Libraries = [new MediaLibrary("m", "Movies", LibraryKind.Movies)];
         var page = new SettingsViewModel(_f.Context) { Category = SettingsCategory.Home };
@@ -27,7 +28,7 @@ public sealed class HomeLayoutSettingsViewTests : IDisposable
         var window = new Window { Width = 1100, Height = 900, Content = new SettingsView { DataContext = page } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        var list = window.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "HomeRowsList");
+        var list = window.GetVisualDescendants().OfType<ReorderList>().Single(c => c.Name == "HomeRowsList");
         return (window, page, list);
     }
 
@@ -79,18 +80,18 @@ public sealed class HomeLayoutSettingsViewTests : IDisposable
         var (window, page, list) = await Shown();
         var target = list.ContainerFromIndex(2)!; // latest:m
         var lower = target.TranslatePoint(new Point(20, target.Bounds.Height * 0.75), window)!.Value;
-        var data = HomeRowDrag.DataFor(page.HomeLayout.Rows[0]); // next-up
+        var data = list.DataFor(page.HomeLayout.Rows[0]); // next-up
 
         window.DragDrop(lower, RawDragEventType.DragEnter, data, DragDropEffects.Move);
         window.DragDrop(lower, RawDragEventType.DragOver, data, DragDropEffects.Move);
         Dispatcher.UIThread.RunJobs();
-        Assert.True(page.HomeLayout.Rows[3].DropAbove); // the gap after latest:m is the one above favorites:m
+        Assert.Contains(":dropabove", list.ContainerFromIndex(3)!.Classes); // the gap after latest:m is the one above favorites:m
 
         window.DragDrop(lower, RawDragEventType.Drop, data, DragDropEffects.Move);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(["continue-watching", "latest:m", "next-up", "favorites:m"], Ids(page));
-        Assert.All(page.HomeLayout.Rows, r => Assert.False(r.DropAbove || r.DropBelow));
+        Assert.All(list.GetRealizedContainers(), r => Assert.DoesNotContain(":dropabove", r.Classes));
         Assert.Equal(Ids(page), _f.Context.HomeLayout!.Load().Select(c => c.Id));
         window.Close();
     }
@@ -110,7 +111,7 @@ public sealed class HomeLayoutSettingsViewTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(["next-up", "continue-watching", "latest:m", "favorites:m"], Ids(page));
-        Assert.All(page.HomeLayout.Rows, r => Assert.False(r.DropAbove));
+        Assert.All(list.GetRealizedContainers(), r => Assert.DoesNotContain(":dropabove", r.Classes));
         window.Close();
     }
 
