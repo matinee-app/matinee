@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/mtfarkas/matinee/compare/v0.22.0...v0.23.0) (2026-12-21)
+
+
+### Features
+
+* **app:** custom keyboard shortcuts per profile ([#133](https://github.com/mtfarkas/matinee/issues/133)) ([b454e0f](https://github.com/mtfarkas/matinee/commit/b454e0f30fd6baac17b842fd59bb571408582f3a))
+
 ## [0.22.0](https://github.com/mtfarkas/matinee/compare/v0.21.0...v0.22.0) (2026-12-21)
 
 
