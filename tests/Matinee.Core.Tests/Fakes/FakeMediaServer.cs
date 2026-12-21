@@ -93,11 +93,23 @@ public sealed class FakeMediaServer : IMediaServer
     public Func<string, int, byte[]> TrickplayTile { get; set; } = (_, _) => throw new InvalidOperationException("No tile");
     public Task<byte[]> GetTrickplayTileAsync(string itemId, string mediaSourceId, int width, int tileIndex, CancellationToken ct) =>
         Run(nameof(GetTrickplayTileAsync), $"{itemId}, {width}, {tileIndex}", () => TrickplayTile(itemId, tileIndex), ct);
+    /// <summary>A playlist's items; an item's entry id is "entry-" and its id.</summary>
     public Func<string, IReadOnlyList<MediaItem>> PlaylistItems { get; set; } = _ => [];
+    public Func<string, bool> CanEditPlaylist { get; set; } = _ => true;
     public IReadOnlyList<MediaItem> Playlists { get; set; } = [];
     public string CreatedPlaylistId { get; set; } = "new-playlist";
-    public Task<IReadOnlyList<MediaItem>> GetPlaylistItemsAsync(string playlistId, CancellationToken ct) =>
-        Run(nameof(GetPlaylistItemsAsync), playlistId, () => PlaylistItems(playlistId), ct);
+    public Task<IReadOnlyList<PlaylistEntry>> GetPlaylistItemsAsync(string playlistId, CancellationToken ct) =>
+        Run(nameof(GetPlaylistItemsAsync), playlistId,
+            () => (IReadOnlyList<PlaylistEntry>)PlaylistItems(playlistId).Select(i => new PlaylistEntry("entry-" + i.Id, i)).ToList(), ct);
+    public Task RemoveFromPlaylistAsync(string playlistId, string entryId, CancellationToken ct) =>
+        Run(nameof(RemoveFromPlaylistAsync), $"{playlistId}, {entryId}", () => 0, ct);
+    public Task MoveInPlaylistAsync(string playlistId, string entryId, string? afterEntryId, CancellationToken ct) =>
+        Run(nameof(MoveInPlaylistAsync), $"{playlistId}, {entryId}, {afterEntryId ?? "first"}", () => 0, ct);
+    public Task RenamePlaylistAsync(string playlistId, string name, CancellationToken ct) =>
+        Run(nameof(RenamePlaylistAsync), $"{playlistId}, {name}", () => 0, ct);
+    public Task DeletePlaylistAsync(string playlistId, CancellationToken ct) => Run(nameof(DeletePlaylistAsync), playlistId, () => 0, ct);
+    public Task<bool> CanEditPlaylistAsync(string playlistId, CancellationToken ct) =>
+        Run(nameof(CanEditPlaylistAsync), playlistId, () => CanEditPlaylist(playlistId), ct);
     public Task<IReadOnlyList<MediaItem>> GetPlaylistsAsync(CancellationToken ct) => Run(nameof(GetPlaylistsAsync), "", () => Playlists, ct);
     public Task<string> CreatePlaylistAsync(string name, IReadOnlyList<string> itemIds, CancellationToken ct) =>
         Run(nameof(CreatePlaylistAsync), $"{name}, {string.Join('|', itemIds)}", () => CreatedPlaylistId, ct);

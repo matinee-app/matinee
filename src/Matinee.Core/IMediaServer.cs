@@ -35,7 +35,7 @@ public interface IMediaServer
     Task<IReadOnlyList<SkipSegment>> GetSegmentsAsync(string itemId, CancellationToken ct);
     Task<byte[]> GetTrickplayTileAsync(string itemId, string mediaSourceId, int width, int tileIndex, CancellationToken ct);
     /// <summary>A playlist's movies, episodes and videos in the playlist's own order (audio and other items left out).</summary>
-    Task<IReadOnlyList<MediaItem>> GetPlaylistItemsAsync(string playlistId, CancellationToken ct);
+    Task<IReadOnlyList<PlaylistEntry>> GetPlaylistItemsAsync(string playlistId, CancellationToken ct);
     /// <summary>The user's video playlists by name.</summary>
     Task<IReadOnlyList<MediaItem>> GetPlaylistsAsync(CancellationToken ct);
     /// <summary>Creates a video playlist holding <paramref name="itemIds"/>; returns its id.</summary>
@@ -43,6 +43,18 @@ public interface IMediaServer
     /// <summary>Adds <paramref name="itemIds"/> to the end of a playlist. A show, season or collection is sent as is:
     /// the server decides what it stores.</summary>
     Task AddToPlaylistAsync(string playlistId, IReadOnlyList<string> itemIds, CancellationToken ct);
+    /// <summary>Takes an entry (<see cref="PlaylistEntry.Id"/>) out of a playlist; the item itself stays.</summary>
+    Task RemoveFromPlaylistAsync(string playlistId, string entryId, CancellationToken ct);
+    /// <summary>Puts an entry right after <paramref name="afterEntryId"/>, or first when that is null. Relative, because
+    /// a playlist can hold entries <see cref="GetPlaylistItemsAsync"/> leaves out, so places in its list aren't the
+    /// server's. Throws when either entry is no longer there.</summary>
+    Task MoveInPlaylistAsync(string playlistId, string entryId, string? afterEntryId, CancellationToken ct);
+    Task RenamePlaylistAsync(string playlistId, string name, CancellationToken ct);
+    /// <summary>Deletes a playlist, not what's in it. A refusal is an <see cref="HttpRequestException"/> with 403.</summary>
+    Task DeletePlaylistAsync(string playlistId, CancellationToken ct);
+    /// <summary>Whether the user may add to, remove from, reorder and rename a playlist (someone else's shared one may be
+    /// read-only).</summary>
+    Task<bool> CanEditPlaylistAsync(string playlistId, CancellationToken ct);
     Task SetPlayedAsync(string itemId, bool played, CancellationToken ct);
     Task SetFavoriteAsync(string itemId, bool favorite, CancellationToken ct);
     Task ReportPlaybackStartAsync(PlaybackReport report, CancellationToken ct);

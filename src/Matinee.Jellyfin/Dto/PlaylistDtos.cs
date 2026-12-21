@@ -8,3 +8,12 @@ internal sealed class CreatePlaylistResultDto
 {
     public required string Id { get; init; }
 }
+
+/// <summary>The body of <c>POST /Playlists/{id}</c>. Only the name: what isn't sent (items, sharing) stays as it is.</summary>
+internal sealed record RenamePlaylistRequest(string Name);
+
+/// <summary>The reply of <c>GET /Playlists/{id}/Users/{userId}</c>.</summary>
+internal sealed class PlaylistPermissionsDto
+{
+    public bool CanEdit { get; init; }
+}
