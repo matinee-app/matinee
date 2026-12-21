@@ -68,6 +68,9 @@ public sealed partial class RootViewModel(
 
     private Action? _noticeAction;
 
+    /// <summary>The shortcuts in use.</summary>
+    public Shortcuts.ShortcutService Shortcuts { get; init; } = new();
+
     /// <summary>The open confirmation, drawn over everything; null when there is none.</summary>
     [ObservableProperty]
     public partial ConfirmDialogViewModel? Dialog { get; private set; }

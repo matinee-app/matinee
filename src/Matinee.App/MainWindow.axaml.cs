@@ -3,9 +3,11 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Matinee.App.Features.Shell;
 using Matinee.App.Navigation;
 using Matinee.App.Diagnostics;
 using Matinee.App.Platform;
+using Matinee.App.Shortcuts;
 using Matinee.Core.Settings;
 using Avalonia;
 
@@ -14,7 +16,8 @@ namespace Matinee.App;
 /// <summary>
 /// Key handling: while playing, every key goes to the player first (tunnel, so a hidden focused control can't take
 /// Space or the arrows). Otherwise Esc goes back on the bubble route, so an open ComboBox dropdown or flyout consumes
-/// it first; Alt+Left and mouse back stay on the tunnel route.
+/// it first; mouse back and the Back shortcut (Alt+Left) stay on the tunnel route, unless that shortcut was changed to one
+/// a text box may want first.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -126,16 +129,27 @@ public partial class MainWindow : Window
         }
         if (Root?.Player is { } player)
         {
-            // The player's key map covers Alt+Left too (back closes the player), from either window.
-            if (player.HandleKey(e.Key, e.KeyModifiers, e.KeySymbol)) e.Handled = true;
+            // The player has a shortcut of its own for closing it (Alt+Left too), from either window.
+            if (player.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
             return;
         }
-        if (e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Alt && Root?.TryGoBack() == true) e.Handled = true;
+        if (RunShortcut(e, beatsTextEditing: true)) e.Handled = true;
+    }
+
+    /// <summary>The shortcuts outside the player. Handled at the window, so they work with nothing focused too. Those that
+    /// beat text editing run on the way down; the others once the focused control has passed on the key.</summary>
+    private bool RunShortcut(KeyEventArgs e, bool beatsTextEditing)
+    {
+        if (Root is not { Shortcuts: { IsRecording: false } shortcuts } root) return false;
+        var chord = KeyChord.From(e.Key, e.KeyModifiers, e.PhysicalKey);
+        if (chord.BeatsTextEditing != beatsTextEditing || shortcuts.Set.Find(ShortcutGroup.App, chord)?.App is not { } command) return false;
+        return command == AppCommand.Back ? root.TryGoBack() : root.Current is ShellViewModel shell && shell.Run(command);
     }
 
     private void OnKeyDownBubble(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && Root is { Player: null } root && root.TryGoBack()) e.Handled = true;
+        if (e.Handled || Root is not { Player: null, Dialog: null } root) return;
+        if (RunShortcut(e, beatsTextEditing: false) || (e.Key == Key.Escape && !root.Shortcuts.IsRecording && root.TryGoBack())) e.Handled = true;
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)

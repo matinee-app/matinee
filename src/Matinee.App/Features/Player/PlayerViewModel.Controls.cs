@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Matinee.App.Shortcuts;
 using Matinee.App.Features.Details;
 using Matinee.Core;
 
@@ -20,8 +21,21 @@ public sealed partial class PlayerViewModel
     /// <summary>The key map is shown over the video.</summary>
     [ObservableProperty] public partial bool IsKeyHelpOpen { get; set; }
 
-    /// <summary>The key help's rows, from the key map itself.</summary>
-    public IReadOnlyList<PlayerKeyHelp> KeyHelp { get; } = PlayerKeys.Help();
+    /// <summary>The shortcuts in use (the person's, with the keyboard layout's key names).</summary>
+    public ShortcutService Shortcuts { get; }
+
+    /// <summary>The key help's rows, from the shortcuts themselves.</summary>
+    public IReadOnlyList<PlayerKeyHelp> KeyHelp => ShortcutHelp.Rows(Shortcuts);
+
+    public string KeyHelpHint => Shortcuts.Set.KeysOf(ShortcutCatalog.Of(PlayerCommand.ShowKeyHelp)) is [var key, ..]
+        ? $"Press {Shortcuts.Name(key)} or Esc, or click, to close."
+        : "Press Esc, or click, to close.";
+
+    private void OnShortcutsChanged()
+    {
+        OnPropertyChanged(nameof(KeyHelp));
+        OnPropertyChanged(nameof(KeyHelpHint));
+    }
 
     partial void OnIsKeyHelpOpenChanged(bool value)
     {

@@ -11,6 +11,7 @@ using Matinee.App.Images;
 using Matinee.App.Navigation;
 using Matinee.App.Platform.Windows;
 using Matinee.App.Playback;
+using Matinee.App.Shortcuts;
 using Matinee.Core;
 using Matinee.Core.Account;
 using Matinee.Core.Playback;
@@ -24,14 +25,16 @@ using Matinee.App.Updates;
 
 namespace Matinee.App;
 
-/// <summary>What differs between the real app and tests: where data lives, the secret store, the HTTP stack, time.</summary>
+/// <summary>What differs between the real app and tests: where data lives, the secret store, the HTTP stack, time, the
+/// keyboard layout's key names.</summary>
 public sealed record AppEnvironment(
     string DataDirectory,
     ISecretStore Secrets,
     HttpMessageHandler ApiHandler,
     HttpMessageHandler ImageHandler,
     TimeProvider Time,
-    Func<Action<string, Exception>, UpdateService?>? CreateUpdates = null)
+    Func<Action<string, Exception>, UpdateService?>? CreateUpdates = null,
+    IKeyNames? KeyNames = null)
 {
     /// <summary>Set to a folder, Matinee keeps everything there (sign-in, settings, caches, logs) instead of
     /// %LOCALAPPDATA%\Matinee: a throwaway instance next to the real one, such as the screenshot lab's.</summary>
@@ -43,7 +46,7 @@ public sealed record AppEnvironment(
         var data = ResolveDataDirectory(Environment.GetEnvironmentVariable(DataDirectoryVariable),
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         return new AppEnvironment(data, new DpapiSecretStore(data), CreateHandler(), CreateHandler(), TimeProvider.System,
-            log => UpdateServiceFactory.CreateForCurrentUser(data, TimeProvider.System, log));
+            log => UpdateServiceFactory.CreateForCurrentUser(data, TimeProvider.System, log), new WindowsKeyNames());
     }
 
     /// <summary>The <see cref="DataDirectoryVariable"/> folder made full when it's set (blank counts as unset), else
@@ -85,6 +88,7 @@ public sealed class AppServices
 {
     private AppServices(AppEnvironment env)
     {
+        Shortcuts = new ShortcutService(env.KeyNames);
         Environment = env;
         Log = new ErrorLog(Path.Combine(env.DataDirectory, "logs"), env.Time);
         Profiles = new ProfileStore(env.DataDirectory);
@@ -94,7 +98,7 @@ public sealed class AppServices
         Secrets = env.Secrets;
         Api = new HttpClient(env.ApiHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(15) };
         Images = new HttpClient(env.ImageHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
-        Root = new RootViewModel(CreateLogin, CreateShell, env.Time, CreateProfiles);
+        Root = new RootViewModel(CreateLogin, CreateShell, env.Time, CreateProfiles) { Shortcuts = Shortcuts };
         _accounts = new AppAccounts(this);
         Avatars = new AvatarStore(Profiles, (area, e) => Log.Write(area, e));
         _profiles = new AppProfiles(this);
@@ -245,7 +249,7 @@ public sealed class AppServices
             Root.ShowProfiles(new ProfilesRequest(Manage: false, Back: null));
             return;
         }
-        _profileId = snapshot.CurrentProfile?.Id;
+        UseProfile(snapshot.CurrentProfile?.Id);
         var last = snapshot.Current?.Account;
         var start = last is not null && ReadTokenOf(last) is { } token
             ? new StoredSignIn(last, token)
@@ -263,6 +267,15 @@ public sealed class AppServices
     // here rather than read from profiles.json each time, so a failed write of lastProfileId can't send a later sign-in
     // or listing to another profile.
     private string? _profileId;
+
+    /// <summary>The shortcuts of the profile in use.</summary>
+    public ShortcutService Shortcuts { get; }
+
+    private void UseProfile(string? id)
+    {
+        _profileId = id;
+        Shortcuts.Use(id is null ? ShortcutSet.Default : ShortcutSet.From(Settings.Load().Shortcuts));
+    }
 
     /// <summary>The profile in use as <paramref name="snapshot"/> has it; null when there's none.</summary>
     private Profile? CurrentProfileIn(ProfileSnapshot snapshot) =>
@@ -528,7 +541,7 @@ public sealed class AppServices
             }
         }
         UseSession(account, session);
-        if (plan is not null) _profileId = plan.ProfileId;
+        if (plan is not null) UseProfile(plan.ProfileId);
         _accounts.Refresh();
         _profiles.Refresh();
         Root.ShowShell();
@@ -581,7 +594,7 @@ public sealed class AppServices
         var planner = new PlaybackPlanner(server, trackMemory, () => settings.Load().DefaultTracks, () => settings.Load().Versions);
         var player = new PlayerViewModel(request,
             p => new PlaybackSession(p, server, planner, trackMemory, settings.Load, Time),
-            settings, Time)
+            settings, Time, shortcuts: Shortcuts)
         {
             PlayerFactory = CreateMpvPlayer,
             KeepAwake = _keepAwake,
@@ -679,7 +692,8 @@ public sealed class AppServices
             Root.PromptAsync,
             signedIn.HomeLayout,
             Root.ConfirmAsync,
-            Root.ShowNotice));
+            Root.ShowNotice,
+            Shortcuts));
     }
 
     /// <summary>The seek-bar thumbnails Matinee makes, kept between plays (<c>trickplay\</c> in the data directory).</summary>
@@ -825,7 +839,7 @@ public sealed class AppServices
         var snapshot = Profiles.Load();
         if (snapshot.Profiles.FirstOrDefault(p => p.Id == profileId) is not { } profile) return;
         EndSession();
-        _profileId = profileId;
+        UseProfile(profileId);
         try
         {
             await Profiles.SetLastProfileAsync(profileId, CancellationToken.None);

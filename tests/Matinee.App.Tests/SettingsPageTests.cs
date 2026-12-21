@@ -370,10 +370,10 @@ public sealed class SettingsPageTests : IDisposable
     {
         var page = new SettingsViewModel(_f.Context);
 
-        Assert.Equal(["Playback", "Audio & subtitles", "Home", "Accounts", "Player", "Network & storage", "About"],
+        Assert.Equal(["Playback", "Audio & subtitles", "Shortcuts", "Home", "Accounts", "Player", "Network & storage", "About"],
             page.Categories.Select(c => c.Label));
-        Assert.Equal(["Personal settings", null, null, null, "Application settings", null, null], page.Categories.Select(c => c.Heading));
-        Assert.Equal([true, true, true, true, false, false, false], page.Categories.Select(c => c.IsPersonal));
+        Assert.Equal(["Personal settings", null, null, null, null, "Application settings", null, null], page.Categories.Select(c => c.Heading));
+        Assert.Equal([true, true, true, true, true, false, false, false], page.Categories.Select(c => c.IsPersonal));
     }
 
     [Fact]
@@ -386,6 +386,8 @@ public sealed class SettingsPageTests : IDisposable
         Assert.Equal("Shared by everyone on this PC", page.PageNote);
 
         page.Category = SettingsCategory.Accounts;
+        Assert.Equal("Mate's settings", page.PageNote);
+        page.Category = SettingsCategory.Shortcuts;
         Assert.Equal("Mate's settings", page.PageNote);
     }
 
@@ -404,7 +406,7 @@ public sealed class SettingsPageTests : IDisposable
 
         var list = view.GetVisualDescendants().OfType<Avalonia.Controls.ItemsControl>().Single(c => c.Name == "CategoryList");
         var texts = list.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-        Assert.Equal(["Personal settings", "Playback", "Audio & subtitles", "Home", "Accounts", "Application settings", "Player", "Network & storage", "About"], texts);
+        Assert.Equal(["Personal settings", "Playback", "Audio & subtitles", "Shortcuts", "Home", "Accounts", "Application settings", "Player", "Network & storage", "About"], texts);
 
         Avalonia.Controls.Control Page(string name) => view.GetVisualDescendants().OfType<Avalonia.Controls.Control>().Single(c => c.Name == name);
         IEnumerable<string?> TextsOn(string name) => Page(name).GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text);

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Matinee.App.Features.Shell;
 using Matinee.App.Formatting;
 using Matinee.App.Navigation;
+using Matinee.App.Shortcuts;
 using Matinee.Core;
 using Matinee.Core.Segments;
 using Matinee.Core.Settings;
@@ -14,7 +15,7 @@ namespace Matinee.App.Features.Settings;
 
 /// <summary>
 /// Settings, in categories picked from a list beside the page (<see cref="SettingsCategory"/>): playback and skipping
-/// intros, audio and subtitles, network and storage, accounts, About. Each change is saved at once and only that setting is written (<see cref="SettingsStore.UpdateAsync"/>), so a
+/// intros, audio and subtitles, shortcuts, network and storage, accounts, About. Each change is saved at once and only that setting is written (<see cref="SettingsStore.UpdateAsync"/>), so a
 /// value the player saved meanwhile (the volume) survives. The player reads settings when a video starts.
 /// </summary>
 public sealed partial class SettingsViewModel : PageViewModel
@@ -41,6 +42,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         [
             new(SettingsCategory.Playback, "Playback", PersonalHeading, isPersonal: true),
             new(SettingsCategory.AudioAndSubtitles, "Audio & subtitles", null, isPersonal: true),
+            new(SettingsCategory.Shortcuts, "Shortcuts", null, isPersonal: true),
             new(SettingsCategory.Home, "Home", null, isPersonal: true),
             new(SettingsCategory.Accounts, "Accounts", null, isPersonal: true),
             new(SettingsCategory.Player, "Player", ApplicationHeading, isPersonal: false),
@@ -63,6 +65,13 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Settings › Home, for the signed-in account; its rows load the first time the category shows.</summary>
     public HomeLayoutSettings HomeLayout => field ??= new HomeLayoutSettings(context.HomeLayout, _libraries,
         context.ServerName, context.Accounts?.Current?.UserName);
+
+    /// <summary>Settings › Shortcuts.</summary>
+    public ShortcutSettings Shortcuts => _shortcuts ??= new ShortcutSettings(context.Shortcuts ?? new ShortcutService(),
+        (title, message, button) => context.Confirm?.Invoke(title, message, button) ?? Task.FromResult(false),
+        set => Save(s => s with { Shortcuts = set.Changes }));
+
+    private ShortcutSettings? _shortcuts;
 
     private bool _homeLoaded;
 
@@ -94,6 +103,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         foreach (var item in Categories) item.IsSelected = item.Category == value;
         if (_memory is not null) _memory.Category = value;
+        _shortcuts?.Cancel();
         UpdatePageNote();
         LoadHomeIfShown();
     }
@@ -310,6 +320,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     protected override void OnClosed()
     {
         if (_accounts is not null) _accounts.PropertyChanged -= OnAccountsChanged;
+        _shortcuts?.Close();
         CommitKeywords();
     }
 
@@ -376,7 +387,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
 /// <summary>The groups of settings, each its own page: first the personal ones (the profile in use keeps its own), then
 /// the application's (shared by everyone on the PC).</summary>
-public enum SettingsCategory { Playback, AudioAndSubtitles, Home, Accounts, Player, NetworkAndStorage, About }
+public enum SettingsCategory { Playback, AudioAndSubtitles, Shortcuts, Home, Accounts, Player, NetworkAndStorage, About }
 
 /// <summary>One entry in the category list.</summary>
 public sealed partial class SettingsCategoryItem(SettingsCategory category, string label, string? heading, bool isPersonal)

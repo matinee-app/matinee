@@ -36,7 +36,8 @@ public sealed record ShellContext(
     Func<string, string, string, string, Task<string?>>? Prompt = null,
     HomeLayoutStore? HomeLayout = null,
     Func<string, string, string, Task<bool>>? Confirm = null,
-    Action<string, string, Action>? NotifyAction = null);
+    Action<string, string, Action>? NotifyAction = null,
+    Shortcuts.ShortcutService? Shortcuts = null);
 
 /// <summary>A page that talks to the server: 401s go through the session guard, and network failures read
 /// "Can't reach {server}." above Retry.</summary>

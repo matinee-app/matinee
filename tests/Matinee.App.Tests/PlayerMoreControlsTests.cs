@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Features.Player;
+using Matinee.App.Shortcuts;
 using Matinee.Core;
 using Matinee.Core.Playback;
 using Matinee.Core.Settings;
@@ -285,11 +286,11 @@ public sealed class PlayerMoreControlsTests : IDisposable
     {
         var vm = await Started();
         Assert.False(vm.IsKeyHelpOpen);
-        Assert.Equal(PlayerKeys.Help(), vm.KeyHelp);
+        Assert.Contains(new PlayerKeyHelp("?", "Show these keys"), vm.KeyHelp);
 
         vm.HandleKey(Key.OemQuestion, KeyModifiers.Shift);
         Assert.True(vm.IsKeyHelpOpen);
-        vm.HandleKey(Key.OemComma, KeyModifiers.Shift, "?");
+        vm.HandleKey(Key.OemQuestion, KeyModifiers.Shift);
         Assert.False(vm.IsKeyHelpOpen);
 
         vm.ToggleKeyHelpCommand.Execute(null);
@@ -426,7 +427,7 @@ public sealed class PlayerMoreControlsTests : IDisposable
         var card = overlay.GetVisualDescendants().OfType<KeyHelpView>().Single();
         Assert.True(card.IsVisible);
         var rows = card.GetVisualDescendants().OfType<ItemsControl>().Single().ItemsView.Count;
-        Assert.Equal(PlayerKeys.Help().Count, rows);
+        Assert.Equal(vm.KeyHelp.Count, rows);
 
         overlay.MouseDown(new Avalonia.Point(640, 360), MouseButton.Left);
         overlay.MouseUp(new Avalonia.Point(640, 360), MouseButton.Left);

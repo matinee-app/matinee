@@ -51,6 +51,7 @@ public partial class App : Application
             if (OperatingSystem.IsWindows())
             {
                 WatchTheSession(desktop, window, services);
+                WatchTheKeyboardLayout(services);
                 // Held until the process ends: the uninstaller waits while it exists (see Matinee.iss). Only by an
                 // installed copy: a portable one is no business of the uninstaller's.
                 if (IsInstalled(services))
@@ -83,6 +84,17 @@ public partial class App : Application
     private static bool IsInstalled(AppServices services) =>
         (services.Updates?.Kind ?? Matinee.Update.InstallFolder.KindOf(AppContext.BaseDirectory, Path.GetTempPath(),
             new Updates.InnoInstallRecords())) != Matinee.Update.InstallKind.Portable;
+
+    /// <summary>Every window as it opens, the player overlay too: Windows tells the one in front of a new layout.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void WatchTheKeyboardLayout(AppServices services)
+    {
+        if (services.Environment.KeyNames is not Platform.Windows.WindowsKeyNames names) return;
+        Avalonia.Controls.Window.WindowOpenedEvent.AddClassHandler(typeof(Avalonia.Controls.Window), (sender, _) =>
+        {
+            if (sender is Avalonia.Controls.Window window && OperatingSystem.IsWindows()) names.Watch(window, services.Shortcuts);
+        });
+    }
 
     /// <summary>
     /// Setup's close request (Restart Manager, on every top-level window: the main window and the player overlay, which

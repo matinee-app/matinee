@@ -40,7 +40,7 @@ public sealed class PlayerFixture : IDisposable
                 SubtitleTracks = [new SubtitleTrack(3, "eng", "English", false, false, false, null)],
             });
         Shell.Server.Sources = ShellFixture.Source;
-        Root = new RootViewModel(_ => new Login(), () => ShellVm = new ShellViewModel(Shell.Context), TimeProvider.System);
+        Root = new RootViewModel(_ => new Login(), () => ShellVm = new ShellViewModel(Shell.Context), TimeProvider.System) { Shortcuts = Shell.Shortcuts };
         Launcher = new PlayerLauncher(Root, CreatePlayer);
     }
 
@@ -55,7 +55,7 @@ public sealed class PlayerFixture : IDisposable
     public PlayerViewModel CreatePlayer(PlayRequest request)
     {
         var player = new PlayerViewModel(request, p => new PlaybackSession(p, Shell.Server, Shell.Context.Planner, Shell.Memory,
-                Shell.Settings.Load, TimeProvider.System, OnUi), Shell.Settings, TimeProvider.System, OnUi)
+                Shell.Settings.Load, TimeProvider.System, OnUi), Shell.Settings, TimeProvider.System, OnUi, Shell.Shortcuts)
         {
             PlayerFactory = hwnd => PlayerFactory(hwnd),
         };

@@ -67,6 +67,14 @@ public sealed record AppSettings
     /// Settings: then setup's "Check for updates automatically" box decides (on without a setup).</summary>
     public bool? AutomaticUpdateChecks { get; init; }
 
+    /// <summary>The keyboard shortcuts this person changed, by action: each action's keys ("U", "Ctrl+Z"; none for an
+    /// empty list). Every other action has its default keys. Core only keeps them: the app says what they mean.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Shortcuts { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
+    internal static bool SameShortcuts(AppSettings a, AppSettings b) =>
+        a.Shortcuts.Count == b.Shortcuts.Count
+        && a.Shortcuts.All(s => b.Shortcuts.TryGetValue(s.Key, out var keys) && s.Value.SequenceEqual(keys));
+
     // Value equality, lists included (a record would compare the lists by reference).
     public bool Equals(AppSettings? other) =>
         other is not null
@@ -87,10 +95,11 @@ public sealed record AppSettings
         && AutoSkip == other.AutoSkip
         && MaxResolution == other.MaxResolution
         && PreferSdr == other.PreferSdr
-        && AutomaticUpdateChecks == other.AutomaticUpdateChecks;
+        && AutomaticUpdateChecks == other.AutomaticUpdateChecks
+        && SameShortcuts(this, other);
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen));
+        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, Shortcuts.Count));
 }
 
 /// <summary>What the player skips by itself: nothing (the skip button only), intros, or intros and credits.</summary>

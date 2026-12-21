@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Matinee.App.Shortcuts;
 using Matinee.App.Features.Cards;
 using Matinee.App.Features.Details;
 using Matinee.App.Features.Home;
@@ -57,6 +58,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     public ShellViewModel(ShellContext context)
     {
         _context = context;
+        Shortcuts = context.Shortcuts ?? new ShortcutService();
         _playlists = new Features.Playlists.PlaylistActions(context);
         Home = new RailItem("Home", "IconHome", () => new HomeViewModel(_context, this));
         Search = new RailItem("Search", "IconSearch", () => new SearchViewModel(_context, this));
@@ -71,6 +73,29 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     }
 
     public bool CanGoBack => Pages.CanGoBack;
+
+    /// <summary>The shortcuts in use.</summary>
+    public ShortcutService Shortcuts { get; }
+
+    /// <summary>What a shortcut does in the shell. Back is the window's: it works on the screens without the shell too.</summary>
+    /// <returns>True when it did something.</returns>
+    public bool Run(AppCommand command)
+    {
+        switch (command)
+        {
+            case AppCommand.Search: // the view focuses its box
+                SelectCommand.Execute(Search);
+                return true;
+            case AppCommand.FocusSearchBox when Pages.Current is SearchViewModel search:
+                search.RequestFocus();
+                return true;
+            case AppCommand.Refresh when ReloadAllCommand.CanExecute(null): // the same as the rail's refresh button
+                ReloadAllCommand.Execute(null);
+                return true;
+            default:
+                return false;
+        }
+    }
 
     public ObservableCollection<RailItem> Rail { get; }
 
@@ -213,10 +238,6 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     public Features.Playlists.PlaylistActions Playlists => _playlists;
 
     Features.Playlists.PlaylistActions? ICardActions.Playlists => _playlists;
-
-    /// <summary>Ctrl+L: focuses the search box, text selected, when Search is the page on screen; otherwise nothing.</summary>
-    [RelayCommand]
-    private void FocusSearchBox() => (Pages.Current as SearchViewModel)?.RequestFocus();
 
     public bool TryGoBack()
     {

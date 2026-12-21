@@ -168,6 +168,27 @@ public sealed class ProfilesTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task SwitchingProfileSwitchesTheShortcuts()
+    {
+        var secrets = new InMemorySecretStore();
+        var (mate, jill, _, _) = await SeedTwoProfilesAsync(secrets, jillSignedIn: false); // Jill's switch ends on the login screen
+        var mates = new Matinee.Core.Settings.SettingsStore(_dir.Path).ForProfile(new ProfileStore(_dir.Path).ProfileDirectory(mate), () => true);
+        await mates.UpdateAsync(s => s with { Shortcuts = new Dictionary<string, IReadOnlyList<string>> { ["App.Back"] = ["Ctrl+B"] } }, CancellationToken.None);
+        var services = Create(secrets, new StubHttpHandler());
+        Assert.False(services.Shortcuts.Set.HasChanges); // nobody picked yet
+        Assert.Same(services.Shortcuts, services.Root.Shortcuts);
+
+        await services.ProfileService.SwitchToAsync(mate);
+        Assert.Equal(["Ctrl+B"], services.Shortcuts.Set.Changes["App.Back"]);
+        Assert.Same(services.Shortcuts, Assert.IsType<ShellViewModel>(services.Root.Current).Shortcuts);
+
+        await services.ProfileService.SwitchToAsync(jill);
+        Assert.False(services.Shortcuts.Set.HasChanges);
+        await services.ProfileService.SwitchToAsync(mate);
+        Assert.True(services.Shortcuts.Set.HasChanges);
+    }
+
+    [AvaloniaFact]
     public async Task ApplicationSettingsAreSharedAcrossProfiles()
     {
         var secrets = new InMemorySecretStore();

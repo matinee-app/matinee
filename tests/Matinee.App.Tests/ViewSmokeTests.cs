@@ -169,7 +169,7 @@ public sealed class ViewSmokeTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task RefreshButtonAndF5ReloadEverything()
+    public async Task RefreshButtonReloadsEverything()
     {
         var shell = new ShellViewModel(_f.Context);
         var view = new ShellView { DataContext = shell };
@@ -180,7 +180,6 @@ public sealed class ViewSmokeTests : IDisposable
 
         var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RefreshButton");
         Assert.Same(shell.ReloadAllCommand, button.Command);
-        Assert.Contains(view.KeyBindings, k => k.Gesture.Key == Avalonia.Input.Key.F5 && k.Command == shell.ReloadAllCommand);
         window.Close();
     }
 

@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Matinee.App.Features.Settings"
+             x:Class="Matinee.App.Features.Settings.ShortcutsPage"
+             x:DataType="vm:ShortcutSettings">
+  <UserControl.Styles>
+    <!-- A key and its ✕, side by side as one button. -->
+    <Style Selector="Border.settingsCard Button.key">
+      <Setter Property="Padding" Value="12,6" />
+      <Setter Property="MinWidth" Value="36" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="6,0,0,6" />
+    </Style>
+    <Style Selector="Border.settingsCard Button.removeKey">
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="CornerRadius" Value="0,6,6,0" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- The cards and their rows look as on the other pages: the styles are SettingsView's. -->
+  <StackPanel Spacing="20">
+    <TextBlock Classes="caption" TextWrapping="Wrap"
+               Text="Shortcuts follow the key's place on the keyboard, so they work in any layout. Esc and the media keys can't be changed." />
+    <ItemsControl ItemsSource="{Binding Sections}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="20" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ShortcutSectionRows">
+          <Border Classes="settingsCard">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="title" Text="{Binding Title}" />
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ShortcutRow">
+                    <Grid Classes="settingRow" ColumnDefinitions="2*,3*">
+                      <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                      <Panel Grid.Column="1" VerticalAlignment="Center">
+                        <Grid ColumnDefinitions="*,Auto,64" ColumnSpacing="6" IsVisible="{Binding !IsRecording}">
+                          <TextBlock Classes="caption" Text="Not set" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     Margin="0,0,6,0" IsVisible="{Binding IsUnset}" />
+                          <ItemsControl ItemsSource="{Binding Keys}" HorizontalAlignment="Right">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:ShortcutKey">
+                                <StackPanel Orientation="Horizontal" Spacing="1">
+                                  <Button Classes="key" Content="{Binding Name}" Command="{Binding ReplaceCommand}"
+                                          AutomationProperties.Name="{Binding ChangeLabel}" ToolTip.Tip="Change" />
+                                  <Button Classes="removeKey" Content="✕" Command="{Binding RemoveCommand}"
+                                          AutomationProperties.Name="{Binding RemoveLabel}" ToolTip.Tip="Remove" />
+                                </StackPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <Button Grid.Column="1" Classes="addKey" Padding="9,6" VerticalAlignment="Top" Content="+" Command="{Binding AddCommand}"
+                                  AutomationProperties.Name="{Binding AddLabel}" ToolTip.Tip="Add a key" />
+                          <Button Grid.Column="2" Classes="link" VerticalAlignment="Center" Background="Transparent" Content="Reset"
+                                  Command="{Binding ResetCommand}" IsVisible="{Binding IsChanged}"
+                                  AutomationProperties.Name="{Binding ResetLabel}" />
+                        </Grid>
+                        <StackPanel Spacing="4" Margin="0,4" IsVisible="{Binding IsRecording}">
+                          <Border Padding="12,6" CornerRadius="{DynamicResource ControlRadius}" BorderThickness="1"
+                                  BorderBrush="{DynamicResource AccentBrush}">
+                            <TextBlock Text="Press a key…" AutomationProperties.LiveSetting="Assertive" />
+                          </Border>
+                          <TextBlock Classes="caption" Text="{Binding Refusal}" AutomationProperties.LiveSetting="Assertive"
+                                     IsVisible="{Binding Refusal, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                      </Panel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Button HorizontalAlignment="Left" Content="Reset all shortcuts" Command="{Binding ResetAllCommand}" />
+  </StackPanel>
+</UserControl>

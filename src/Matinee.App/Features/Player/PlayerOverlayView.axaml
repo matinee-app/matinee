@@ -3,8 +3,10 @@
              xmlns:p="using:Matinee.App.Features.Player"
              xmlns:d="using:Matinee.App.Features.Details"
              xmlns:img="using:Matinee.App.Images"
+             xmlns:s="using:Matinee.App.Shortcuts"
              x:Class="Matinee.App.Features.Player.PlayerOverlayView"
              x:DataType="p:PlayerViewModel"
+             s:ShortcutTip.Source="{Binding Shortcuts}"
              Background="Transparent">
   <UserControl.Styles>
     <!-- Flat icon buttons on video: no fill until hovered. Never focusable (Space must not "click" them). -->
@@ -156,7 +158,8 @@
       </StackPanel>
       <StackPanel x:Name="TopButtons" Grid.Column="2" Orientation="Horizontal" Margin="16,14" Spacing="4" VerticalAlignment="Top"
                   Background="Transparent">
-        <Button x:Name="KeyHelpButton" Classes="player" Command="{Binding ToggleKeyHelpCommand}" ToolTip.Tip="Keyboard shortcuts (?)">
+        <Button x:Name="KeyHelpButton" Classes="player" Command="{Binding ToggleKeyHelpCommand}"
+                s:ShortcutTip.Actions="ShowKeyHelp" s:ShortcutTip.Tip="Keyboard shortcuts">
           <Path Classes="icon" Data="{StaticResource IconKeyboard}" />
         </Button>
         <Button Classes="player" Classes.pinned="{Binding IsPinned}" Command="{Binding TogglePinCommand}"
@@ -164,7 +167,7 @@
           <Path Classes="icon" Data="{StaticResource IconPin}" />
         </Button>
         <Button x:Name="InfoButton" Classes="player" Classes.pinned="{Binding Info.IsOpen}" Command="{Binding ToggleInfoCommand}"
-                ToolTip.Tip="Playback info (I)">
+                s:ShortcutTip.Actions="ToggleInfo" s:ShortcutTip.Tip="Playback info">
           <Path Classes="icon" Data="{StaticResource IconInfo}" />
         </Button>
         <Button x:Name="EpisodesButton" Classes="player" ToolTip.Tip="Episodes" IsVisible="{Binding IsEpisode}">
@@ -222,7 +225,8 @@
           </Button.Flyout>
         </Button>
         <!-- The video options: an aspect override, fill screen, deinterlace, save the frame. -->
-        <Button x:Name="VideoButton" Classes="player" ToolTip.Tip="Video (C / W / D / P)">
+        <Button x:Name="VideoButton" Classes="player"
+                s:ShortcutTip.Actions="CycleAspect,ToggleFillScreen,ToggleDeinterlace,SaveFrame" s:ShortcutTip.Tip="Video">
           <Path Classes="icon" Data="{StaticResource IconVideo}" />
           <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="tracks">
@@ -247,7 +251,8 @@
                     <ToggleSwitch x:Name="DeinterlaceSwitch" Grid.Column="1" OnContent="" OffContent="" Focusable="False"
                                   IsChecked="{Binding DeinterlaceSwitch, Mode=TwoWay}" />
                   </Grid>
-                  <Button x:Name="SaveFrameButton" Content="Save frame (P)" Focusable="False" Margin="0,8,0,0"
+                  <Button x:Name="SaveFrameButton"
+                          s:ShortcutTip.Actions="SaveFrame" s:ShortcutTip.Text="Save frame" Focusable="False" Margin="0,8,0,0"
                           HorizontalAlignment="Stretch" Command="{Binding SaveFrameCommand}" />
                 </StackPanel>
               </Grid>
@@ -334,33 +339,39 @@
                    x:Name="SeekBarControl" HoverCommand="{Binding SeekHoverCommand}"
                    DurationSeconds="{Binding DurationSeconds}" SeekCommand="{Binding SeekToCommand}" />
         <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto">
-          <Button Grid.Column="0" Classes="player" Command="{Binding TogglePauseCommand}" ToolTip.Tip="Play/pause (Space)">
+          <Button Grid.Column="0" Classes="player" Command="{Binding TogglePauseCommand}"
+                  s:ShortcutTip.Actions="TogglePause" s:ShortcutTip.Tip="Play/pause">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconPlay}" IsVisible="{Binding IsPaused}" />
               <Path Classes="icon" Data="{StaticResource IconPause}" IsVisible="{Binding !IsPaused}" />
             </Panel>
           </Button>
-          <Button Grid.Column="1" Classes="player" Command="{Binding SeekBackCommand}" ToolTip.Tip="Back (Left)">
+          <Button Grid.Column="1" Classes="player" Command="{Binding SeekBackCommand}"
+                  s:ShortcutTip.Actions="SeekBack" s:ShortcutTip.Tip="Back">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconSeekBack}" />
               <TextBlock Classes="seekStep" Text="{Binding SeekStepLabel}" />
             </Panel>
           </Button>
-          <Button Grid.Column="2" Classes="player" Command="{Binding SeekForwardCommand}" ToolTip.Tip="Forward (Right)">
+          <Button Grid.Column="2" Classes="player" Command="{Binding SeekForwardCommand}"
+                  s:ShortcutTip.Actions="SeekForward" s:ShortcutTip.Tip="Forward">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconSeekForward}" />
               <TextBlock Classes="seekStep" Text="{Binding SeekStepLabel}" />
             </Panel>
           </Button>
-          <Button Grid.Column="3" Classes="player" Command="{Binding PreviousChapterCommand}" ToolTip.Tip="Previous chapter (Page Up)"
+          <Button Grid.Column="3" Classes="player" Command="{Binding PreviousChapterCommand}"
+                  s:ShortcutTip.Actions="PreviousChapter" s:ShortcutTip.Tip="Previous chapter"
                   IsVisible="{Binding HasChapters}">
             <Path Classes="icon" Data="{StaticResource IconChapterPrevious}" />
           </Button>
-          <Button Grid.Column="4" Classes="player" Command="{Binding NextChapterCommand}" ToolTip.Tip="Next chapter (Page Down)"
+          <Button Grid.Column="4" Classes="player" Command="{Binding NextChapterCommand}"
+                  s:ShortcutTip.Actions="NextChapter" s:ShortcutTip.Tip="Next chapter"
                   IsVisible="{Binding HasChapters}">
             <Path Classes="icon" Data="{StaticResource IconChapterNext}" />
           </Button>
-          <Button Grid.Column="5" Classes="player" Command="{Binding PlayNextEpisodeCommand}" ToolTip.Tip="Next episode (Shift+N)"
+          <Button Grid.Column="5" Classes="player" Command="{Binding PlayNextEpisodeCommand}"
+                  s:ShortcutTip.Actions="NextEpisode" s:ShortcutTip.Tip="Next episode"
                   IsVisible="{Binding IsEpisode}">
             <Path Classes="icon" Data="{StaticResource IconNext}" />
           </Button>
@@ -370,7 +381,7 @@
           </StackPanel>
           <!-- The speed as text; its menu lists the steps. Wide enough for "0.75×", so the bar doesn't shift. -->
           <Button x:Name="SpeedButton" Grid.Column="8" Classes="player" MinWidth="56" HorizontalContentAlignment="Center"
-                  ToolTip.Tip="Playback speed ([ / ])">
+                  s:ShortcutTip.Actions="SpeedDown,SpeedUp" s:ShortcutTip.Tip="Playback speed">
             <TextBlock Classes="onVideo" FontFeatures="+tnum" Text="{Binding SpeedLabel}" />
             <Button.Flyout>
               <Flyout Placement="TopEdgeAlignedRight">
@@ -386,10 +397,11 @@
           </Button>
           <!-- Night mode: levels loud and quiet passages; the moon turns the accent colour while on. -->
           <Button x:Name="NightModeButton" Grid.Column="9" Classes="player" Classes.pinned="{Binding IsNightMode}"
-                  Command="{Binding ToggleNightModeCommand}" ToolTip.Tip="Night mode (N)">
+                  Command="{Binding ToggleNightModeCommand}" s:ShortcutTip.Actions="ToggleNightMode" s:ShortcutTip.Tip="Night mode">
             <Path Classes="icon" Data="{StaticResource IconNightMode}" />
           </Button>
-          <Button Grid.Column="10" Classes="player" Command="{Binding ToggleMuteCommand}" ToolTip.Tip="Mute (M)">
+          <Button Grid.Column="10" Classes="player" Command="{Binding ToggleMuteCommand}"
+                  s:ShortcutTip.Actions="ToggleMute" s:ShortcutTip.Tip="Mute">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconVolume}" IsVisible="{Binding !IsMuted}" />
               <Path Classes="icon" Data="{StaticResource IconMute}" IsVisible="{Binding IsMuted}" />
@@ -401,7 +413,8 @@
                   VerticalAlignment="Center" Ticks="100" TickPlacement="BottomRight"
                   ToolTip.Tip="{Binding Volume, StringFormat={}{0}% · double-click for 100%}"
                   Value="{Binding Volume, Mode=TwoWay}" Margin="4,0,12,0" />
-          <Button Grid.Column="12" Classes="player" Command="{Binding ToggleFullscreenCommand}" ToolTip.Tip="Fullscreen (F)">
+          <Button Grid.Column="12" Classes="player" Command="{Binding ToggleFullscreenCommand}"
+                  s:ShortcutTip.Actions="ToggleFullscreen" s:ShortcutTip.Tip="Fullscreen">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconFullscreen}" IsVisible="{Binding !IsFullscreen}" />
               <Path Classes="icon" Data="{StaticResource IconExitFullscreen}" IsVisible="{Binding IsFullscreen}" />

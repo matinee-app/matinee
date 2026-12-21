@@ -46,6 +46,6 @@ public sealed class PlayerOverlayWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (DataContext is PlayerViewModel player && player.HandleKey(e.Key, e.KeyModifiers, e.KeySymbol)) e.Handled = true;
+        if (DataContext is PlayerViewModel player && player.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
     }
 }
