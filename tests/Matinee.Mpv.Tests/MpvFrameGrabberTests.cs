@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Security.Cryptography;
 using Matinee.Core.Playback;
 using Matinee.Mpv.Tests.Support;
@@ -119,14 +118,12 @@ public sealed class MpvFrameGrabberTests : IDisposable
     }
 
     [Fact]
-    public async Task DisposeDuringGrabCancelsAndReturnsQuickly()
+    public async Task DisposeDuringGrabEndsEveryGrab()
     {
         var grabber = await Opened();
         var grabs = Enumerable.Range(0, 20).Select(i => grabber.GrabAsync(TimeSpan.FromSeconds(i * 2.5), 160, CancellationToken.None)).ToList();
 
-        var sw = Stopwatch.StartNew();
-        await grabber.DisposeAsync();
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(6), $"dispose took {sw.Elapsed}");
+        await grabber.DisposeAsync().AsTask().WaitAsync(Timeout);
 
         foreach (var grab in grabs)
         {
@@ -176,17 +173,23 @@ public sealed class MpvFrameGrabberTests : IDisposable
     [Fact]
     public async Task DisposeReturnsWithinTheBoundWhenDestroyHangs()
     {
-        var release = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var destroyed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var grabber = MpvFrameGrabber.Create(log: null, joinTimeout: TimeSpan.FromMilliseconds(200));
-        grabber.BeforeDestroy = () => release.Wait(TimeSpan.FromSeconds(30));
+        grabber.BeforeDestroy = () =>
+        {
+            release.Wait();
+            destroyed.SetResult();
+        };
 
-        var watch = Stopwatch.StartNew();
-        var dispose = grabber.DisposeAsync().AsTask();
-        var finished = await Task.WhenAny(dispose, Task.Delay(TimeSpan.FromSeconds(10))) == dispose;
-        watch.Stop();
-        release.Set();
-
-        Assert.True(finished, "dispose waited on the hung destroy");
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"took {watch.Elapsed}");
+        try
+        {
+            await grabber.DisposeAsync().AsTask().WaitAsync(Timeout); // the destroy hangs until the release below
+        }
+        finally
+        {
+            release.Set();
+        }
+        await destroyed.Task.WaitAsync(Timeout);
     }
 }

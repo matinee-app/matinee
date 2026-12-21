@@ -34,7 +34,11 @@ public sealed class PlayerViewModelTests : IDisposable
         _server.Episodes = _ => [E1, E2, S2E1];
     }
 
-    public void Dispose() => _dir.Dispose();
+    public void Dispose()
+    {
+        _memory.Drain(); // a track pick is saved in the background
+        _dir.Dispose();
+    }
 
     private static MediaItem Ep(string id, int season, int episode) =>
         new(id, $"Episode {episode}", MediaItemKind.Episode, "series-1", "Show", season, episode, TimeSpan.FromMinutes(24), null, false);
@@ -535,7 +539,6 @@ public sealed class PlayerViewModelTests : IDisposable
         var vm = await Started();
         Emit(s => s with { Position = TimeSpan.FromMinutes(24), Duration = TimeSpan.FromMinutes(24) });
         _player.RaiseEnded();
-        await Task.Yield();
 
         Assert.Equal("S1 E2 · Episode 2", vm.UpNextTitle);
         Assert.Equal("Up next in 10", vm.UpNextLabel);
@@ -566,7 +569,6 @@ public sealed class PlayerViewModelTests : IDisposable
         var vm = await Started();
         Emit(s => s with { Position = TimeSpan.FromMinutes(24), Duration = TimeSpan.FromMinutes(24) });
         _player.RaiseEnded();
-        await Task.Yield();
         var menu = vm.EpisodeMenu;
         var marks = vm.Marks;
 
@@ -733,9 +735,7 @@ public sealed class PlayerViewModelTests : IDisposable
         vm.HandleKey(Key.X, KeyModifiers.Control);
         Emit(s => s with { Position = TimeSpan.FromMinutes(24), Duration = TimeSpan.FromMinutes(24) });
         _player.RaiseEnded();
-        await Task.Yield();
         _time.Advance(TimeSpan.FromSeconds(10)); // autoplay countdown
-        await Task.Yield();
         Assert.Equal(2, _player.Loads.Count);
 
         vm.HandleKey(Key.X, KeyModifiers.None);
@@ -898,9 +898,7 @@ public sealed class PlayerViewModelTests : IDisposable
         await vm.StartAsync(_player);
         Emit(s => s with { Position = TimeSpan.FromMinutes(24), Duration = TimeSpan.FromMinutes(24) });
         _player.RaiseEnded();
-        await Task.Yield();
         _time.Advance(TimeSpan.FromSeconds(10));
-        await Task.Yield();
 
         Assert.Equal(["ep1", "ep2"], made.Select(m => m.Request.Item.Id));
         Assert.True(made[0].Source.Disposed);
@@ -979,7 +977,7 @@ public sealed class PlayerViewModelTests : IDisposable
         await vm.StartAsync(_player);
         Emit(s => s with { IsPaused = false, BufferedAhead = TimeSpan.FromMinutes(1) });
 
-        await vm.CloseAsync().WaitAsync(TimeSpan.FromSeconds(3));
+        await vm.CloseAsync().WaitAsync(Wait.DefaultTimeout);
 
         Assert.Equal(1, _player.DisposeCount);
     }

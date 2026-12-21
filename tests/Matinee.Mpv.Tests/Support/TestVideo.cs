@@ -50,13 +50,30 @@ public static class TestVideo
             }
             if (ended != MpvEndFileReason.Eof) LastError = $"encoding ended with {ended?.ToString() ?? "a timeout"}";
             else if (!System.IO.File.Exists(path) || new FileInfo(path).Length == 0) LastError = "no file was written";
-            else return path;
+            else
+            {
+                AppDomain.CurrentDomain.ProcessExit += (_, _) => DeleteQuietly(path); // every test may use it until then
+                return path;
+            }
+            DeleteQuietly(path);
             return null;
         }
         catch (Exception e) when (e is MpvException or IOException)
         {
             LastError = e.Message;
             return null;
+        }
+    }
+
+    private static void DeleteQuietly(string path)
+    {
+        try
+        {
+            System.IO.File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A small file left in %TEMP%.
         }
     }
 }

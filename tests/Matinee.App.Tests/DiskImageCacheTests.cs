@@ -93,8 +93,8 @@ public sealed class DiskImageCacheTests : IDisposable
         var cache = Create(server);
 
         var calls = Enumerable.Range(0, 20).Select(i => cache.GetFileAsync(Url($"k{i}"), $"k{i}", CancellationToken.None)).ToArray();
-        await Wait.Until(() => server.InFlight == 4, "four downloads in flight");
-        await Task.Delay(100); // room for a fifth to start, if the limit were broken
+        // Each call runs as far as it gets before it returns: to the server, or to its wait for a turn.
+        Assert.Equal(4, server.InFlight);
         server.Release();
         await Task.WhenAll(calls);
 
@@ -238,7 +238,7 @@ public sealed class DiskImageCacheTests : IDisposable
         using var cts = new CancellationTokenSource();
 
         var leaving = cache.GetFileAsync(Url("a"), "a", cts.Token);
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await entered.Task.WaitAsync(Wait.DefaultTimeout);
         cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => leaving);
         Assert.NotNull(await cache.GetFileAsync(Url("a"), "a", CancellationToken.None));
@@ -268,7 +268,7 @@ public sealed class DiskImageCacheTests : IDisposable
         };
         using var cts = new CancellationTokenSource();
         var leaving = cache.GetFileAsync(Url("a"), "a", cts.Token); // request 1: 1000 bytes, held before its move
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await entered.Task.WaitAsync(Wait.DefaultTimeout);
         cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => leaving);
         var a = await cache.GetFileAsync(Url("a"), "a", CancellationToken.None); // request 2: 600 bytes
@@ -279,7 +279,7 @@ public sealed class DiskImageCacheTests : IDisposable
             if (released || path != a) return;
             released = true;
             gate.SetResult(); // the held download of "a" now lands its 1000 bytes over the 600
-            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+            var deadline = DateTime.UtcNow + Wait.DefaultTimeout;
             while (Directory.GetFiles(_dir.Path, "*.tmp").Length > 0 && DateTime.UtcNow < deadline) Thread.Sleep(10);
         };
 

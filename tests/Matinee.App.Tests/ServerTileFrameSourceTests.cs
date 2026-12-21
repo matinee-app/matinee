@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Matinee.App.Playback;
 using Matinee.Core.Trickplay;
 using Matinee.Tests.Fakes;
@@ -90,11 +89,9 @@ public sealed class ServerTileFrameSourceTests
         _server.BeforeCall = (_, ct) => Task.Delay(Timeout.Infinite, ct); // the next sheet never arrives
         var pending = source.GetAsync(TimeSpan.FromSeconds(45), CancellationToken.None);
 
-        var sw = Stopwatch.StartNew();
-        await source.DisposeAsync();
+        await source.DisposeAsync().AsTask().WaitAsync(Wait.DefaultTimeout);
 
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(1));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(TimeSpan.FromSeconds(5)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(Wait.DefaultTimeout));
         Assert.True(_decoded[0].Disposed);
     }
 

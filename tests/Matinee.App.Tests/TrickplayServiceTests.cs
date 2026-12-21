@@ -93,8 +93,9 @@ public sealed class TrickplayServiceTests : IAsyncDisposable
     }
 
 
-    /// <summary>Gives the service's loop a moment to (wrongly) do something.</summary>
-    private static Task Settle() => Task.Delay(150);
+    /// <summary>Waits until the service's loop has dealt with everything so far: whatever it was (wrongly) going to do, it has
+    /// done.</summary>
+    private Task Settle() => Wait.Until(() => _service!.IsIdle, "the previews to have nothing left to do");
 
     private static TimeSpan At(int slot) => Episode.Middle(slot);
 

@@ -45,12 +45,16 @@ public class StartupTraceTests
             Dispatcher.UIThread.RunJobs();
             whileLoading?.Invoke(home);
             await home.CurrentLoad!;
-            for (var i = 0; i < 5; i++)
+            Dispatcher.UIThread.RunJobs();
+            // Home marks itself on the frame after its load: once a frame asked for now is drawn, so is that one.
+            var drawn = false;
+            window.RequestAnimationFrame(_ => drawn = true);
+            await Wait.Until(() =>
             {
                 Dispatcher.UIThread.RunJobs();
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                await Task.Delay(10);
-            }
+                return drawn;
+            }, "the next frame");
             window.Close();
             return raised;
         }

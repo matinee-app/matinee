@@ -37,6 +37,8 @@ public sealed class TrickplayService : IAsyncDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly SemaphoreSlim _wake = new(0);
     private Task? _loop;
+    private int _wakes;
+    private int _settledWakes = -1; // how many wakes the loop had seen when it last found nothing to do
     private int _disposed;
 
     /// <param name="store">Where thumbnails are kept between plays; null keeps them for this play only.</param>
@@ -73,6 +75,10 @@ public sealed class TrickplayService : IAsyncDisposable
 
     public void Start() => _loop ??= Task.Run(() => RunAsync(_cts.Token));
 
+    /// <summary>The loop has ended, or has looked at every hover and player state so far and found nothing to make (tests:
+    /// what it hasn't done by now, it won't do).</summary>
+    internal bool IsIdle => _loop is { IsCompleted: true } || Volatile.Read(ref _settledWakes) == Volatile.Read(ref _wakes);
+
     /// <summary>The slot's thumbnail, or null while it isn't made.</summary>
     public byte[]? ImageFor(int slot) => _images.GetValueOrDefault(slot);
 
@@ -88,6 +94,7 @@ public sealed class TrickplayService : IAsyncDisposable
 
     private void Wake()
     {
+        Interlocked.Increment(ref _wakes);
         if (_wake.CurrentCount == 0) _wake.Release();
     }
 
@@ -118,10 +125,12 @@ public sealed class TrickplayService : IAsyncDisposable
             while (!_table.IsFinished)
             {
                 ct.ThrowIfCancellationRequested();
+                var wakes = Volatile.Read(ref _wakes);
                 var state = _player.State;
                 var canFill = _fill && PreviewGate.CanFill(state, _cacheFull?.Invoke(state) ?? false, Slots.Duration);
                 if (_table.Next(canFill, PreviewGate.CanHover(state)) is not { } slot)
                 {
+                    Volatile.Write(ref _settledWakes, wakes);
                     await _wake.WaitAsync(ct).ConfigureAwait(false);
                     continue;
                 }

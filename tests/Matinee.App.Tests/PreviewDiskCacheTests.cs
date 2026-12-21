@@ -160,14 +160,18 @@ public sealed class PreviewDiskCacheTests : IDisposable
         Age(Key("old"), 10);
         await cache.Trimmed;
         using var release = new ManualResetEventSlim();
-        cache.BeforeDelete = _ => release.Wait(TimeSpan.FromSeconds(10)); // a slow disk
+        cache.BeforeDelete = _ => release.Wait(); // a disk that takes until the open has returned
 
-        var open = Task.Run(() => cache.Open(Key("new"), 0)); // everything but "new" must go
-        var returned = await Task.WhenAny(open, Task.Delay(TimeSpan.FromSeconds(2))) == open;
-        release.Set();
+        try
+        {
+            await Task.Run(() => cache.Open(Key("new"), 0)).WaitAsync(Wait.DefaultTimeout); // everything but "new" must go
+        }
+        finally
+        {
+            release.Set();
+        }
         await cache.Trimmed;
 
-        Assert.True(returned, "Open waited for the deletes");
         Assert.False(Directory.Exists(Folder(Key("old"))));
         Assert.True(Directory.Exists(Folder(Key("new"))));
     }

@@ -583,8 +583,13 @@ public sealed class ReorderListTests
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Dispatcher.UIThread.RunJobs();
         var left = scroller.Offset.Y;
-        await Task.Delay(80);
-        Dispatcher.UIThread.RunJobs();
+        // Timers run in the order they fall due: a scroll timer still running would tick between two ticks of this one.
+        var ticks = 0;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        timer.Tick += (_, _) => ticks++;
+        timer.Start();
+        await WaitFor(() => ticks >= 3);
+        timer.Stop();
         Assert.Equal(left, scroller.Offset.Y);
         window.Close();
     }

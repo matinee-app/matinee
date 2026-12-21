@@ -55,7 +55,7 @@ public class PlaybackReporterTests
     }
 
     [Fact]
-    public void ReportsStayInOrderWhenServerIsSlow()
+    public async Task ReportsStayInOrderWhenServerIsSlow()
     {
         var gate = new TaskCompletionSource();
         _server.BeforeCall = (member, _) => member == Start ? gate.Task : Task.CompletedTask;
@@ -65,7 +65,7 @@ public class PlaybackReporterTests
         Assert.Equal([$"{Start}(ep1)"], _server.Calls);
 
         gate.SetResult();
-        SpinWait.SpinUntil(() => _server.Calls.Count == 2, TimeSpan.FromSeconds(2));
+        await Wait.Until(() => _server.Calls.Count == 2, "the held report's successor");
         Assert.Equal([$"{Start}(ep1)", $"{Progress}(ep1)"], _server.Calls);
     }
 
@@ -126,6 +126,6 @@ public class PlaybackReporterTests
         Assert.False(stop.IsCompleted);
         _time.Advance(TimeSpan.FromSeconds(3));
 
-        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+        await stop.WaitAsync(Wait.DefaultTimeout);
     }
 }

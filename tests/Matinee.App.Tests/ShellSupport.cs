@@ -98,9 +98,12 @@ public sealed class ShellFixture : IDisposable
 
     public void Dispose()
     {
-        Context.Grids.Flush(TimeSpan.FromSeconds(5)); // a queued grid write must not hold a file in the folder
-        Context.RecentSearches?.Flush(TimeSpan.FromSeconds(5));
-        Context.HomeLayout?.Flush(TimeSpan.FromSeconds(5));
+        // A write still running would hold a file in the folder, or make the folder again after its delete.
+        Settings.FlushAsync(CancellationToken.None).WaitAsync(Wait.DefaultTimeout).GetAwaiter().GetResult();
+        Memory.Drain();
+        Assert.True(Context.Grids.Flush(Wait.DefaultTimeout), "the grid writes still ran");
+        Assert.True(Context.RecentSearches!.Flush(Wait.DefaultTimeout), "the recent searches were still being written");
+        Assert.True(Context.HomeLayout!.Flush(Wait.DefaultTimeout), "the home layout was still being written");
         _dir.Dispose();
     }
 }

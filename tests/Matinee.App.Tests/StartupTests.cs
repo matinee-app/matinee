@@ -6,6 +6,7 @@ using Matinee.App.Navigation;
 using Matinee.Core.Account;
 using Matinee.Jellyfin;
 using Matinee.Jellyfin.Tests;
+using Microsoft.Extensions.Time.Testing;
 using static Matinee.App.Tests.LegacySeed;
 
 namespace Matinee.App.Tests;
@@ -13,11 +14,12 @@ namespace Matinee.App.Tests;
 public sealed class StartupTests : IDisposable
 {
     private readonly TempDir _dir = new();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
 
     public void Dispose() => _dir.Dispose();
 
     private AppServices Create(ISecretStore secrets, HttpMessageHandler http) =>
-        AppServices.Create(new AppEnvironment(_dir.Path, secrets, http, http, TimeProvider.System));
+        AppServices.Create(new AppEnvironment(_dir.Path, secrets, http, http, _time));
 
     private const string DeviceA = "0123456789abcdef0123456789abcdef";
 
@@ -28,7 +30,7 @@ public sealed class StartupTests : IDisposable
         var profiles = new ProfileStore(_dir.Path);
         var plan = profiles.ResolveSignIn(new SignInCandidate(ServerTypes.Jellyfin, "srv-1", "Pi",
             new Uri("http://jellyfin.example.com:8096/"), userId, userName, deviceId));
-        await profiles.CommitSignInAsync(plan, TimeProvider.System.GetUtcNow(), CancellationToken.None);
+        await profiles.CommitSignInAsync(plan, _time.GetUtcNow(), CancellationToken.None);
         secrets.WriteToken(plan.Account.SignInId, token);
         return plan.Account;
     }

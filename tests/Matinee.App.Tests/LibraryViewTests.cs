@@ -56,7 +56,7 @@ public sealed class LibraryViewTests : IDisposable
         var loaded = new TaskCompletionSource();
         vm.Items.RangeLoaded += (_, _) => loaded.TrySetResult();
         time.Advance(TimeSpan.FromSeconds(2));
-        await loaded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await loaded.Task.WaitAsync(Wait.DefaultTimeout);
 
         Assert.NotNull(slot.Card);
     }
@@ -197,8 +197,7 @@ public sealed class LibraryViewTests : IDisposable
         Assert.Equal(27, letters.Count);
         Assert.True(letters[0].IsEffectivelyVisible);
         var m = letters.Single(b => (string?)b.Content == "M");
-        m.Command!.Execute(m.CommandParameter);
-        await Task.Delay(50);
+        await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)m.Command!).ExecuteAsync(m.CommandParameter);
         Dispatcher.UIThread.RunJobs();
 
         var row = vm.Rows.ToList().FindIndex(r => r.Row.Start <= 500 && 500 < r.Row.Start + r.Row.Count);

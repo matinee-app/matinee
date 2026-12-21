@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Matinee.App.Navigation;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Matinee.App.Tests;
 
@@ -11,7 +12,7 @@ public sealed class NoticeActionTests
 {
     private sealed class Screen : ObservableObject;
 
-    private readonly RootViewModel _root = new(_ => new Screen(), () => new Screen(), TimeProvider.System);
+    private readonly RootViewModel _root = new(_ => new Screen(), () => new Screen(), new FakeTimeProvider());
     private int _undone;
 
     [Fact]

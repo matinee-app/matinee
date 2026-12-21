@@ -68,11 +68,9 @@ public sealed class HomeViewModelTests : IDisposable
         };
 
         var load = Loaded();
-        var started = await Task.WhenAny(latestStarted.Task, Task.Delay(TimeSpan.FromSeconds(5))) == latestStarted.Task;
+        await latestStarted.Task.WaitAsync(Wait.DefaultTimeout); // while Next Up is still loading
         nextUpGate.SetResult();
         await load;
-
-        Assert.True(started, "Latest should start while Next Up is still loading");
     }
 
     [Fact]

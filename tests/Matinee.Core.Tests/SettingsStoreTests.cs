@@ -221,14 +221,13 @@ public sealed class SettingsStoreTests : IDisposable
             gate.Wait();
             return s with { SeekStepSeconds = 30 };
         }, CancellationToken.None));
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await entered.Task.WaitAsync(Wait.DefaultTimeout);
 
         var flush = store.FlushAsync(CancellationToken.None);
-        await Task.Delay(100);
-        Assert.False(flush.IsCompleted);
+        Assert.False(flush.IsCompleted); // held until the update lets go of the file
 
         gate.Set();
-        await flush.WaitAsync(TimeSpan.FromSeconds(5));
+        await flush.WaitAsync(Wait.DefaultTimeout);
         await update;
         Assert.Equal(30, store.Load().SeekStepSeconds);
     }

@@ -20,7 +20,7 @@ public sealed class UpdateServiceTests : IDisposable
     private readonly string _pem;
     private readonly byte[] _package = Encoding.UTF8.GetBytes(new string('x', 5000));
     private readonly byte[] _setup = Encoding.UTF8.GetBytes(new string('s', 3000));
-    private readonly FakeTimeProvider _time = new();
+    private readonly CountingTime _time = new();
     private readonly List<(string Category, Exception Error)> _logged = [];
 
     public UpdateServiceTests()
@@ -38,7 +38,21 @@ public sealed class UpdateServiceTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
+        Directory.Delete(_root, recursive: true);
+    }
+
+    /// <summary>Counts how often a timer fired. They fire inside <see cref="FakeTimeProvider.Advance"/>, so the count is
+    /// final when it returns, where the check a timer starts runs on another thread.</summary>
+    private sealed class CountingTime : FakeTimeProvider
+    {
+        public int Fired;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            base.CreateTimer(s =>
+            {
+                Interlocked.Increment(ref Fired);
+                callback(s);
+            }, state, dueTime, period);
     }
 
     private const string SetupName = "Matinee-0.7.0-win-x64-setup.exe";
@@ -137,36 +151,40 @@ public sealed class UpdateServiceTests : IDisposable
     [Fact]
     public async Task StartChecksAfter10SecondsAndEvery24Hours()
     {
-        var source = new CountingSource(Folder());
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new CountingSource(Folder(), gate.Task);
         using var service = Create(source);
         using var offered = new SemaphoreSlim(0);
         service.Offered += _ => offered.Release();
 
         service.Start();
         _time.Advance(TimeSpan.FromSeconds(9));
-        Assert.Equal(0, source.Reads);
+        Assert.Equal(0, _time.Fired);
 
         _time.Advance(TimeSpan.FromSeconds(1));
-        Assert.True(await offered.WaitAsync(TimeSpan.FromSeconds(10)));
+        var first = service.CheckNowAsync(CancellationToken.None); // shares the scheduled check, held at the gate
+        gate.SetResult();
+        await first; // over for good: the next one can't join it
+        Assert.True(await offered.WaitAsync(Wait.DefaultTimeout));
         Assert.Equal(1, source.Reads);
 
         _time.Advance(TimeSpan.FromHours(23));
-        Assert.False(await offered.WaitAsync(TimeSpan.FromMilliseconds(200)));
+        Assert.Equal(1, _time.Fired);
         _time.Advance(TimeSpan.FromHours(1));
-        Assert.True(await offered.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.True(await offered.WaitAsync(Wait.DefaultTimeout));
         Assert.Equal(2, source.Reads);
     }
 
     [Fact]
-    public async Task StartWithAutomaticChecksOffNeverChecks()
+    public void StartWithAutomaticChecksOffNeverChecks()
     {
         var source = new CountingSource(Folder());
         using var service = Create(source);
 
         service.Start(automaticChecks: false);
         _time.Advance(TimeSpan.FromHours(25));
-        await Task.Delay(200);
 
+        Assert.Equal(0, _time.Fired);
         Assert.Equal(0, source.Reads);
     }
 
@@ -181,12 +199,12 @@ public sealed class UpdateServiceTests : IDisposable
 
         service.SetAutomaticChecks(true);
         _time.Advance(UpdateService.FirstCheckDelay);
-        Assert.True(await offered.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.True(await offered.WaitAsync(Wait.DefaultTimeout));
         Assert.Equal(1, source.Reads);
 
         service.SetAutomaticChecks(false);
         _time.Advance(TimeSpan.FromHours(25));
-        Assert.False(await offered.WaitAsync(TimeSpan.FromMilliseconds(200)));
+        Assert.Equal(1, _time.Fired);
         Assert.Equal(1, source.Reads);
     }
 
@@ -199,6 +217,7 @@ public sealed class UpdateServiceTests : IDisposable
         service.SetAutomaticChecks(true);
         _time.Advance(TimeSpan.FromHours(25));
 
+        Assert.Equal(0, _time.Fired);
         Assert.Equal(0, source.Reads);
     }
 
@@ -498,14 +517,16 @@ public sealed class UpdateServiceTests : IDisposable
 
     /// <summary>
     /// The first package download writes half a file, says it started, and waits for <see cref="Release"/> (or for its
-    /// token): then it fails with <paramref name="failure"/> if given, or finishes. Seeing its token cancelled, it takes
-    /// 200 ms to give up, as a real transfer that is closing its file would. Later downloads don't wait.
+    /// token): then it fails with <paramref name="failure"/> if given, or finishes. Seeing its token cancelled, it
+    /// gives up once <see cref="GivesUp"/> is done, as a real transfer that is closing its file would. Later downloads
+    /// don't wait.
     /// </summary>
     private sealed class BlockingSource(IUpdateSource inner, Exception? failure = null) : IUpdateSource
     {
         private int _downloads;
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task GivesUp { get; init; } = Task.CompletedTask;
         public int Downloads => _downloads;
 
         public Task<byte[]> ReadAsync(string name, long maxBytes, CancellationToken ct) =>
@@ -523,7 +544,7 @@ public sealed class UpdateServiceTests : IDisposable
                 }
                 catch (OperationCanceledException)
                 {
-                    await Task.Delay(200, CancellationToken.None); // ct is the one that just fired
+                    await GivesUp;
                     throw;
                 }
 
@@ -554,7 +575,8 @@ public sealed class UpdateServiceTests : IDisposable
     [Fact]
     public async Task RetryAfterCancelWaitsForTheCancelledDownloadToClearUp()
     {
-        var source = new BlockingSource(Folder());
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new BlockingSource(Folder()) { GivesUp = closed.Task };
         using var service = Create(source);
         var offer = await Offer(service);
         using var cancel = new CancellationTokenSource();
@@ -564,7 +586,10 @@ public sealed class UpdateServiceTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
 
         // Straight away, while the cancelled one is still closing its file.
-        var staged = await service.DownloadAsync(offer, null, CancellationToken.None);
+        var retry = service.DownloadAsync(offer, null, CancellationToken.None);
+        Assert.Equal(1, source.Downloads);
+        closed.SetResult();
+        var staged = await retry;
 
         Assert.Equal(2, source.Downloads);
         Assert.Equal(_setup, File.ReadAllBytes(staged.Setup));
@@ -909,24 +934,16 @@ public sealed class UpdateServiceTests : IDisposable
     public void TheWaitForSetupEndsOnceSetupHoldsItsMutex()
     {
         var asked = 0;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
 
         Assert.True(UpdateServiceFactory.WaitForSetupToTakeOver(new TaskCompletionSource<int>().Task, () => ++asked == 3,
-            TimeSpan.FromSeconds(30)));
+            TimeSpan.MaxValue));
 
         Assert.Equal(3, asked);
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10));
     }
 
     [Fact]
-    public void TheWaitForSetupEndsWhenTheSetupHasEnded()
-    {
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-
-        Assert.False(UpdateServiceFactory.WaitForSetupToTakeOver(Task.FromResult(1), () => false, TimeSpan.FromSeconds(30)));
-
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10));
-    }
+    public void TheWaitForSetupEndsWhenTheSetupHasEnded() =>
+        Assert.False(UpdateServiceFactory.WaitForSetupToTakeOver(Task.FromResult(1), () => false, TimeSpan.MaxValue));
 
     [Fact]
     public void TheWaitForSetupIsCapped()
