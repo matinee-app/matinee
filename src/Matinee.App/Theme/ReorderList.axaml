@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Matinee.App.Controls">
+  <!-- A row of ReorderList: the grip, the row, and the line marking the gap a dragged row would land in. The only grip
+       and drop mark in Matinee; a list's own template holds neither. -->
+  <ControlTheme x:Key="{x:Type c:ReorderRow}" TargetType="c:ReorderRow">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- Transparent, not null: a drop counts on the row's empty space too. -->
+        <Panel Background="Transparent">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border x:Name="Grip" Classes="grip" Background="Transparent" Padding="4,6" Margin="0,0,8,0"
+                    VerticalAlignment="Center" Cursor="SizeNorthSouth" ToolTip.Tip="Drag, or point at the row and press Alt+↑/↓" IsVisible="False">
+              <!-- Not Path.toolbar: that takes its stroke from a parent Button, and the grip has none. -->
+              <Path Width="18" Height="18" Stretch="Uniform" Stroke="{DynamicResource TextMutedBrush}"
+                    StrokeThickness="1.8" StrokeLineCap="Round" Data="M6,8 H18 M6,12 H18 M6,16 H18" />
+            </Border>
+            <ContentPresenter Grid.Column="1" x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}" />
+          </Grid>
+          <Border x:Name="MarkAbove" Height="2" VerticalAlignment="Top" Background="{DynamicResource AccentBrush}"
+                  IsHitTestVisible="False" IsVisible="False" />
+          <Border x:Name="MarkBelow" Height="2" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}"
+                  IsHitTestVisible="False" IsVisible="False" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:movable /template/ Border#Grip"><Setter Property="IsVisible" Value="True" /></Style>
+    <Style Selector="^:dropabove /template/ Border#MarkAbove"><Setter Property="IsVisible" Value="True" /></Style>
+    <Style Selector="^:dropbelow /template/ Border#MarkBelow"><Setter Property="IsVisible" Value="True" /></Style>
+  </ControlTheme>
+</ResourceDictionary>

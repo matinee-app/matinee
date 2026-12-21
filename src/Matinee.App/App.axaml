@@ -10,6 +10,7 @@
         <ResourceInclude Source="avares://Matinee/Theme/Icons.axaml" />
         <ResourceInclude Source="avares://Matinee/Theme/Branding.axaml" />
         <ResourceInclude Source="avares://Matinee/Theme/ScrollBars.axaml" />
+        <ResourceInclude Source="avares://Matinee/Theme/ReorderList.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>

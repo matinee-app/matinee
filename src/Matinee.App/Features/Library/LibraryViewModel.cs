@@ -106,6 +106,7 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         _stateKey = stateKey;
         _fetch = fetch;
         _shell = shell;
+        if (playlists) shell.Playlists.Changed += OnPlaylistChanged;
         _filterOptions = filterOptions;
         var saved = context.Grids.QueryFor(stateKey);
         if (initial is not null) saved = initial(saved);
@@ -658,8 +659,26 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
 
     private void OnUi(Action action) => _ui.Run(action);
 
+    /// <summary>A playlist was made, renamed or deleted here. Under another page the grid reloads when it shows again.</summary>
+    private void OnPlaylistChanged(Playlists.PlaylistChange change)
+    {
+        if (change.Kind == Playlists.PlaylistChangeKind.Contents) return;
+        if (_shell.Pages.Current == this) ReloadAsync().Forget();
+        else _stale = true;
+    }
+
+    private bool _stale;
+
+    protected internal override void OnRevealed()
+    {
+        if (!_stale) return;
+        _stale = false;
+        ReloadAsync().Forget();
+    }
+
     protected override void OnPageClosed()
     {
+        _shell.Playlists.Changed -= OnPlaylistChanged;
         _queryLifetime?.Dispose();
         _queryLifetime = null;
     }

@@ -35,7 +35,8 @@ public sealed class JellyfinServer(HttpClient http, JellyfinSession session, Jel
     {
         return GetPageAsync(
             $"Items?userId={UserId}&parentId={Esc(library.Id)}&recursive=true&includeItemTypes={LibraryTypes(library.Kind)}" +
-            LibraryQueryParams.Build(library.Kind, query), startIndex, limit, ct);
+            LibraryQueryParams.Build(library.Kind, query), startIndex, limit, ct,
+            library.Kind == LibraryKind.Playlists ? "UserData,CanDelete" : "UserData");
     }
 
     /// <summary>Video: home-video ("Other") libraries. A collections library lists the collections themselves, the
@@ -72,9 +73,10 @@ public sealed class JellyfinServer(HttpClient http, JellyfinSession session, Jel
         CancellationToken ct) =>
         GetPageAsync($"Items?userId={UserId}&parentId={Esc(collectionId)}" + LibraryQueryParams.Build(null, query), startIndex, limit, ct);
 
-    private async Task<PagedResult<MediaItem>> GetPageAsync(string relative, int startIndex, int limit, CancellationToken ct)
+    private async Task<PagedResult<MediaItem>> GetPageAsync(string relative, int startIndex, int limit, CancellationToken ct,
+        string fields = "UserData")
     {
-        var result = await GetAsync($"{relative}&fields=UserData&startIndex={startIndex}&limit={limit}{ImageParams}",
+        var result = await GetAsync($"{relative}&fields={fields}&startIndex={startIndex}&limit={limit}{ImageParams}",
             JellyfinJsonContext.Default.ItemsResultDto, ct).ConfigureAwait(false);
         return new PagedResult<MediaItem>(ItemMapper.ToItems(result.Items), result.TotalRecordCount);
     }
@@ -189,15 +191,16 @@ public sealed class JellyfinServer(HttpClient http, JellyfinSession session, Jel
 
     /// <summary>The playlist endpoint lists the entries in the playlist's order (the Items endpoint with the playlist as
     /// parent would sort them).</summary>
-    public async Task<IReadOnlyList<MediaItem>> GetPlaylistItemsAsync(string playlistId, CancellationToken ct)
+    public async Task<IReadOnlyList<PlaylistEntry>> GetPlaylistItemsAsync(string playlistId, CancellationToken ct)
     {
         var result = await GetAsync($"Playlists/{Esc(playlistId)}/Items?userId={UserId}&fields=UserData{ImageParams}",
             JellyfinJsonContext.Default.ItemsResultDto, ct).ConfigureAwait(false);
-        return ItemMapper.ToItems(result.Items?.Where(i => i.Type is { } type && PlaylistVideoTypes.Contains(type)));
+        return result.Items?.Where(i => i.Type is { } type && PlaylistVideoTypes.Contains(type))
+            .Select(i => new PlaylistEntry(EntryId(i), ItemMapper.ToItem(i))).ToList() ?? [];
     }
 
     public async Task<IReadOnlyList<MediaItem>> GetPlaylistsAsync(CancellationToken ct) =>
-        await GetItemsAsync($"Items?userId={UserId}&includeItemTypes=Playlist&recursive=true&mediaTypes=Video&sortBy=SortName", ct)
+        await GetItemsAsync($"Items?userId={UserId}&includeItemTypes=Playlist&recursive=true&mediaTypes=Video&sortBy=SortName&fields=CanDelete", ct)
             .ConfigureAwait(false);
 
     public async Task<string> CreatePlaylistAsync(string name, IReadOnlyList<string> itemIds, CancellationToken ct)
@@ -215,6 +218,104 @@ public sealed class JellyfinServer(HttpClient http, JellyfinSession session, Jel
         using var request = JellyfinHttp.Request(HttpMethod.Post, session.ServerUri,
             $"Playlists/{Esc(playlistId)}/Items?ids={ids}&userId={UserId}", client, session.AccessToken);
         await JellyfinHttp.SendAsync(http, request, ct).ConfigureAwait(false);
+    }
+
+    private static string EntryId(ItemDto item) => item.PlaylistItemId ?? item.Id;
+
+    public async Task RemoveFromPlaylistAsync(string playlistId, string entryId, CancellationToken ct)
+    {
+        using var request = JellyfinHttp.Request(HttpMethod.Delete, session.ServerUri,
+            $"Playlists/{Esc(playlistId)}/Items?entryIds={Esc(entryId)}", client, session.AccessToken);
+        await JellyfinHttp.SendAsync(http, request, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>How many times a move is corrected before giving up; Jellyfin 10.10's worst case takes two.</summary>
+    private const int MaxMoveCorrections = 4;
+
+    /// <summary>Jellyfin moves an entry to an index among every entry the user may see, music included, so the index comes
+    /// from its list as it is now. 10.10.3–10.10.7 then miss: an entry moved down lands one place too low, and one moved
+    /// to the top lands second. So the order is read back, and put right by moving the first entry that's out of
+    /// place.</summary>
+    public async Task MoveInPlaylistAsync(string playlistId, string entryId, string? afterEntryId, CancellationToken ct)
+    {
+        var order = await PlaylistOrderAsync(playlistId, ct).ConfigureAwait(false);
+        var wanted = order.ToList();
+        if (!wanted.Remove(entryId)) throw EntryGone();
+        var at = afterEntryId is null ? 0 : wanted.IndexOf(afterEntryId) + 1;
+        if (at == 0 && afterEntryId is not null) throw EntryGone();
+        wanted.Insert(at, entryId);
+        if (order.SequenceEqual(wanted)) return;
+
+        await MoveAsync(entryId, at).ConfigureAwait(false);
+        for (var correction = 0; ; correction++)
+        {
+            order = await PlaylistOrderAsync(playlistId, ct).ConfigureAwait(false);
+            if (order.SequenceEqual(wanted)) return;
+            // Still wrong, or changed by someone else meanwhile: the caller reloads and shows what is there.
+            if (correction == MaxMoveCorrections || !order.Order().SequenceEqual(wanted.Order()))
+                throw new InvalidDataException("The playlist isn't in the order asked for.");
+            var off = Enumerable.Range(0, order.Count).First(i => order[i] != wanted[i]);
+            // Up to any place but the first is right on every version; the first place is reached by moving its holder down.
+            if (off == 0 && order[1] == wanted[0]) await MoveAsync(order[0], 1).ConfigureAwait(false);
+            else await MoveAsync(wanted[off], off).ConfigureAwait(false);
+        }
+
+        async Task MoveAsync(string entry, int index)
+        {
+            using var request = JellyfinHttp.Request(HttpMethod.Post, session.ServerUri,
+                $"Playlists/{Esc(playlistId)}/Items/{Esc(entry)}/Move/{index}", client, session.AccessToken);
+            await JellyfinHttp.SendAsync(http, request, ct).ConfigureAwait(false);
+        }
+
+        static HttpRequestException EntryGone() => new("The playlist entry is no longer there.", null, HttpStatusCode.NotFound);
+    }
+
+    /// <summary>Every entry the user may see, whatever its type, as Jellyfin counts them for a move.</summary>
+    private async Task<IReadOnlyList<string>> PlaylistOrderAsync(string playlistId, CancellationToken ct)
+    {
+        var result = await GetAsync($"Playlists/{Esc(playlistId)}/Items?userId={UserId}&enableImages=false&enableUserData=false",
+            JellyfinJsonContext.Default.ItemsResultDto, ct).ConfigureAwait(false);
+        return result.Items?.Select(EntryId).ToList() ?? [];
+    }
+
+    public async Task RenamePlaylistAsync(string playlistId, string name, CancellationToken ct)
+    {
+        var body = JellyfinHttp.Json(new RenamePlaylistRequest(name), JellyfinJsonContext.Default.RenamePlaylistRequest);
+        using var request = JellyfinHttp.Request(HttpMethod.Post, session.ServerUri, $"Playlists/{Esc(playlistId)}", client,
+            session.AccessToken, body);
+        await JellyfinHttp.SendAsync(http, request, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Jellyfin answers 401 both to a user who may not delete the item and to an expired session. Only the second
+    /// may send the user to login, so on a 401 the session is tried with another call.</summary>
+    public async Task DeletePlaylistAsync(string playlistId, CancellationToken ct)
+    {
+        using var request = JellyfinHttp.Request(HttpMethod.Delete, session.ServerUri, $"Items/{Esc(playlistId)}", client,
+            session.AccessToken);
+        try
+        {
+            await JellyfinHttp.SendAsync(http, request, ct).ConfigureAwait(false);
+        }
+        catch (AuthExpiredException)
+        {
+            await GetLibrariesAsync(ct).ConfigureAwait(false); // throws AuthExpiredException again when it has expired
+            throw new HttpRequestException("Jellyfin refused to delete the playlist.", null, HttpStatusCode.Forbidden);
+        }
+    }
+
+    /// <summary>Jellyfin says yes to the owner, answers with the share for someone it's shared with, and 403 or 404 for
+    /// anyone else (a public playlist).</summary>
+    public async Task<bool> CanEditPlaylistAsync(string playlistId, CancellationToken ct)
+    {
+        try
+        {
+            return (await GetAsync($"Playlists/{Esc(playlistId)}/Users/{UserId}", JellyfinJsonContext.Default.PlaylistPermissionsDto, ct)
+                .ConfigureAwait(false)).CanEdit;
+        }
+        catch (HttpRequestException e) when (e.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+        {
+            return false;
+        }
     }
 
     /// <summary>For a series or season Jellyfin marks every episode in it.</summary>

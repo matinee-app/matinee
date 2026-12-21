@@ -49,7 +49,8 @@ internal static class ItemMapper
             kind == MediaItemKind.Episode ? dto.SeasonId : null,
             kind == MediaItemKind.Episode ? dto.SeasonName : null,
             dto.Overview,
-            kind == MediaItemKind.Episode ? Placement(dto) : null);
+            kind == MediaItemKind.Episode ? Placement(dto) : null,
+            kind == MediaItemKind.Playlist && dto.CanDelete is true);
     }
 
     private static SpecialPlacement? Placement(ItemDto dto) =>

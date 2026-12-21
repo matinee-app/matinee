@@ -24,7 +24,6 @@ public partial class SettingsView : UserControl
         IntroBox.LostFocus += (_, _) => (DataContext as SettingsViewModel)?.CommitKeywords();
         OutroBox.LostFocus += (_, _) => (DataContext as SettingsViewModel)?.CommitKeywords();
         SubtitlesPage.SizeChanged += (_, e) => PlacePreview(e.NewSize);
-        HomeRowDrag.Attach(HomeRowsList, () => (DataContext as SettingsViewModel)?.HomeLayout);
         PlacePreview(default);
     }
 

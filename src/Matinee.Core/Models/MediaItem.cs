@@ -3,7 +3,8 @@ namespace Matinee.Core;
 public enum MediaItemKind { Movie, Series, Season, Episode, Collection, Other, Playlist }
 
 /// <summary><see cref="Poster"/> is 2:3, <see cref="Landscape"/> 16:9 (episode screenshot or thumb).
-/// <see cref="SeasonId"/> and <see cref="SeasonName"/> are set for episodes only.</summary>
+/// <see cref="SeasonId"/> and <see cref="SeasonName"/> are set for episodes only, <see cref="CanDelete"/> (the user may
+/// delete it from the server) for playlists only.</summary>
 public sealed record MediaItem(
     string Id,
     string Name,
@@ -22,7 +23,8 @@ public sealed record MediaItem(
     string? SeasonId = null,
     string? SeasonName = null,
     string? Overview = null,
-    SpecialPlacement? Placement = null);
+    SpecialPlacement? Placement = null,
+    bool CanDelete = false);
 
 /// <summary>Where a special (season 0) airs within the numbered seasons, as the server's metadata says: before episode
 /// <see cref="AirsBeforeEpisode"/> of season <see cref="AirsBeforeSeason"/> (or before that whole season), or after

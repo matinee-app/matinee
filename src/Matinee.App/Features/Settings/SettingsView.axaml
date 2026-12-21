@@ -5,6 +5,7 @@
              xmlns:core="using:Matinee.Core"
              xmlns:settings="using:Matinee.Core.Settings"
              xmlns:playback="using:Matinee.Core.Playback"
+             xmlns:controls="using:Matinee.App.Controls"
              x:Class="Matinee.App.Features.Settings.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <UserControl.Styles>
@@ -451,32 +452,26 @@
               <StackPanel Spacing="12">
                 <TextBlock Classes="title" Text="Home" />
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding HomeLayout.Owner}" />
-                <!-- Drag a row by its grip, or Alt+Up/Down on it (HomeRowDrag). -->
-                <ItemsControl x:Name="HomeRowsList" ItemsSource="{Binding HomeLayout.Rows}">
-                  <ItemsControl.ItemsPanel>
+                <controls:ReorderList x:Name="HomeRowsList" ItemsSource="{Binding HomeLayout.Rows}" Source="{Binding HomeLayout}">
+                  <controls:ReorderList.ItemsPanel>
                     <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
+                  </controls:ReorderList.ItemsPanel>
+                  <controls:ReorderList.ItemTemplate>
                     <DataTemplate x:DataType="vm:HomeRowSetting">
-                      <Panel>
-                        <Grid ColumnDefinitions="Auto,*" Margin="0,2">
-                          <Border Classes="grip" Background="Transparent" Padding="4,6" Margin="0,0,8,0" Cursor="SizeNorthSouth"
-                                  ToolTip.Tip="Drag, or Alt+↑/↓">
-                            <!-- Not Path.toolbar: that takes its stroke from a parent Button, and the grip has none. -->
-                            <Path Width="18" Height="18" Stretch="Uniform" Stroke="{DynamicResource TextMutedBrush}"
-                                  StrokeThickness="1.8" StrokeLineCap="Round" Data="M6,8 H18 M6,12 H18 M6,16 H18" />
-                          </Border>
-                          <CheckBox Grid.Column="1" VerticalAlignment="Center" Content="{Binding Title}" IsChecked="{Binding Visible}" />
-                        </Grid>
-                        <!-- The drop mark: the gap a dragged row would land in. -->
-                        <Border Height="2" VerticalAlignment="Top" Background="{DynamicResource AccentBrush}"
-                                IsHitTestVisible="False" IsVisible="{Binding DropAbove}" />
-                        <Border Height="2" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}"
-                                IsHitTestVisible="False" IsVisible="{Binding DropBelow}" />
-                      </Panel>
+                      <!-- The box starts at the control's very edge, so its focus highlight goes around it, into the row's
+                           free space; a clipping check box would cut it off. -->
+                      <CheckBox Margin="0,2" VerticalAlignment="Center" Content="{Binding Title}" IsChecked="{Binding Visible}"
+                                ClipToBounds="False">
+                        <CheckBox.FocusAdorner>
+                          <FocusAdornerTemplate>
+                            <Border Margin="-7,0" BorderThickness="2"
+                                    BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                          </FocusAdornerTemplate>
+                        </CheckBox.FocusAdorner>
+                      </CheckBox>
                     </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                  </controls:ReorderList.ItemTemplate>
+                </controls:ReorderList>
                 <StackPanel Spacing="8" IsVisible="{Binding HomeLayout.ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <TextBlock Classes="muted" Text="{Binding HomeLayout.ErrorMessage}" />
                   <Button HorizontalAlignment="Left" Content="Retry" Command="{Binding HomeLayout.LoadCommand}" />

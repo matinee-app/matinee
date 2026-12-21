@@ -7,6 +7,8 @@ internal sealed class ItemDto
     public required string Id { get; init; }
     public string? Name { get; init; }
     public string? Type { get; init; }
+    public string? PlaylistItemId { get; init; }
+    public bool? CanDelete { get; init; }
     public string? CollectionType { get; init; }
     public string? SeriesId { get; init; }
     public string? SeriesName { get; init; }

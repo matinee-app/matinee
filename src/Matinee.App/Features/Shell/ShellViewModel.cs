@@ -197,6 +197,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     {
         Switcher?.Close();
         ProfileSwitcher?.Close();
+        _playlists.Close();
         Pages.Clear();
     }
 
@@ -208,6 +209,8 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     }
 
     private readonly Features.Playlists.PlaylistActions _playlists;
+
+    public Features.Playlists.PlaylistActions Playlists => _playlists;
 
     Features.Playlists.PlaylistActions? ICardActions.Playlists => _playlists;
 

@@ -56,71 +56,27 @@ public sealed class HomeLayoutSettingsTests : IDisposable
     }
 
     [Fact]
-    public async Task MoveByStepsAndSaves()
+    public async Task MoveToMovesAndSaves()
     {
         var page = await Loaded();
 
-        Assert.True(page.MoveBy(page.Rows.Single(r => r.Id == "latest:m"), -1));
+        Assert.True(page.MoveTo(page.Rows.Single(r => r.Id == "latest:m"), 1));
 
         Assert.Equal(["next-up", "latest:m", "continue-watching", "favorites:m"], Ids(page));
         Assert.Equal(Ids(page), _store.Load().Select(c => c.Id));
     }
 
     [Fact]
-    public async Task MoveByPastTheEndDoesNothing()
+    public async Task MoveToPastTheEndsOrToItsOwnPlaceSavesNothing()
     {
         var page = await Loaded();
 
-        Assert.False(page.MoveBy(page.Rows[0], -1));
-        Assert.False(page.MoveBy(page.Rows[^1], 1));
+        Assert.False(page.MoveTo(page.Rows[0], -1));
+        Assert.False(page.MoveTo(page.Rows[^1], 4));
+        Assert.False(page.MoveTo(page.Rows[1], 1));
 
         Assert.Equal(["next-up", "continue-watching", "latest:m", "favorites:m"], Ids(page));
         Assert.Equal(0, _store.Version);
-    }
-
-    [Fact]
-    public async Task MoveToInsertionPlacesTheRowInTheGap()
-    {
-        var page = await Loaded(); // next-up, continue-watching, latest:m, favorites:m
-
-        page.MoveToInsertion(page.Rows[0], 3); // the gap before favorites:m
-
-        Assert.Equal(["continue-watching", "latest:m", "next-up", "favorites:m"], Ids(page));
-        Assert.Equal(Ids(page), _store.Load().Select(c => c.Id));
-
-        page.MoveToInsertion(page.Rows[^1], 0);
-        Assert.Equal(["favorites:m", "continue-watching", "latest:m", "next-up"], Ids(page));
-
-        page.MoveToInsertion(page.Rows[1], 4); // after the last row
-        Assert.Equal(["favorites:m", "latest:m", "next-up", "continue-watching"], Ids(page));
-    }
-
-    [Fact]
-    public async Task DroppingARowOnItsOwnPlaceSavesNothing()
-    {
-        var page = await Loaded();
-
-        page.MoveToInsertion(page.Rows[1], 1);
-        page.MoveToInsertion(page.Rows[1], 2);
-
-        Assert.Equal(0, _store.Version);
-    }
-
-    [Fact]
-    public async Task ShowDropAtMarksOneGap()
-    {
-        var page = await Loaded();
-
-        page.ShowDropAt(0);
-        Assert.Equal([true, false, false, false], page.Rows.Select(r => r.DropAbove));
-        Assert.All(page.Rows, r => Assert.False(r.DropBelow));
-
-        page.ShowDropAt(4);
-        Assert.All(page.Rows, r => Assert.False(r.DropAbove));
-        Assert.Equal([false, false, false, true], page.Rows.Select(r => r.DropBelow));
-
-        page.ShowDropAt(null);
-        Assert.All(page.Rows, r => Assert.False(r.DropAbove || r.DropBelow));
     }
 
     [Fact]

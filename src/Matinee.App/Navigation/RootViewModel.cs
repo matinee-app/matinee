@@ -45,6 +45,7 @@ public sealed partial class RootViewModel(
 {
     public const string AppTitle = "Matinee";
     private static readonly TimeSpan NoticeDuration = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan ActionNoticeDuration = TimeSpan.FromSeconds(8); // long enough to reach for the button
     // Captured where the root is created (the UI thread in the app). Without one (plain unit tests) work runs inline.
     private readonly UiContext _ui = UiContext.Capture();
     private ITimer? _noticeTimer;
@@ -61,6 +62,12 @@ public sealed partial class RootViewModel(
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
+    /// <summary>The notice's button ("Undo"); null for a notice without one.</summary>
+    [ObservableProperty]
+    public partial string? NoticeAction { get; private set; }
+
+    private Action? _noticeAction;
+
     /// <summary>The open confirmation, drawn over everything; null when there is none.</summary>
     [ObservableProperty]
     public partial ConfirmDialogViewModel? Dialog { get; private set; }
@@ -72,8 +79,9 @@ public sealed partial class RootViewModel(
 
     /// <summary>Asks for one line of text over the window (a name): the trimmed text, or null when cancelled. Like
     /// <see cref="ConfirmAsync"/>, a second question while one is open is answered null at once.</summary>
-    public async Task<string?> PromptAsync(string title, string placeholder, string confirmLabel) =>
-        await AskAsync(new ConfirmDialogViewModel(title, "", confirmLabel, hasInput: true, placeholder)) is { } dialog
+    /// <param name="initial">What the box starts with, selected (the name to change).</param>
+    public async Task<string?> PromptAsync(string title, string placeholder, string confirmLabel, string initial = "") =>
+        await AskAsync(new ConfirmDialogViewModel(title, "", confirmLabel, hasInput: true, placeholder) { Text = initial }) is { } dialog
             ? dialog.Text.Trim()
             : null;
 
@@ -250,11 +258,41 @@ public sealed partial class RootViewModel(
     private void UpdateCanGoBack() => CanGoBack = Player is not null || (Current is IBackNavigable back && back.CanGoBack);
 
     /// <summary>A non-blocking message at the bottom of the window that disappears after a few seconds.</summary>
-    public void ShowNotice(string message)
+    public void ShowNotice(string message) => ShowNotice(message, null, null, NoticeDuration);
+
+    /// <summary>A notice with a button, up a little longer. The button goes with the notice: when it's pressed, when its
+    /// time is up, when another notice takes its place, or when the screen changes (it belongs to that session).</summary>
+    public void ShowNotice(string message, string actionLabel, Action action) =>
+        ShowNotice(message, actionLabel, action, ActionNoticeDuration);
+
+    private void ShowNotice(string message, string? actionLabel, Action? action, TimeSpan duration)
     {
         Notice = message;
+        NoticeAction = actionLabel;
+        _noticeAction = action;
         _noticeTimer?.Dispose();
-        _noticeTimer = time.CreateTimer(_ => OnUi(() => Notice = null), null, NoticeDuration, Timeout.InfiniteTimeSpan);
+        var shown = ++_noticeCount;
+        _noticeTimer = time.CreateTimer(_ => OnUi(() =>
+        {
+            if (shown == _noticeCount) ClearNotice(); // not a newer one
+        }), null, duration, Timeout.InfiniteTimeSpan);
+    }
+
+    private int _noticeCount;
+
+    private void ClearNotice()
+    {
+        Notice = null;
+        NoticeAction = null;
+        _noticeAction = null;
+    }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void RunNoticeAction()
+    {
+        var action = _noticeAction;
+        ClearNotice();
+        action?.Invoke();
     }
 
     // SessionGuard can trigger this from a background continuation, so the screen is built on the UI thread too. A
@@ -263,6 +301,7 @@ public sealed partial class RootViewModel(
     private void Show(RootScreen screen, Func<ObservableObject> create, bool keepShell = false) => OnUi(() =>
     {
         var content = create();
+        if (_noticeAction is not null) ClearNotice();
         if (Player is { } player)
         {
             _refreshAfterPlayer = false;

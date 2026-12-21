@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Matinee.App.Controls;
 using Matinee.App.Features.Shell;
 using Matinee.Core;
 using Matinee.Core.Settings;
@@ -14,7 +15,7 @@ public sealed partial class HomeLayoutSettings(
     HomeLayoutStore? store,
     Func<CancellationToken, Task<IReadOnlyList<MediaLibrary>>> libraries,
     string serverName,
-    string? userName) : ObservableObject
+    string? userName) : ObservableObject, IReorderSource
 {
     private IReadOnlyList<HomeRowSpec> _available = [];
 
@@ -59,39 +60,19 @@ public sealed partial class HomeLayoutSettings(
         foreach (var row in layout) Rows.Add(new HomeRowSetting(row.Row, row.Visible, this));
     }
 
-    /// <summary>Alt+↑/↓: moves <paramref name="row"/> one place (<paramref name="by"/> = -1 or 1) and saves; false at
-    /// the end of the list.</summary>
-    public bool MoveBy(HomeRowSetting row, int by)
+    string IReorderSource.KeyOf(object row) => ((HomeRowSetting)row).Id;
+
+    bool IReorderSource.MoveTo(object row, int index) => MoveTo((HomeRowSetting)row, index);
+
+    /// <summary>Moves <paramref name="row"/> to <paramref name="index"/> and saves; false, saving nothing, when it is
+    /// there already or there is no such place.</summary>
+    public bool MoveTo(HomeRowSetting row, int index)
     {
         var at = Rows.IndexOf(row);
-        var to = at + by;
-        if (at < 0 || to < 0 || to >= Rows.Count) return false;
-        Rows.Move(at, to);
+        if (at < 0 || index == at || index < 0 || index >= Rows.Count) return false;
+        Rows.Move(at, index);
         Save();
         return true;
-    }
-
-    /// <summary>A drop: puts <paramref name="row"/> into the gap before row <paramref name="gap"/> (0 = above the first,
-    /// <see cref="Rows"/>.Count = below the last) and saves. A drop on its own place saves nothing.</summary>
-    public void MoveToInsertion(HomeRowSetting row, int gap)
-    {
-        var at = Rows.IndexOf(row);
-        if (at < 0) return;
-        var to = Math.Clamp(gap > at ? gap - 1 : gap, 0, Rows.Count - 1);
-        if (to == at) return;
-        Rows.Move(at, to);
-        Save();
-    }
-
-    /// <summary>While a row is dragged over the list: marks the gap it would land in (see
-    /// <see cref="MoveToInsertion"/>); null clears the mark.</summary>
-    public void ShowDropAt(int? gap)
-    {
-        for (var i = 0; i < Rows.Count; i++)
-        {
-            Rows[i].DropAbove = gap == i;
-            Rows[i].DropBelow = gap == Rows.Count && i == Rows.Count - 1;
-        }
     }
 
     internal void Save()
@@ -101,7 +82,7 @@ public sealed partial class HomeLayoutSettings(
     }
 }
 
-/// <summary>One row in Settings › Home: shown or not, and the drop mark while another row is dragged over it.</summary>
+/// <summary>One row in Settings › Home: shown or not.</summary>
 public sealed partial class HomeRowSetting : ObservableObject
 {
     private readonly HomeLayoutSettings _owner;
@@ -127,9 +108,4 @@ public sealed partial class HomeRowSetting : ObservableObject
     {
         if (_ready) _owner.Save();
     }
-
-    /// <summary>The drop mark: a line above this row (the gap before it) or, on the last row, below it.</summary>
-    [ObservableProperty] public partial bool DropAbove { get; set; }
-
-    [ObservableProperty] public partial bool DropBelow { get; set; }
 }

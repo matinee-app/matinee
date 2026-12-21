@@ -10,10 +10,12 @@
   <!-- 2:3 poster and its title. -->
   <Button Classes="bare card" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch">
     <Button.ContextMenu>
-      <ContextMenu>
+      <ContextMenu Opening="OnMenuOpening">
         <MenuItem Header="{Binding WatchedLabel}" Command="{Binding ToggleWatchedCommand}" IsVisible="{Binding CanMarkWatched}" />
         <MenuItem Header="{Binding FavoriteLabel}" Command="{Binding ToggleFavoriteCommand}" />
         <MenuItem Header="Add to playlist" pl:PlaylistSubmenu.IsPlaylistMenu="True" IsVisible="{Binding CanAddToPlaylist}" />
+        <MenuItem Header="Rename…" Command="{Binding RenamePlaylistCommand}" IsVisible="{Binding CanRenamePlaylist}" />
+        <MenuItem Header="Delete…" Command="{Binding DeletePlaylistCommand}" IsVisible="{Binding CanDeletePlaylist}" />
       </ContextMenu>
     </Button.ContextMenu>
     <StackPanel Spacing="8">
