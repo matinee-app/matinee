@@ -44,8 +44,9 @@ move is saved (`IReorderSource` stays as it is).
 - **Start:** press the handle and move a few pixels. A plain click does nothing.
 - **During:** the lifted row moves up and down only. The ghost starts in the row's own place. A row slides when the
   lifted row passes its middle, over about 150–200 ms. Near an edge the list scrolls, as today.
-- **Let go:** the lifted row glides into the ghost's place, then the move is made. Back where it started: nothing is
-  moved or saved. Letting go off to the side drops at the ghost too (this used to cancel).
+- **Let go:** the move is made at once, and the lifted row glides into the ghost's place on top of it. (Changed while
+  planning from "glides, then moves": leaving the page during the glide would have lost the move.) Back where it
+  started: nothing is moved or saved. Letting go off to the side drops at the ghost too (this used to cancel).
 - **Cancel:** Esc, the window losing focus, losing the mouse capture, the list changing, `Source` changing or the list
   leaving the window. Everything goes back and nothing is saved.
 - **Unchanged:** Alt+↑/↓ (after a drop it goes on with the dropped row), Tab order, saving.
