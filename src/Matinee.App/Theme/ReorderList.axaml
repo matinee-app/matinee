@@ -1,13 +1,31 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="using:Matinee.App.Controls">
-  <!-- A row of ReorderList: the grip, the row, and the line marking the gap a dragged row would land in. The only grip
-       and drop mark in Matinee; a list's own template holds neither. -->
+  <!-- ReorderList: the rows, and over them the two pictures of a dragged row: a faded one where it would land, and the
+       lifted one under the mouse. They scroll with the rows, and a scroll viewer clips them like rows. -->
+  <ControlTheme x:Key="{x:Type c:ReorderList}" TargetType="c:ReorderList">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+          <Canvas Name="PART_DragLayer" IsHitTestVisible="False" IsVisible="False">
+            <Image Name="PART_Ghost" Stretch="Fill" Opacity="0.35" />
+            <Border Name="PART_Lifted" CornerRadius="6" Background="{DynamicResource SurfaceHoverBrush}"
+                    BoxShadow="0 6 18 0 #66000000">
+              <Image Name="PART_LiftedImage" Stretch="Fill" />
+            </Border>
+          </Canvas>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- A row of ReorderList: the grip and the row. The only grip in Matinee; a list's own template holds none. -->
   <ControlTheme x:Key="{x:Type c:ReorderRow}" TargetType="c:ReorderRow">
     <Setter Property="Template">
       <ControlTemplate>
-        <!-- Transparent, not null: a drop counts on the row's empty space too. -->
-        <Panel Background="Transparent">
+        <!-- Transparent, not null: Alt+↑/↓ finds the row under the mouse on its empty space too. -->
+        <Panel x:Name="Row" Background="Transparent">
           <Grid ColumnDefinitions="Auto,*">
             <Border x:Name="Grip" Classes="grip" Background="Transparent" Padding="4,6" Margin="0,0,8,0"
                     VerticalAlignment="Center" Cursor="SizeNorthSouth" ToolTip.Tip="Drag, or point at the row and press Alt+↑/↓" IsVisible="False">
@@ -18,15 +36,10 @@
             <ContentPresenter Grid.Column="1" x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}" />
           </Grid>
-          <Border x:Name="MarkAbove" Height="2" VerticalAlignment="Top" Background="{DynamicResource AccentBrush}"
-                  IsHitTestVisible="False" IsVisible="False" />
-          <Border x:Name="MarkBelow" Height="2" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}"
-                  IsHitTestVisible="False" IsVisible="False" />
         </Panel>
       </ControlTemplate>
     </Setter>
     <Style Selector="^:movable /template/ Border#Grip"><Setter Property="IsVisible" Value="True" /></Style>
-    <Style Selector="^:dropabove /template/ Border#MarkAbove"><Setter Property="IsVisible" Value="True" /></Style>
-    <Style Selector="^:dropbelow /template/ Border#MarkBelow"><Setter Property="IsVisible" Value="True" /></Style>
+    <Style Selector="^:dragged /template/ Panel#Row"><Setter Property="Opacity" Value="0" /></Style>
   </ControlTheme>
 </ResourceDictionary>

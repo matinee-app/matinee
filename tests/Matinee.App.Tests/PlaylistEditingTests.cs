@@ -501,6 +501,57 @@ public sealed class PlaylistEditingTests : IDisposable
         return (window, window.GetVisualDescendants().OfType<ReorderList>().Single());
     }
 
+    /// <summary>Presses the first row's grip and drags it past the third row's middle.</summary>
+    private static void DragFirstToThird(Window window, ReorderList list)
+    {
+        Avalonia.Point Middle(int row)
+        {
+            var grip = list.ContainerFromIndex(row)!.GetVisualDescendants().OfType<Control>().Single(c => c.Classes.Contains("grip"));
+            return grip.TranslatePoint(new Avalonia.Point(grip.Bounds.Width / 2, grip.Bounds.Height / 2), window)!.Value;
+        }
+        var to = Middle(2);
+        window.MouseDown(Middle(0), MouseButton.Left);
+        window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(2, list.Landing);
+    }
+
+    [AvaloniaFact]
+    public async Task DraggingARowByItsGripMovesItOnTheServer()
+    {
+        var (window, list) = await InWindow();
+        var page = (PlaylistViewModel)_shell.Pages.Current!;
+
+        DragFirstToThird(window, list);
+        window.MouseUp(default, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        await page.PendingEdits;
+
+        Assert.Equal("b c a d", Order(page));
+        Assert.Equal(["MoveInPlaylistAsync(p1, entry-a, entry-c)"], Edits);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task AReloadMidDragCancelsIt()
+    {
+        var (window, list) = await InWindow();
+        var page = (PlaylistViewModel)_shell.Pages.Current!;
+        DragFirstToThird(window, list);
+
+        _items = [_items[1], _items[0]];
+        await page.RetryCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(list.Landing);
+        window.MouseUp(default, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("b a", Order(page));
+        Assert.Empty(Edits);
+        Assert.All(list.GetRealizedContainers(), r => Assert.DoesNotContain(":dragged", r.Classes));
+        window.Close();
+    }
+
     private static string? FocusedRow(Window window) =>
         window.FocusManager!.GetFocusedElement() is Button { DataContext: PlaylistRowViewModel row } b && b.Classes.Contains("card") ? row.Card.Item.Id : null;
 
