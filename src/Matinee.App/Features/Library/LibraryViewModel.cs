@@ -475,7 +475,8 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
     public event Action<int>? ScrollToIndex;
 
     /// <summary>Scrolls to the first item at or after <paramref name="letter"/> in the current order. The server
-    /// counts the items sorting before it (same filters); a failure does nothing, it's only a shortcut.</summary>
+    /// counts the items sorting before it (same filters); a failure does nothing, it's only a shortcut, unless the
+    /// session has expired: that goes to login.</summary>
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private async Task JumpToAsync(string letter)
     {
@@ -485,13 +486,16 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         var after = letter == "#" ? "a" : ((char)(first![0] + 1)).ToString();
         try
         {
-            int index;
-            if (!Descending) index = first is null ? 0 : await CountBeforeAsync(first);
-            else index = source.Count - await CountBeforeAsync(after);
-            if (source != Items || Lifetime.IsCancellationRequested) return; // the list changed meanwhile
-            ScrollToIndex?.Invoke(Math.Clamp(index, 0, Math.Max(0, source.Count - 1)));
+            await Context.Guard.RunAsync(async () =>
+            {
+                int index;
+                if (!Descending) index = first is null ? 0 : await CountBeforeAsync(first);
+                else index = source.Count - await CountBeforeAsync(after);
+                if (source != Items || Lifetime.IsCancellationRequested) return; // the list changed meanwhile
+                ScrollToIndex?.Invoke(Math.Clamp(index, 0, Math.Max(0, source.Count - 1)));
+            });
         }
-        catch (Exception e) when (e is not Jellyfin.AuthExpiredException)
+        catch (Exception)
         {
             // Nothing to show: the grid is still there to scroll by hand.
         }

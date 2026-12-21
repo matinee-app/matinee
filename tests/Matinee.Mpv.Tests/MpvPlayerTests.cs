@@ -349,6 +349,47 @@ public sealed class MpvPlayerTests : IDisposable
         await Wait.Until(() => player.Destroyed, "destroyed after the event thread stopped");
     }
 
+    /// <summary>Switching episodes twice in a row: "file loaded" for the first one can still be queued when the second
+    /// load starts, and says nothing about it.</summary>
+    [Fact]
+    public async Task ALateEventOfAReplacedFileDoesNotFinishTheNextLoad()
+    {
+        var armed = false;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var gate = new ManualResetEventSlim();
+        await using var player = MpvPlayer.Create(new NullVideoSurface(), new PlayerOptions(true, 1.0, 64, NullAudio: true), action =>
+        {
+            // Holds the event thread, so mpv's events queue up.
+            if (Volatile.Read(ref armed) && Thread.CurrentThread.Name == "mpv events")
+            {
+                entered.TrySetResult();
+                gate.Wait();
+            }
+            action();
+        });
+        try
+        {
+            await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
+            Volatile.Write(ref armed, true);
+            player.SetPaused(true);
+            await entered.Task.WaitAsync(Timeout);
+
+            var first = player.LoadAsync(Media(TimeSpan.FromSeconds(3)), CancellationToken.None);
+            await Wait.Until(() => player.Handle.GetDouble("time-pos") >= 2.5, "mpv to load the first file");
+            var second = player.LoadAsync(Media(stream: _server.Url("/Videos/missing")), CancellationToken.None);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(Timeout));
+            Volatile.Write(ref armed, false);
+            gate.Set();
+
+            await Assert.ThrowsAsync<PlayerException>(() => second.WaitAsync(Timeout));
+        }
+        finally
+        {
+            Volatile.Write(ref armed, false);
+            gate.Set();
+        }
+    }
+
     [Fact]
     public async Task JoinTimeoutIsPerPlayer()
     {

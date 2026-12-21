@@ -25,11 +25,13 @@ public sealed class ImageLoaderTests : IDisposable
         /// <summary>Called with the request's number (1-based) before it's answered.</summary>
         public Action<int>? OnRequest { get; init; }
 
+        public byte[] Body { get; init; } = Png;
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var n = Interlocked.Increment(ref _requests);
             OnRequest?.Invoke(n);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Png) });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Body) });
         }
     }
 
@@ -110,6 +112,25 @@ public sealed class ImageLoaderTests : IDisposable
         {
             held?.Dispose();
         }
+    }
+
+    /// <summary>The server never sends more than it has: a 100 px picture asked for at 320 comes back 100 px wide.
+    /// Enlarging it while decoding only costs memory; it's stretched when drawn.</summary>
+    [AvaloniaTheory]
+    [InlineData(100, 100)]
+    [InlineData(320, 320)]
+    [InlineData(800, 320)]
+    public async Task DecodesNoWiderThanThePictureIs(int width, int decoded)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(width, width / 2);
+        using var png = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        var loader = new ImageLoader(() => new ImageSource(new FakeMediaServer(), "k1"),
+            new DiskImageCache(_dir.Path, new HttpClient(new PngServer { Body = png.ToArray() })),
+            new DisplayTrackedCache<string, Bitmap>(10_000_000, b => b.PixelSize.Width * b.PixelSize.Height * 4L));
+
+        var shown = await loader.AcquireAsync(new ImageRef("i1", ImageKind.Primary, "t1"), 320, CancellationToken.None);
+
+        Assert.Equal(decoded, shown!.PixelSize.Width);
     }
 
     [Fact]

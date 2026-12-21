@@ -56,6 +56,12 @@ internal static unsafe partial class MpvNative
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct EventStartFile
+    {
+        public long PlaylistEntryId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct EventEndFile
     {
         public MpvEndFileReason Reason;

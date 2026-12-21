@@ -197,6 +197,7 @@ public sealed unsafe class MpvHandle : IDisposable
         string? propertyName = null, logLevel = null, logText = null;
         object? value = null;
         MpvEndFileReason? reason = null;
+        long? entry = null;
         var error = e->Error;
         switch (e->EventId)
         {
@@ -221,9 +222,13 @@ public sealed unsafe class MpvHandle : IDisposable
                 var end = (MpvNative.EventEndFile*)e->Data;
                 reason = end->Reason;
                 error = end->Error;
+                entry = end->PlaylistEntryId;
+                break;
+            case MpvEventId.StartFile when e->Data is not null:
+                entry = ((MpvNative.EventStartFile*)e->Data)->PlaylistEntryId;
                 break;
         }
-        return new MpvEvent(e->EventId, error, e->ReplyUserdata, propertyName, value, reason, logLevel, logText);
+        return new MpvEvent(e->EventId, error, e->ReplyUserdata, propertyName, value, reason, logLevel, logText, entry);
     }
 
     /// <summary>Makes a pending <see cref="WaitEvent"/> return.</summary>

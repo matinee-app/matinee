@@ -138,7 +138,9 @@ public sealed class SeekBar : Control
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
+        if (_drag is null) return; // let go of in OnPointerReleased
         _drag = null;
+        Hover(null); // taken away mid-drag (another window came up): no leave follows, and a move shows it again
         InvalidateVisual();
     }
 }

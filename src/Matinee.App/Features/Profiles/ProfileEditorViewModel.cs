@@ -59,6 +59,16 @@ public sealed partial class ProfileEditorViewModel : ObservableObject
     [ObservableProperty]
     public partial Bitmap? Preview { get; private set; }
 
+    private Bitmap? _picked; // decoded here, unlike the profile's saved picture, which is the store's
+
+    /// <summary>Shows another picture (or none) and disposes the picked one it replaces.</summary>
+    private void ShowPicked(Bitmap? picture)
+    {
+        var replaced = _picked;
+        Preview = _picked = picture;
+        replaced?.Dispose();
+    }
+
     [ObservableProperty]
     public partial bool HasPicture { get; private set; }
 
@@ -90,7 +100,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject
             await using var stream = await picker.PickAsync();
             if (stream is null) return;
             var png = await Task.Run(() => AvatarPictures.Prepare(stream));
-            Preview = AvatarPictures.Decode(png);
+            ShowPicked(AvatarPictures.Decode(png));
             HasPicture = true;
             PictureError = null;
             _picture = new PictureChange.Replace(png);
@@ -108,7 +118,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject
     [RelayCommand]
     private void RemovePicture()
     {
-        Preview = null;
+        ShowPicked(null);
         HasPicture = false;
         PictureError = null;
         _picture = new PictureChange.Remove();

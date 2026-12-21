@@ -394,8 +394,13 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private Task Close() => CloseAsync();
 
-    /// <summary>Stops (reporting it), keeps the volume for next time and disposes the player. Once.</summary>
+    /// <summary>Stops, keeps the volume for next time and disposes the player; <see cref="Closed"/> follows at once. The
+    /// task ends when the server has the stop report too (<see cref="StopReported"/>), so quitting can wait for it.
+    /// Once.</summary>
     public Task CloseAsync() => CloseCoreAsync(null);
+
+    /// <summary>Done when the server has the stop report, or didn't answer in time.</summary>
+    public Task StopReported { get; private set; } = Task.CompletedTask;
 
     private Task CloseCoreAsync(string? failure) => _close ??= CloseOnceAsync(failure);
 
@@ -408,7 +413,8 @@ public sealed partial class PlayerViewModel : ObservableObject
         _autoSkipTimer?.Dispose();
         KeepAwake?.Set(false);
         StopPreviews(); // not awaited: nothing they make reaches this view model any more, and closing must not wait on them
-        if (_session is not null) await _session.StopAsync();
+        // The report holds the position as of now. It isn't waited for here: a slow server must not keep the video going.
+        if (_session is not null) StopReported = _session.StopAsync();
         if (_player is not null)
         {
             await SavePlayerSettingsAsync(_player.State.Volume, IsNightMode, IsFillScreen);
@@ -417,6 +423,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         }
         if (failure is not null) Failed?.Invoke(failure);
         Closed?.Invoke();
+        await StopReported;
     }
 
     /// <summary>The volume, night mode and fill screen, as they are now, for the next playback.</summary>

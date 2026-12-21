@@ -226,4 +226,49 @@ public sealed class ProfileEditorViewModelTests
         using var bitmap = SKBitmap.Decode(png);
         return (bitmap.Width, bitmap.Height);
     }
+
+    private static bool IsDisposed(Avalonia.Media.Imaging.Bitmap bitmap)
+    {
+        try
+        {
+            return bitmap.PixelSize.Width < 0;
+        }
+        catch (Exception e) when (e is ObjectDisposedException or NullReferenceException)
+        {
+            return true;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("choose")]
+    [InlineData("remove")]
+    public async Task APickedPictureIsDisposedOnceItIsReplaced(string next)
+    {
+        var editor = New();
+        _profiles.FilePicker = new FakeFilePicker(Png());
+        await editor.ChoosePictureCommand.ExecuteAsync(null);
+        var picked = editor.Preview!;
+        Assert.False(IsDisposed(picked));
+
+        if (next == "choose") await editor.ChoosePictureCommand.ExecuteAsync(null);
+        else editor.RemovePictureCommand.Execute(null);
+
+        Assert.True(IsDisposed(picked));
+        Assert.NotSame(picked, editor.Preview);
+    }
+
+    /// <summary>The profile's saved picture belongs to the store, which shows it elsewhere too.</summary>
+    [AvaloniaFact]
+    public async Task TheSavedPictureIsNotDisposed()
+    {
+        using var saved = AvatarPictures.Decode(Png());
+        _profiles.Pictures[FakeProfiles.Jill.Id] = saved;
+        var editor = Edit(FakeProfiles.Jill);
+        Assert.Same(saved, editor.Preview);
+
+        _profiles.FilePicker = new FakeFilePicker(Png());
+        await editor.ChoosePictureCommand.ExecuteAsync(null);
+
+        Assert.False(IsDisposed(saved));
+    }
 }
