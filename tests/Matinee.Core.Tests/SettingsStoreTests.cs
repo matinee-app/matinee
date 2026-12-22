@@ -28,7 +28,7 @@ public sealed class SettingsStoreTests : IDisposable
         DefaultTracks = new TrackPreference("hun", SubtitleMode.ForcedOnly, "eng"),
         SeekStepSeconds = 30, AutoplayNext = false, HardwareDecoding = false, SeekBarPreviews = false,
         SubtitleScale = 1.25, SubtitleStyle = SubtitleStyle.Default with { Position = 90 },
-        CacheMiB = 500, PreviewStorageMiB = 500, Volume = 140, NightMode = true, FillScreen = true, RailOpen = false,
+        CacheMiB = 500, PreviewStorageMiB = 500, Volume = 140, NightMode = true, FillScreen = true, ShowTimeLeft = true, RailOpen = false,
         IntroKeywords = ["op"], OutroKeywords = ["ed"], AutoSkip = AutoSkipMode.IntroAndCredits,
         MaxResolution = Playback.MaxResolution.FullHd, PreferSdr = true, AutomaticUpdateChecks = false, Theme = AppTheme.Light,
         Shortcuts = new Dictionary<string, IReadOnlyList<string>> { ["ToggleMute"] = ["U"] },

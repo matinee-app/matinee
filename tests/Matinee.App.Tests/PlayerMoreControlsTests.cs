@@ -242,7 +242,7 @@ public sealed class PlayerMoreControlsTests : IDisposable
     {
         var vm = await Started();
         Assert.False(vm.IsKeyHelpOpen);
-        Assert.Contains(new PlayerKeyHelp("?", "Show these keys"), vm.KeyHelp);
+        Assert.Contains(new PlayerKeyHelp("?", "Show these keys"), vm.KeyHelp.SelectMany(c => c).SelectMany(g => g.Rows));
 
         vm.HandleKey(Key.OemQuestion, KeyModifiers.Shift);
         Assert.True(vm.IsKeyHelpOpen);
@@ -351,8 +351,12 @@ public sealed class PlayerMoreControlsTests : IDisposable
 
         var card = overlay.GetVisualDescendants().OfType<KeyHelpView>().Single();
         Assert.True(card.IsVisible);
-        var rows = card.GetVisualDescendants().OfType<ItemsControl>().Single().ItemsView.Count;
-        Assert.Equal(vm.KeyHelp.Count, rows);
+        var shown = card.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToHashSet();
+        Assert.All(vm.KeyHelp.SelectMany(c => c), g =>
+        {
+            Assert.Contains(g.Title, shown);
+            Assert.All(g.Rows, r => Assert.True(shown.Contains(r.Keys) && shown.Contains(r.Action), r.Action));
+        });
 
         overlay.MouseDown(new Avalonia.Point(640, 360), MouseButton.Left);
         overlay.MouseUp(new Avalonia.Point(640, 360), MouseButton.Left);

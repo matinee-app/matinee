@@ -204,7 +204,7 @@ public sealed class ShortcutRoutingTests : IDisposable
         Change(ShortcutCatalog.Of(PlayerCommand.ShowKeyHelp), new KeyChord(PhysicalKey.H));
 
         Assert.Equal("Press H or Esc, or click, to close.", vm.KeyHelpHint);
-        Assert.Contains(new PlayerKeyHelp("H", "Show these keys"), vm.KeyHelp);
+        Assert.Contains(new PlayerKeyHelp("H", "Show these keys"), vm.KeyHelp.SelectMany(c => c).SelectMany(g => g.Rows));
         Assert.Contains(nameof(vm.KeyHelp), raised);
         Assert.Contains(nameof(vm.KeyHelpHint), raised);
         Change(ShortcutCatalog.Of(PlayerCommand.ShowKeyHelp));

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -53,6 +54,19 @@ public sealed class ShortcutTipTests : IDisposable
         Assert.Contains("Mute (U)", Tips(view));
         Change(ShortcutCatalog.Of(PlayerCommand.ToggleMute));
         Assert.Contains("Mute", Tips(view));
+        window.Close();
+    }
+
+    /// <summary>A screen reader says "button" for an icon without a name.</summary>
+    [AvaloniaFact]
+    public void EveryPlayerButtonHasANameWithoutItsKey()
+    {
+        var (window, view) = ShowOverlay();
+        var names = view.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("player"))
+            .Select(b => (Tip: ToolTip.GetTip(b), Name: ControlAutomationPeer.CreatePeerForElement(b).GetName())).ToList();
+
+        Assert.Contains(names, b => b.Name == "Mute");
+        Assert.All(names, b => Assert.False(string.IsNullOrEmpty(b.Name) || b.Name.Contains('('), $"{b.Tip}: '{b.Name}'"));
         window.Close();
     }
 

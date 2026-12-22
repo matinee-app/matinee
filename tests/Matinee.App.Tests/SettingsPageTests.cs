@@ -72,6 +72,8 @@ public sealed class SettingsPageTests : IDisposable
             p => p.Theme = p.ThemeChoices.Single(t => t.Theme == AppTheme.Light), s => s.Theme, AppTheme.Light),
         ["fill screen"] = new(s => s with { FillScreen = true }, p => p.FillScreen, true,
             p => p.FillScreen = false, s => s.FillScreen, false),
+        ["time left"] = new(s => s with { ShowTimeLeft = true }, p => p.ShowTimeLeft, true,
+            p => p.ShowTimeLeft = false, s => s.ShowTimeLeft, false),
     };
 
     public static TheoryData<string> PageSettingNames => [.. PageSettings.Keys];

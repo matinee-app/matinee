@@ -69,7 +69,9 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial string? Subtitle { get; private set; }
     [ObservableProperty] public partial bool IsEpisode { get; private set; }
     [ObservableProperty] public partial string PositionLabel { get; private set; } = "0:00";
-    [ObservableProperty] public partial string DurationLabel { get; private set; } = "--:--";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ClockTotal))]
+    public partial string DurationLabel { get; private set; } = "--:--";
     /// <summary>The duration in seconds (0 while unknown), for the seek bar's hover time.</summary>
     [ObservableProperty] public partial double DurationSeconds { get; private set; }
     [ObservableProperty] public partial double Progress { get; private set; }
@@ -174,6 +176,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         ApplyNightMode(saved.NightMode);
         ApplyFillScreen(saved.FillScreen);
         ShowSubtitleSize(saved.SubtitleScale);
+        PickTimeLeft(saved.ShowTimeLeft);
         try
         {
             await _session.StartAsync(_request, CancellationToken.None);
@@ -481,13 +484,14 @@ public sealed partial class PlayerViewModel : ObservableObject
         _hideTimer?.Dispose();
         _noticeTimer?.Dispose();
         _autoSkipTimer?.Dispose();
+        _endTimer?.Dispose();
         KeepAwake?.Set(false);
         StopPreviews(); // not awaited: nothing they make reaches this view model any more, and closing must not wait on them
         // The report holds the position as of now. It isn't waited for here: a slow server must not keep the video going.
         if (_session is not null) StopReported = _session.StopAsync();
         if (_player is not null)
         {
-            await SavePlayerSettingsAsync(_player.State.Volume, IsNightMode, IsFillScreen, _pickedSubtitleScale);
+            await SavePlayerSettingsAsync(_player.State.Volume, IsNightMode, IsFillScreen, IsTimeLeftPicked, _pickedSubtitleScale);
             _player.StateChanged -= OnStateChanged;
             await _player.DisposeAsync();
         }
@@ -496,19 +500,21 @@ public sealed partial class PlayerViewModel : ObservableObject
         await StopReported;
     }
 
-    /// <summary>The volume, night mode and fill screen, as they are now, and a subtitle size picked here, for the next
+    /// <summary>The volume, night mode, fill screen and clock, as they are now, and a subtitle size picked here, for the next
     /// playback.</summary>
-    private async Task SavePlayerSettingsAsync(int volume, bool nightMode, bool fillScreen, double? subtitleScale)
+    private async Task SavePlayerSettingsAsync(int volume, bool nightMode, bool fillScreen, bool timeLeft, double? subtitleScale)
     {
         try
         {
             // Only these change: a setting changed elsewhere meanwhile is kept.
             var current = _settings.Load();
             if (current.Volume != volume || current.NightMode != nightMode || current.FillScreen != fillScreen
+                || current.ShowTimeLeft != timeLeft
                 || (subtitleScale is { } picked && !current.SubtitleScale.Equals(picked)))
                 await _settings.UpdateAsync(s => s with
                     {
-                        Volume = volume, NightMode = nightMode, FillScreen = fillScreen, SubtitleScale = subtitleScale ?? s.SubtitleScale,
+                        Volume = volume, NightMode = nightMode, FillScreen = fillScreen, ShowTimeLeft = timeLeft,
+                        SubtitleScale = subtitleScale ?? s.SubtitleScale,
                     },
                     CancellationToken.None);
         }
@@ -560,6 +566,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             Progress = 0;
             BufferedUntil = 0;
         }
+        UpdateTimeLeft(state);
     }
 
     /// <summary>A duration that moves by less than this doesn't move the marks visibly: they aren't rebuilt.</summary>

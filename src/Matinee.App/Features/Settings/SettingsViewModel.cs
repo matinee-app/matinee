@@ -181,6 +181,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>The player's fill screen (also toggled in the player with W or the Video menu).</summary>
     [ObservableProperty] public partial bool FillScreen { get; set; }
 
+    /// <summary>The player's clock counts down (also toggled by a click on it).</summary>
+    [ObservableProperty] public partial bool ShowTimeLeft { get; set; }
+
     public IReadOnlyList<ThemeOption> ThemeChoices { get; } = Themes.All;
     [ObservableProperty] public partial ThemeOption? Theme { get; set; }
 
@@ -275,6 +278,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             PreferSdr = s.PreferSdr;
             NightMode = s.NightMode;
             FillScreen = s.FillScreen;
+            ShowTimeLeft = s.ShowTimeLeft;
             Theme = Themes.Of(s.Theme);
             AutomaticUpdateChecks = context.Updates?.AutomaticChecks(s.AutomaticUpdateChecks) ?? false;
         }
@@ -310,6 +314,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnPreferSdrChanged(bool value) => Save(s => s with { PreferSdr = value });
     partial void OnNightModeChanged(bool value) => Save(s => s with { NightMode = value });
     partial void OnFillScreenChanged(bool value) => Save(s => s with { FillScreen = value });
+    partial void OnShowTimeLeftChanged(bool value) => Save(s => s with { ShowTimeLeft = value });
 
     /// <summary>The whole app changes at once, and the choice is saved.</summary>
     partial void OnThemeChanged(ThemeOption? value)

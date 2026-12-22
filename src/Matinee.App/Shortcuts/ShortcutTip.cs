@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Data;
 
 namespace Matinee.App.Shortcuts;
 
@@ -7,7 +9,8 @@ namespace Matinee.App.Shortcuts;
 /// Attached properties that name an action's current key in a view:
 /// <c>&lt;Button s:ShortcutTip.Actions="ToggleMute" s:ShortcutTip.Tip="Mute" /&gt;</c> has the tooltip "Mute (M)".
 /// The view's root binds <c>Source</c> once; everything in it inherits it. A control follows changes only while it's on
-/// screen (the service outlives every view) and catches up when it's shown again.
+/// screen (the service outlives every view) and catches up when it's shown again. The tip without its keys is also the
+/// control's name for a screen reader, unless the view gives it one.
 /// </summary>
 public static class ShortcutTip
 {
@@ -59,6 +62,8 @@ public static class ShortcutTip
         private readonly Control _control;
         private ShortcutService? _heard;
         private bool _onScreen;
+        private string? _name;
+        private IDisposable? _named;
 
         public Listener(Control control)
         {
@@ -72,8 +77,21 @@ public static class ShortcutTip
         {
             var source = GetSource(_control);
             Listen(_onScreen ? source : null);
-            if (GetTip(_control) is { } tip) ToolTip.SetTip(_control, Named(source, tip));
+            if (GetTip(_control) is { } tip)
+            {
+                ToolTip.SetTip(_control, Named(source, tip));
+                Name(tip);
+            }
             if (_control is ContentControl button && GetText(button) is { } text) button.Content = Named(source, text);
+        }
+
+        /// <summary>At a style's priority, so a name set in the view wins.</summary>
+        private void Name(string tip)
+        {
+            if (tip == _name) return;
+            _name = tip;
+            _named?.Dispose();
+            _named = _control.SetValue(AutomationProperties.NameProperty, tip, BindingPriority.Style);
         }
 
         private void Listen(ShortcutService? source)

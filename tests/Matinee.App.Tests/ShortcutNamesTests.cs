@@ -58,7 +58,11 @@ public class ShortcutNamesTests
         Assert.Equal("Restart", _shortcuts.Tip("Restart", A(PlayerCommand.Restart))); // a media key alone isn't named
     }
 
-    private string? Help(string action) => ShortcutHelp.Rows(_shortcuts).SingleOrDefault(r => r.Action == action)?.Keys;
+    private string? Help(string action) => Rows().SingleOrDefault(r => r.Action == action)?.Keys;
+
+    private IEnumerable<PlayerKeyGroup> Groups() => ShortcutHelp.Columns(_shortcuts).SelectMany(c => c);
+
+    private IEnumerable<PlayerKeyHelp> Rows() => Groups().SelectMany(g => g.Rows);
 
     [Fact]
     public void HelpRows()
@@ -76,6 +80,19 @@ public class ShortcutNamesTests
         Assert.Equal("U / M", Help("Mute"));
     }
 
+    /// <summary>The columns name their sections: one left out would lose its keys from the help.</summary>
+    [Fact]
+    public void EveryPlayerActionWithAKeyIsInTheHelpAndAGroupWithoutKeysIsNot()
+    {
+        var actions = ShortcutCatalog.All.Where(a => a.Group == ShortcutGroup.Player && a.Section != ShortcutSection.Jump).Select(a => a.Label);
+        Assert.Empty(actions.Except(Rows().Select(r => r.Action)));
+        Assert.Contains(Groups(), g => g.Title == "Picture");
+
+        foreach (var action in ShortcutCatalog.All.Where(a => a.Section == ShortcutSection.Picture)) Change(action.Player!.Value);
+
+        Assert.DoesNotContain(Groups(), g => g.Title == "Picture");
+    }
+
     [Fact]
     public void TheJumpKeysShareARowUntilOneChanges()
     {
@@ -89,7 +106,7 @@ public class ShortcutNamesTests
         Assert.Null(Help("Jump to 0–90 %"));
         Assert.Equal("Num 3", Help("Jump to 30 %"));
         Assert.Equal("4 / Num 4", Help("Jump to 40 %"));
-        Assert.Equal(10, ShortcutHelp.Rows(_shortcuts).Count(r => r.Action.StartsWith("Jump to", StringComparison.Ordinal)));
+        Assert.Equal(10, Rows().Count(r => r.Action.StartsWith("Jump to", StringComparison.Ordinal)));
     }
 
     [Fact]
