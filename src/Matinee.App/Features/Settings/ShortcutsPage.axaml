@@ -63,7 +63,7 @@
                         </Grid>
                         <StackPanel Spacing="4" Margin="0,4" IsVisible="{Binding IsRecording}">
                           <Border Padding="12,6" CornerRadius="{DynamicResource ControlRadius}" BorderThickness="1"
-                                  BorderBrush="{DynamicResource AccentBrush}">
+                                  BorderBrush="{DynamicResource AccentInkBrush}">
                             <TextBlock Text="Press a key…" AutomationProperties.LiveSetting="Assertive" />
                           </Border>
                           <TextBlock Classes="caption" Text="{Binding Refusal}" AutomationProperties.LiveSetting="Assertive"

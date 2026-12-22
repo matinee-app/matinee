@@ -27,9 +27,8 @@
                     <Border Width="120" Height="120" CornerRadius="60" Background="#8C0B0C0F" IsHitTestVisible="False"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             IsVisible="{Binding $parent[ItemsControl].((vm:ProfilePickerViewModel)DataContext).IsManaging}">
-                      <Path x:Name="EditMark" Classes="icon" Width="32" Height="32" Stretch="Uniform"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconEdit}"
-                            Stroke="{DynamicResource TextBrush}" />
+                      <Path x:Name="EditMark" Classes="icon onPicture" Width="32" Height="32" Stretch="Uniform"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconEdit}" />
                     </Border>
                   </Grid>
                   <TextBlock Classes="muted tileName" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"

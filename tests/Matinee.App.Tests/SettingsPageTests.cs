@@ -68,6 +68,8 @@ public sealed class SettingsPageTests : IDisposable
             p => p.PreferSdr = false, s => s.PreferSdr, false),
         ["night mode"] = new(s => s with { NightMode = true }, p => p.NightMode, true,
             p => p.NightMode = false, s => s.NightMode, false),
+        ["theme"] = new(s => s with { Theme = AppTheme.Dark }, p => p.Theme!.Theme, AppTheme.Dark,
+            p => p.Theme = p.ThemeChoices.Single(t => t.Theme == AppTheme.Light), s => s.Theme, AppTheme.Light),
         ["fill screen"] = new(s => s with { FillScreen = true }, p => p.FillScreen, true,
             p => p.FillScreen = false, s => s.FillScreen, false),
     };
@@ -385,10 +387,27 @@ public sealed class SettingsPageTests : IDisposable
     {
         var page = new SettingsViewModel(_f.Context);
 
-        Assert.Equal(["Playback", "Audio & subtitles", "Shortcuts", "Home", "Side rail", "Accounts", "Player", "Network & storage", "About"],
+        Assert.Equal(["Appearance", "Playback", "Audio & subtitles", "Shortcuts", "Home", "Side rail", "Accounts", "Player", "Network & storage", "About"],
             page.Categories.Select(c => c.Label));
-        Assert.Equal(["Personal settings", null, null, null, null, null, "Application settings", null, null], page.Categories.Select(c => c.Heading));
-        Assert.Equal([true, true, true, true, true, true, false, false, false], page.Categories.Select(c => c.IsPersonal));
+        Assert.Equal(["Personal settings", null, null, null, null, null, null, "Application settings", null, null], page.Categories.Select(c => c.Heading));
+        Assert.Equal([true, true, true, true, true, true, true, false, false, false], page.Categories.Select(c => c.IsPersonal));
+        Assert.Equal(SettingsCategory.Playback, page.Category); // the one it opens on
+    }
+
+    [Fact]
+    public async Task PickingAThemeShowsItAtOnceAndOpeningThePageChangesNothing()
+    {
+        await _f.Settings.SaveAsync(AppSettings.Default with { Theme = AppTheme.Dark }, CancellationToken.None);
+        var shown = new Matinee.App.Theming.ThemeService();
+        var page = new SettingsViewModel(_f.Context with { Theme = shown });
+
+        await page.OnNavigatedToAsync(CancellationToken.None);
+        Assert.Equal(AppTheme.System, shown.Current); // only a pick changes it
+        Assert.Null(page.PendingSave);
+
+        page.Theme = page.ThemeChoices.Single(t => t.Theme == AppTheme.Light);
+        Assert.Equal(AppTheme.Light, shown.Current);
+        await Saved(page);
     }
 
     [Fact]
@@ -421,7 +440,7 @@ public sealed class SettingsPageTests : IDisposable
 
         var list = view.GetVisualDescendants().OfType<Avalonia.Controls.ItemsControl>().Single(c => c.Name == "CategoryList");
         var texts = list.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-        Assert.Equal(["Personal settings", "Playback", "Audio & subtitles", "Shortcuts", "Home", "Side rail", "Accounts", "Application settings", "Player", "Network & storage", "About"], texts);
+        Assert.Equal(["Personal settings", "Appearance", "Playback", "Audio & subtitles", "Shortcuts", "Home", "Side rail", "Accounts", "Application settings", "Player", "Network & storage", "About"], texts);
 
         Avalonia.Controls.Control Page(string name) => view.GetVisualDescendants().OfType<Avalonia.Controls.Control>().Single(c => c.Name == name);
         IEnumerable<string?> TextsOn(string name) => Page(name).GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text);

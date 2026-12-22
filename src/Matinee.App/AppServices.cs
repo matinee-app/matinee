@@ -271,13 +271,18 @@ public sealed class AppServices
     // or listing to another profile.
     private string? _profileId;
 
+    /// <summary>The theme of the profile in use.</summary>
+    public Theming.ThemeService Theme { get; } = new();
+
     /// <summary>The shortcuts of the profile in use.</summary>
     public ShortcutService Shortcuts { get; }
 
     private void UseProfile(string? id)
     {
         _profileId = id;
-        Shortcuts.Use(id is null ? ShortcutSet.Default : ShortcutSet.From(Settings.Load().Shortcuts));
+        var settings = id is null ? null : Settings.Load();
+        Shortcuts.Use(settings is null ? ShortcutSet.Default : ShortcutSet.From(settings.Shortcuts));
+        Theme.Use(settings?.Theme ?? AppTheme.System);
     }
 
     /// <summary>The profile in use as <paramref name="snapshot"/> has it; null when there's none.</summary>
@@ -701,7 +706,8 @@ public sealed class AppServices
             Root.ConfirmAsync,
             Root.ShowNotice,
             Shortcuts,
-            signedIn.RailLayout));
+            signedIn.RailLayout,
+            Theme));
     }
 
     /// <summary>The seek-bar thumbnails Matinee makes, kept between plays (<c>trickplay\</c> in the data directory).</summary>

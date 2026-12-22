@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Matinee.App.Features.Player;
 
@@ -55,6 +56,27 @@ public class PlayerOverlayWindowTests
 
         Assert.False(overlay.IsVisible);
         Assert.False(main.IsVisible);
+    }
+
+    /// <summary>The controls are drawn over the video: a light theme's dark icons would be lost on it.</summary>
+    [AvaloniaFact]
+    public void TheControlsStayDarkInALightApp()
+    {
+        var app = Avalonia.Application.Current!;
+        var before = app.RequestedThemeVariant;
+        app.RequestedThemeVariant = ThemeVariant.Light;
+        try
+        {
+            var overlay = new PlayerOverlayWindow();
+            overlay.Show();
+
+            Assert.Equal(ThemeVariant.Dark, overlay.ActualThemeVariant);
+            overlay.Close();
+        }
+        finally
+        {
+            app.RequestedThemeVariant = before;
+        }
     }
 
     [AvaloniaFact]

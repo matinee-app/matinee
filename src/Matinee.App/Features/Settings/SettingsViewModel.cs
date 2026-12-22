@@ -6,6 +6,7 @@ using Matinee.App.Features.Shell;
 using Matinee.App.Formatting;
 using Matinee.App.Navigation;
 using Matinee.App.Shortcuts;
+using Matinee.App.Theming;
 using Matinee.Core;
 using Matinee.Core.Segments;
 using Matinee.Core.Settings;
@@ -14,7 +15,7 @@ using Matinee.Update;
 namespace Matinee.App.Features.Settings;
 
 /// <summary>
-/// Settings, in categories picked from a list beside the page (<see cref="SettingsCategory"/>): playback and skipping
+/// Settings, in categories picked from a list beside the page (<see cref="SettingsCategory"/>): the theme, playback and skipping
 /// intros, audio and subtitles, shortcuts, network and storage, accounts, About. Each change is saved at once and only that setting is written (<see cref="SettingsStore.UpdateAsync"/>), so a
 /// value the player saved meanwhile (the volume) survives. The player reads settings when a video starts.
 /// </summary>
@@ -42,7 +43,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         Rail = rail ?? new RailState(context.Settings, context.Notify);
         Categories =
         [
-            new(SettingsCategory.Playback, "Playback", PersonalHeading, isPersonal: true),
+            new(SettingsCategory.Appearance, "Appearance", PersonalHeading, isPersonal: true),
+            new(SettingsCategory.Playback, "Playback", null, isPersonal: true),
             new(SettingsCategory.AudioAndSubtitles, "Audio & subtitles", null, isPersonal: true),
             new(SettingsCategory.Shortcuts, "Shortcuts", null, isPersonal: true),
             new(SettingsCategory.Home, "Home", null, isPersonal: true),
@@ -107,10 +109,17 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// everyone on this PC" on an application one.</summary>
     [ObservableProperty] public partial string PageNote { get; private set; } = "";
 
-    private void UpdatePageNote() =>
+    private void UpdatePageNote()
+    {
+        AppliesFromNextVideo = Category is SettingsCategory.Playback or SettingsCategory.AudioAndSubtitles
+            or SettingsCategory.Player or SettingsCategory.NetworkAndStorage;
         PageNote = Categories.Single(c => c.Category == Category).IsPersonal
             ? context.Profiles?.Current is { } profile ? $"{profile.Name}'s settings" : "Your settings"
             : "Shared by everyone on this PC";
+    }
+
+    /// <summary>The page's settings are read when a video starts, and the note's line says so.</summary>
+    [ObservableProperty] public partial bool AppliesFromNextVideo { get; private set; }
 
     /// <summary>The list beside the page, in order.</summary>
     public IReadOnlyList<SettingsCategoryItem> Categories { get; }
@@ -171,6 +180,9 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>The player's fill screen (also toggled in the player with W or the Video menu).</summary>
     [ObservableProperty] public partial bool FillScreen { get; set; }
+
+    public IReadOnlyList<ThemeOption> ThemeChoices { get; } = Themes.All;
+    [ObservableProperty] public partial ThemeOption? Theme { get; set; }
 
     public IReadOnlyList<Core.Playback.MaxResolution> MaxResolutions { get; } =
         [Core.Playback.MaxResolution.Any, Core.Playback.MaxResolution.Uhd, Core.Playback.MaxResolution.FullHd, Core.Playback.MaxResolution.Hd];
@@ -263,6 +275,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             PreferSdr = s.PreferSdr;
             NightMode = s.NightMode;
             FillScreen = s.FillScreen;
+            Theme = Themes.Of(s.Theme);
             AutomaticUpdateChecks = context.Updates?.AutomaticChecks(s.AutomaticUpdateChecks) ?? false;
         }
         finally
@@ -297,6 +310,14 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnPreferSdrChanged(bool value) => Save(s => s with { PreferSdr = value });
     partial void OnNightModeChanged(bool value) => Save(s => s with { NightMode = value });
     partial void OnFillScreenChanged(bool value) => Save(s => s with { FillScreen = value });
+
+    /// <summary>The whole app changes at once, and the choice is saved.</summary>
+    partial void OnThemeChanged(ThemeOption? value)
+    {
+        if (_loading || value is null) return;
+        context.Theme?.Use(value.Theme);
+        Save(s => s with { Theme = value.Theme });
+    }
 
     /// <summary>Saves, and trims the stored thumbnails to the new size at once.</summary>
     partial void OnPreviewStorageMiBChanged(int value)
@@ -408,7 +429,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
 /// <summary>The groups of settings, each its own page: first the personal ones (the profile in use keeps its own), then
 /// the application's (shared by everyone on the PC).</summary>
-public enum SettingsCategory { Playback, AudioAndSubtitles, Shortcuts, Home, SideRail, Accounts, Player, NetworkAndStorage, About }
+public enum SettingsCategory { Appearance, Playback, AudioAndSubtitles, Shortcuts, Home, SideRail, Accounts, Player, NetworkAndStorage, About }
 
 /// <summary>One entry in the category list.</summary>
 public sealed partial class SettingsCategoryItem(SettingsCategory category, string label, string? heading, bool isPersonal)

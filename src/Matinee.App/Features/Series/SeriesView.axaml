@@ -13,14 +13,7 @@
         <!-- Backdrop header fading into the background at the bottom. -->
         <Grid Height="380">
           <Image Classes="remote" img:RemoteImage.Source="{Binding Backdrop}" img:RemoteImage.DecodeWidth="1280" />
-          <Border>
-            <Border.Background>
-              <LinearGradientBrush StartPoint="0%,40%" EndPoint="0%,100%">
-                <GradientStop Offset="0" Color="#000F1115" />
-                <GradientStop Offset="1" Color="{DynamicResource Bg}" />
-              </LinearGradientBrush>
-            </Border.Background>
-          </Border>
+          <Border Background="{DynamicResource BackdropFadeBrush}" />
           <StackPanel VerticalAlignment="Bottom" Margin="40,0,40,8" Spacing="6">
             <TextBlock Classes="display" Text="{Binding Series.Name}" />
             <TextBlock Classes="muted" Text="{Binding Meta}" IsVisible="{Binding Meta, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

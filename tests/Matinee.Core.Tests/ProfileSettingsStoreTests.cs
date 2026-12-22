@@ -204,6 +204,34 @@ public sealed class ProfileSettingsStoreTests : IDisposable
         Assert.Equal(shared, File.ReadAllText(SharedPath));
     }
 
+    /// <summary>A theme from a newer version, or a hand edit, must not cost the profile its other settings.</summary>
+    [Theory]
+    [InlineData("\"Midnight\"")]
+    [InlineData("7")]
+    [InlineData("{ \"Name\": [1] }")]
+    public async Task AnUnknownThemeLeavesTheOtherSettingsAlone(string theme)
+    {
+        Directory.CreateDirectory(ProfileDir("a"));
+        File.WriteAllText(ProfilePath("a"), $$"""{ "Theme": {{theme}}, "Volume": 140 }""");
+
+        Assert.Equal((AppTheme.System, 140), (Bound("a").Load().Theme, Bound("a").Load().Volume));
+
+        await Bound("a").UpdateAsync(s => s with { NightMode = true }, CancellationToken.None);
+        Assert.Equal((true, 140), (Bound("a").Load().NightMode, Bound("a").Load().Volume));
+    }
+
+    [Fact]
+    public async Task AProfileCanFollowTheSystemWhenTheSharedFileHasATheme()
+    {
+        await ShareAsync(s => s with { Theme = AppTheme.Light });
+        Assert.Equal(AppTheme.Light, Bound("a").Load().Theme);
+
+        await Bound("a").UpdateAsync(s => s with { Theme = AppTheme.System }, CancellationToken.None);
+
+        Assert.Equal(AppTheme.System, Bound("a").Load().Theme);
+        Assert.Equal(AppTheme.Light, Bound("b").Load().Theme);
+    }
+
     [Fact]
     public async Task NightModeAndFillScreenArePersonal()
     {
