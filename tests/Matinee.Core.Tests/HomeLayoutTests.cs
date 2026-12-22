@@ -61,7 +61,7 @@ public sealed class HomeLayoutTests
     [Fact]
     public void NewLibraryGoesToTheEnd()
     {
-        HomeRowChoice[] saved =
+        LayoutChoice[] saved =
             [new("favorites:m", true), new("latest:m", true), new("continue-watching", true), new("next-up", true)];
 
         var rows = HomeLayout.Resolve(HomeLayout.Available([Movies, Shows]), saved);
@@ -75,13 +75,13 @@ public sealed class HomeLayoutTests
     public void GoneLibraryKeepsItsChoice()
     {
         var gone = new MediaLibrary("x", "Old", LibraryKind.Movies);
-        HomeRowChoice[] saved = [new("latest:x", false), new("next-up", true)];
+        LayoutChoice[] saved = [new("latest:x", false), new("next-up", true)];
 
         var without = HomeLayout.Resolve(HomeLayout.Available([Movies]), saved);
         Assert.DoesNotContain("latest:x", Ids(without));
 
         var merged = HomeLayout.Merge(without, saved);
-        Assert.Equal(new HomeRowChoice("latest:x", false), merged[^1]);
+        Assert.Equal(new LayoutChoice("latest:x", false), merged[^1]);
         Assert.Equal(without.Count + 1, merged.Count);
 
         var back = HomeLayout.Resolve(HomeLayout.Available([Movies, gone]), merged);
@@ -91,10 +91,10 @@ public sealed class HomeLayoutTests
     [Fact]
     public void UnknownIdsAreKept()
     {
-        HomeRowChoice[] saved = [new("playlists:1", true)];
+        LayoutChoice[] saved = [new("playlists:1", true)];
         var rows = HomeLayout.Resolve(HomeLayout.Available([Movies]), saved);
 
-        Assert.Contains(new HomeRowChoice("playlists:1", true), HomeLayout.Merge(rows, saved));
+        Assert.Contains(new LayoutChoice("playlists:1", true), HomeLayout.Merge(rows, saved));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class HomeLayoutTests
 
         var merged = HomeLayout.Merge(rows, []);
 
-        Assert.Equal(rows.Select(r => new HomeRowChoice(r.Row.Id, r.Visible)), merged);
+        Assert.Equal(rows.Select(r => new LayoutChoice(r.Row.Id, r.Visible)), merged);
     }
 
     [Fact]

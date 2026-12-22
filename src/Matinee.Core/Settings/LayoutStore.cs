@@ -3,29 +3,29 @@ using Matinee.Core.Storage;
 
 namespace Matinee.Core.Settings;
 
-/// <summary>The file shape of <c>home-layout.json</c>. Every member is optional, so one bad entry never loses the rest
+/// <summary>The file shape of a saved layout (<c>home-layout.json</c>, <c>rail-layout.json</c>). Every member is optional, so one bad entry never loses the rest
 /// (an entry without an id is dropped; one without "visible" is shown).</summary>
-internal sealed record HomeLayoutFile([property: JsonPropertyName("rows")] List<HomeRowChoiceFile?>? Rows = null);
+internal sealed record LayoutFile([property: JsonPropertyName("rows")] List<LayoutChoiceFile?>? Rows = null);
 
-internal sealed record HomeRowChoiceFile(
+internal sealed record LayoutChoiceFile(
     [property: JsonPropertyName("id")] string? Id = null,
     [property: JsonPropertyName("visible")] bool Visible = true);
 
 /// <summary>
-/// <c>home-layout.json</c> in <paramref name="directory"/> (one account's folder): which Home rows are shown, in order
-/// (see <see cref="HomeLayout"/>). Read once, then kept in memory; each change is written in the background, in call
+/// <paramref name="fileName"/> in <paramref name="directory"/> (one account's folder): which entries of a list the user
+/// arranges are shown, in order. Read once, then kept in memory; each change is written in the background, in call
 /// order. Reads are lenient (missing or corrupt = no choices, the default layout) and a write that fails is dropped:
 /// the layout then lives on in memory for the rest of the session. A file that can't be read right now (locked by antivirus
 /// or a sync client) also loads as no choices, and the next load tries again.
 /// </summary>
-public sealed class HomeLayoutStore(string directory)
+public class LayoutStore(string directory, string fileName)
 {
     private readonly Lock _gate = new();
-    private List<HomeRowChoice>? _rows; // null until the first read
+    private List<LayoutChoice>? _rows; // null until the first read
     private Task _tail = Task.CompletedTask; // the last queued write
     private long _version;
 
-    private string FilePath => Path.Combine(directory, "home-layout.json");
+    private string FilePath => Path.Combine(directory, fileName);
 
     /// <summary>Changes on every save this run (0 before the first): a page that loaded at one version reloads when it
     /// sees another.</summary>
@@ -34,7 +34,10 @@ public sealed class HomeLayoutStore(string directory)
         get { lock (_gate) return _version; }
     }
 
-    public IReadOnlyList<HomeRowChoice> Load()
+    /// <summary>After each <see cref="Save"/>, on the caller's thread: <see cref="Load"/> has the new choices.</summary>
+    public event Action? Changed;
+
+    public IReadOnlyList<LayoutChoice> Load()
     {
         try
         {
@@ -48,20 +51,21 @@ public sealed class HomeLayoutStore(string directory)
 
     /// <summary>As <see cref="Load"/>, but throws when the file exists and can't be read right now. For a page that
     /// edits the layout: it must not save over choices it couldn't show.</summary>
-    public IReadOnlyList<HomeRowChoice> LoadStrict()
+    public IReadOnlyList<LayoutChoice> LoadStrict()
     {
         lock (_gate) return [.. _rows ??= Read()];
     }
 
     /// <summary>Replaces every choice with <paramref name="rows"/>, which come from a layout read with
     /// <see cref="LoadStrict"/>.</summary>
-    public void Save(IReadOnlyList<HomeRowChoice> rows)
+    public void Save(IReadOnlyList<LayoutChoice> rows)
     {
         lock (_gate)
         {
             _rows = [.. rows.Where(r => !string.IsNullOrWhiteSpace(r.Id))];
             Queue(_rows);
         }
+        Changed?.Invoke();
     }
 
     /// <summary>Waits up to <paramref name="timeout"/> for the queued writes; false if they're still running.</summary>
@@ -72,29 +76,35 @@ public sealed class HomeLayoutStore(string directory)
         return tail.Wait(timeout);
     }
 
-    private List<HomeRowChoice> Read()
+    private List<LayoutChoice> Read()
     {
-        var file = AtomicJsonFile.ReadStrict(FilePath, SettingsJsonContext.Default.HomeLayoutFile);
-        return [.. (file?.Rows ?? []).OfType<HomeRowChoiceFile>()
+        var file = AtomicJsonFile.ReadStrict(FilePath, SettingsJsonContext.Default.LayoutFile);
+        return [.. (file?.Rows ?? []).OfType<LayoutChoiceFile>()
             .Where(r => !string.IsNullOrWhiteSpace(r.Id))
-            .Select(r => new HomeRowChoice(r.Id!, r.Visible))];
+            .Select(r => new LayoutChoice(r.Id!, r.Visible))];
     }
 
     /// <summary>Under the lock: bumps the version and queues the write of the choices as they are now.</summary>
-    private void Queue(List<HomeRowChoice> rows)
+    private void Queue(List<LayoutChoice> rows)
     {
         _version++;
-        var snapshot = new HomeLayoutFile([.. rows.Select(r => new HomeRowChoiceFile(r.Id, r.Visible))]);
+        var snapshot = new LayoutFile([.. rows.Select(r => new LayoutChoiceFile(r.Id, r.Visible))]);
         _tail = _tail.ContinueWith(_ =>
         {
             try
             {
-                AtomicJsonFile.Write(FilePath, snapshot, SettingsJsonContext.Default.HomeLayoutFile);
+                AtomicJsonFile.Write(FilePath, snapshot, SettingsJsonContext.Default.LayoutFile);
             }
             catch (Exception)
             {
-                // dropped: the layout stays in memory, and saving a row choice must never break Home or Settings
+                // dropped: the layout stays in memory, and saving a row choice must never break the page it is made on
             }
         }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 }
+
+/// <summary>Which Home rows are shown, in order (see <see cref="HomeLayout"/>).</summary>
+public sealed class HomeLayoutStore(string directory) : LayoutStore(directory, "home-layout.json");
+
+/// <summary>Which libraries the side rail shows, in order (see <see cref="RailLayout"/>).</summary>
+public sealed class RailLayoutStore(string directory) : LayoutStore(directory, "rail-layout.json");

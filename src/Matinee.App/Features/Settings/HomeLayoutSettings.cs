@@ -43,7 +43,7 @@ public sealed partial class HomeLayoutSettings(
             ErrorMessage = ServerErrors.IsUnreachable(e) ? $"Can't reach {serverName}." : "Couldn't load your libraries.";
             return;
         }
-        IReadOnlyList<HomeRowChoice> saved;
+        IReadOnlyList<LayoutChoice> saved;
         try
         {
             saved = store?.LoadStrict() ?? [];
