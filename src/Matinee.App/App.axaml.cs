@@ -50,7 +50,7 @@ public partial class App : Application
                 };
             }
             var gamepads = new Gamepads.SdlGamepads(services.Log.Write);
-            window.UseGamepads(gamepads, services.KeepAwake);
+            window.UseGamepads(gamepads, services.KeepAwake, names: services.PadNames);
 #if DEBUG
             gamepads.TakeMadeUpPresses(window);
 #endif

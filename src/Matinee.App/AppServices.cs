@@ -136,6 +136,9 @@ public sealed class AppServices
     /// <summary>Starts or stops reading gamepads, set by the app once the main window exists; null in tests.</summary>
     public Action<bool>? UseGamepad { get; set; }
 
+    /// <summary>What is printed on the gamepad in use.</summary>
+    public Gamepads.PadNamesInUse PadNames { get; } = new();
+
     /// <summary>The system's picture picker for the profile editor, set by the app once the main window exists; null in
     /// tests.</summary>
     public IPictureFilePicker? FilePicker { get; set; }
@@ -719,7 +722,8 @@ public sealed class AppServices
             Shortcuts,
             signedIn.RailLayout,
             Theme,
-            on => UseGamepad?.Invoke(on)));
+            on => UseGamepad?.Invoke(on),
+            PadNames));
     }
 
     /// <summary>The seek-bar thumbnails Matinee makes, kept between plays (<c>trickplay\</c> in the data directory).</summary>

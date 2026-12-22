@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Matinee.App.Features.Settings;
 using Matinee.App.Formatting;
+using Matinee.App.Gamepads;
 using Matinee.Core;
 using Matinee.Core.Playback;
 using Matinee.Core.Segments;
@@ -264,6 +265,24 @@ public sealed class SettingsPageTests : IDisposable
         Assert.Equal(32, page.CacheMiB);
         Assert.Equal("qaa", page.AudioLanguage?.Code);
         Assert.Equal("hun", page.SubtitleLanguage?.Code);
+    }
+
+    [AvaloniaFact]
+    public async Task TheGamepadsButtonsAreNamedAsOnTheOneInUse()
+    {
+        var names = new PadNamesInUse();
+        _f.Context = _f.Context with { PadNames = names };
+        var page = await Loaded();
+        page.Category = SettingsCategory.Shortcuts;
+        var window = new Window { Width = 1000, Height = 900, Content = new SettingsView { DataContext = page } };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        List<string?> Listed() => [.. window.GetVisualDescendants().OfType<PadButtonName>().Select(n => n.Text)];
+        Assert.Equal(["A", "B", "X", "Y", "LB, RB", "LT, RT", "Menu (≡)"], Listed());
+        names.Current = PadNames.PlayStation5;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Cross", "Circle", "Square", "Triangle", "L1, R1", "L2, R2", "Options (≡)"], Listed());
+        window.Close();
     }
 
     [Fact]
