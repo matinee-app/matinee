@@ -46,6 +46,10 @@ public static class NavGroup
     public static readonly AttachedProperty<Control?> UpProperty =
         AvaloniaProperty.RegisterAttached<Control, Control?>("Up", typeof(NavGroup));
 
+    /// <summary>On what scrolls under the Back button: how much of its top that takes, where the focus wouldn't be seen.</summary>
+    public static readonly AttachedProperty<double> CoveredTopProperty =
+        AvaloniaProperty.RegisterAttached<Control, double>("CoveredTop", typeof(NavGroup), inherits: true);
+
     /// <summary>The items of a group that isn't an <see cref="INavItems"/> itself.</summary>
     public static readonly AttachedProperty<INavItems?> ItemsProperty =
         AvaloniaProperty.RegisterAttached<Control, INavItems?>("Items", typeof(NavGroup));
@@ -68,6 +72,8 @@ public static class NavGroup
     public static void SetDown(Control control, Control? value) => control.SetValue(DownProperty, value);
     public static Control? GetUp(Control control) => control.GetValue(UpProperty);
     public static void SetUp(Control control, Control? value) => control.SetValue(UpProperty, value);
+    public static double GetCoveredTop(Control control) => control.GetValue(CoveredTopProperty);
+    public static void SetCoveredTop(Control control, double value) => control.SetValue(CoveredTopProperty, value);
     public static INavItems? GetItems(Control control) => control.GetValue(ItemsProperty);
     public static void SetItems(Control control, INavItems? value) => control.SetValue(ItemsProperty, value);
 

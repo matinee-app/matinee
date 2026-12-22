@@ -38,7 +38,18 @@ public partial class ShellView : UserControl
         RailPanel.AddHandler(LostFocusEvent, (_, _) => CloseRailTip(), RoutingStrategies.Bubble, handledEventsToo: true);
         RailPanel.AddHandler(Button.ClickEvent, OnRailClick);
         RailScroller.ScrollChanged += (_, _) => FadeRailEdges();
+        AddHandler(GotFocusEvent, ShowFocusGivenBack);
     }
+
+    /// <summary>A menu that closes gives the focus back without saying how, and it would come back out of sight.</summary>
+    private void ShowFocusGivenBack(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.NavigationMethod != NavigationMethod.Unspecified || !PageFocus.IsKeyboard || e.Source is not Button { IsFocused: true } button) return;
+        TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null); // what already has the focus can't be given it again
+        button.Focus(NavigationMethod.Directional);
+    }
+
+    static ShellView() => MenuFocus.KeepOpenOnRelease();
 
     /// <summary>A key that moves the focus, on its way to the control that has it.</summary>
     public bool HandleKey(NavAction action, bool isRepeat)

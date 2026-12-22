@@ -10,7 +10,7 @@
              nav:NavGroup.IsPage="True"
              x:DataType="vm:SeriesViewModel">
   <Grid>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Classes="underBack" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
         <!-- Backdrop header fading into the background at the bottom. -->
         <Grid Height="380">

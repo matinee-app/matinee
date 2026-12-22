@@ -102,7 +102,11 @@ public sealed class GridNavigationTests : IDisposable
         _nav.Press(Key.Tab);
         Assert.Equal("#", (_nav.Focused as Button)?.Content);
         _nav.Press(Key.Down);
+        var server = new TaskCompletionSource(); // the letter's button is off, and without focus, until the server answers
+        _nav.Server.BeforeCall = (_, _) => server.Task;
         _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        server.SetResult();
 
         await _nav.UntilFocusedAsync("m300");
     }

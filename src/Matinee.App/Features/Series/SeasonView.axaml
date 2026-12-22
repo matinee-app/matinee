@@ -8,7 +8,7 @@
              nav:NavGroup.IsPage="True"
              x:DataType="vm:SeasonViewModel">
   <Grid>
-    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Classes="underBack" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
       <!-- The bottom margin is 40 with the last line's own 24. -->
       <StackPanel Margin="40,32,40,16" Spacing="24">
         <!-- As high as Back, with the two lines centred on it; the negative margin lets them stick out evenly. -->

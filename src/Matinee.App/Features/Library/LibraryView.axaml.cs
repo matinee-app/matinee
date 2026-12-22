@@ -84,10 +84,12 @@ public partial class LibraryView : UserControl
         FocusAfterJump(index);
     }
 
-    /// <summary>A letter chosen with the keyboard goes on into the grid; after a click the focus stays out of sight.</summary>
+    /// <summary>A letter chosen with the keyboard goes on into the grid, unless the user went elsewhere meanwhile; after a
+    /// click the focus stays out of sight. The letter itself has no focus now: it is off while the server is asked.</summary>
     private void FocusAfterJump(int index)
     {
-        if (LetterList.GetVisualDescendants().OfType<Button>().Any(b => b.Classes.Contains(":focus-visible")))
-            this.FindAncestorOfType<ShellView>()?.Keyboard.FocusItem(RowsList, index);
+        if (this.FindAncestorOfType<ShellView>() is not { PageFocus.IsKeyboard: true, Keyboard: var keyboard }) return;
+        if (keyboard.Focused is { } focused && !LetterList.IsVisualAncestorOf(focused)) return;
+        keyboard.FocusItem(RowsList, index);
     }
 }

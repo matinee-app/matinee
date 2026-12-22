@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -76,6 +77,10 @@ public sealed class FocusNavigatorTests : IDisposable
         await _nav.StartAsync();
         _nav.Focus("m1");
         var menu = _nav.Card("m1").ContextMenu!;
+        // Avalonia's own shortcut on Windows: it closes the menu again when the keys are released, unless we stop it.
+        var own = Application.Current!.PlatformSettings!.HotkeyConfiguration.OpenContextMenu;
+        var shiftF10 = new KeyGesture(Key.F10, KeyModifiers.Shift);
+        if (!own.Contains(shiftF10)) own.Add(shiftF10);
 
         _nav.Press(Key.F10, RawInputModifiers.Shift);
         await _nav.SettleAsync();
@@ -84,6 +89,14 @@ public sealed class FocusNavigatorTests : IDisposable
         Assert.IsType<MenuItem>(_nav.Focused);
 
         _nav.Press(Key.Escape);
+        await _nav.SettleAsync();
+        Assert.False(menu.IsOpen);
+        Assert.Equal("m1", _nav.FocusedId);
+        Assert.Contains(":focus-visible", _nav.Focused!.Classes);
+
+        _nav.Press(Key.F10, RawInputModifiers.Shift);
+        await _nav.SettleAsync();
+        _nav.Press(Key.Escape); // with nothing chosen in the menu yet
         await _nav.SettleAsync();
         Assert.False(menu.IsOpen);
         Assert.Equal("m1", _nav.FocusedId);

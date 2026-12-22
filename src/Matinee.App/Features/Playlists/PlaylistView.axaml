@@ -10,7 +10,7 @@
              nav:NavGroup.IsPage="True"
              x:DataType="vm:PlaylistViewModel">
   <Grid>
-    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Classes="underBack" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="40,32,40,40" Spacing="24">
         <Panel Classes="pageTitle">
           <TextBlock Classes="display" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

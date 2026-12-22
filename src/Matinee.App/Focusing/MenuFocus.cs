@@ -18,6 +18,13 @@ public static class MenuFocus
         if (e.NewValue is true) Attach(menu);
     });
 
+    /// <summary>Shift+F10 opens a context menu when it is pressed. Avalonia knows the shortcut too, and would close the menu
+    /// when it is released.</summary>
+    public static void KeepOpenOnRelease() => InputElement.KeyUpEvent.AddClassHandler<ContextMenu>((_, e) =>
+    {
+        if (NavKeys.ActionOf(e.Key, e.KeyModifiers) == NavAction.Menu) e.Handled = true;
+    }, RoutingStrategies.Tunnel);
+
     public static bool GetIsMenu(Control control) => control.GetValue(IsMenuProperty);
     public static void SetIsMenu(Control control, bool value) => control.SetValue(IsMenuProperty, value);
 

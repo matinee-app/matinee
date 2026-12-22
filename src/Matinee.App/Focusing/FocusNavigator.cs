@@ -146,7 +146,8 @@ public sealed class FocusNavigator
     internal static bool Focus(Control control)
     {
         if (!control.Focus(NavigationMethod.Directional)) return false;
-        control.BringIntoView(new Rect(control.Bounds.Size).Inflate(Peek));
+        control.BringIntoView(new Rect(control.Bounds.Size).Inflate(
+            new Thickness(Peek, Math.Max(Peek, NavGroup.GetCoveredTop(control)), Peek, Peek)));
         return true;
     }
 
@@ -268,7 +269,9 @@ public sealed class FocusNavigator
             && stops.Find(s => s.Element == chosen) is { } target && Enter(target, place, direction)) return true;
 
         var vertical = direction is NavAction.Up or NavAction.Down;
-        var others = stops.Where(s => s != from && !s.IsRail).Select(s => (Stop: s, Bounds: BoundsOf(s.Element))).ToList();
+        // Over a page that has scrolled, Back is above or beside whatever happens to be there: Up goes to the page's top first.
+        var scrolled = from.Element.GetVisualAncestors().OfType<ScrollViewer>().Any(s => s.Offset.Y > 0);
+        var others = stops.Where(s => s != from && !s.IsRail && (!scrolled || _pageHost?.IsVisualAncestorOf(s.Element) != false)).Select(s => (Stop: s, Bounds: BoundsOf(s.Element))).ToList();
         // To the side only what is beside it; up and down the next thing on the page, wherever it is on its line.
         while (others.Count > 0)
         {

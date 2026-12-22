@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -40,6 +41,42 @@ public sealed class PageFocusTests : IDisposable
         _nav.Press(Key.Home);
         for (var i = 0; i < index; i++) _nav.Press(Key.Right);
         Assert.True(IsInLibraryRow);
+    }
+
+    /// <summary>The Back button stays where it is while the page scrolls under it.</summary>
+    [AvaloniaFact]
+    public async Task GoingUpAPageNeverPutsTheFocusUnderTheBackButton()
+    {
+        var details = _nav.Server.Details;
+        _nav.Server.Details = id => details(id) with
+        {
+            Overview = string.Concat(Enumerable.Repeat("A long story about people and places. ", 30)),
+            Genres = ["Drama", "Comedy"],
+            People = [.. Enumerable.Range(0, 5).Select(i => new Person($"p{i}", $"Person {i}", PersonKind.Actor, null, null))],
+        };
+        await _nav.StartAsync(720, 480);
+        _nav.Focus("m0");
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        var back = _nav.Window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "PageBackButton");
+        for (var i = 0; i < 10; i++) await PressAndLayOutAsync(Key.Down);
+        Assert.IsType<PersonCardViewModel>(_nav.Focused!.DataContext);
+
+        var play = ((DetailsViewModel)_nav.Page).PlayCommand;
+        for (var i = 0; i < 10 && (_nav.Focused as Button)?.Command != play; i++)
+        {
+            await PressAndLayOutAsync(Key.Up);
+            Assert.False(InWindow(_nav.Focused!).Intersects(InWindow(back)), $"{_nav.Focused} is under the Back button");
+        }
+        Assert.Same(play, (_nav.Focused as Button)?.Command);
+
+        async Task PressAndLayOutAsync(Key key)
+        {
+            _nav.Press(key);
+            await _nav.SettleAsync();
+        }
+
+        Rect InWindow(Control control) => new(control.TranslatePoint(default, _nav.Window)!.Value, control.Bounds.Size);
     }
 
     [AvaloniaTheory]

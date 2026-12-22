@@ -1,5 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:nav="using:Matinee.App.Focusing"
+        xmlns:shell="using:Matinee.App.Features.Shell">
   <!-- Flat: no shadows, no ripples, no borders unless they separate something. -->
   <Style Selector="Button">
     <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
@@ -166,11 +168,17 @@
   <!-- The keyboard's focus: one ring for everything but the cards and the profile tiles, which draw their own. A little
        outside the control, so it also shows around one in the accent colour. -->
   <Style Selector=":is(Button), ComboBox, Slider">
+    <!-- A control that clips itself clips what is drawn around it too. -->
+    <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
         <Border Margin="-4" BorderThickness="2" CornerRadius="8" BorderBrush="{DynamicResource AccentLineBrush}" />
       </FocusAdornerTemplate>
     </Setter>
+  </Style>
+  <!-- Nor may what is only around them clip it. -->
+  <Style Selector="ItemsControl, shell|ItemToggles">
+    <Setter Property="ClipToBounds" Value="False" />
   </Style>
   <!-- Inside those that fill their list from edge to edge, where there is no room around them. -->
   <Style Selector="Button.rail, Button.menuItem, Button.settingsNav, Button.jump, Button.recent">
@@ -309,6 +317,10 @@
 
   <!-- Back over a page: a solid dark square, since pages scroll under it. At the page's own margins, so its
        left edge is that of the content below. -->
+  <!-- Pages that scroll under it: see NavGroup.CoveredTop. Its bottom edge, and room for the focus ring. -->
+  <Style Selector="ScrollViewer.underBack">
+    <Setter Property="nav:NavGroup.CoveredTop" Value="88" />
+  </Style>
   <Style Selector="Button.pageBack">
     <Setter Property="Width" Value="48" />
     <Setter Property="Height" Value="48" />

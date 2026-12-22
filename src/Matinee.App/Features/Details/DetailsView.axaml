@@ -10,7 +10,7 @@
              nav:NavGroup.IsPage="True"
              x:DataType="vm:DetailsViewModel">
   <Grid>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Classes="underBack" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
         <Grid Height="380">
           <Image Classes="remote" img:RemoteImage.Source="{Binding Backdrop}" img:RemoteImage.DecodeWidth="1280" />
