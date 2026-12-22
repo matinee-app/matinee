@@ -12,6 +12,7 @@ using Matinee.App.Features.Series;
 using Matinee.App.Navigation;
 using Matinee.Core;
 using Matinee.Core.Playback;
+using Matinee.Core.Settings;
 
 namespace Matinee.App.Features.Shell;
 
@@ -43,7 +44,8 @@ public sealed partial class RailItem(string label, string iconKey, Func<PageView
 }
 
 /// <summary>
-/// The signed-in frame: the rail (Home, one entry per library, Search; Settings pinned at the bottom) and the page
+/// The signed-in frame: the rail (Home and Search, then the libraries, then collections and
+/// playlists; Settings pinned at the bottom) and the page
 /// stack. Nothing touches the network until <see cref="StartAsync"/>, which the view calls once it's on screen.
 /// </summary>
 public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, ICardActions, IClosable, IRefreshable
@@ -52,6 +54,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
 
     internal ShellContext Context => _context;
     private Task<IReadOnlyList<MediaLibrary>>? _libraries;
+    private IReadOnlyList<MediaLibrary> _fetched = []; // the last list the server gave
     private bool _started;
     private readonly SettingsMemory _settingsMemory = new();
 
@@ -63,7 +66,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         Home = new RailItem("Home", "IconHome", () => new HomeViewModel(_context, this));
         Search = new RailItem("Search", "IconSearch", () => new SearchViewModel(_context, this));
         SettingsItem = new RailItem("Settings", "IconSettings", () => new SettingsViewModel(_context, _settingsMemory, GetLibrariesAsync));
-        Rail = [Home, Search];
+        if (context.RailLayout is { } layout) layout.Changed += FillRail;
         if (context.Accounts is { } accounts) Switcher = new AccountSwitcherViewModel(accounts);
         if (context.Profiles is { } profiles) ProfileSwitcher = new ProfileSwitcherViewModel(profiles);
         Pages.PropertyChanged += (_, e) =>
@@ -97,7 +100,11 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         }
     }
 
-    public ObservableCollection<RailItem> Rail { get; }
+    /// <summary>The rail's libraries, in the account's order; hidden ones aren't listed.</summary>
+    public ObservableCollection<RailItem> Libraries { get; } = [];
+
+    /// <summary>The rail's collections and playlists, under the libraries.</summary>
+    public ObservableCollection<RailItem> Collections { get; } = [];
 
     /// <summary>The server button's state; null when the shell has no <see cref="IAccounts"/> (tests).</summary>
     public AccountSwitcherViewModel? Switcher { get; }
@@ -168,32 +175,41 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     private async Task<IReadOnlyList<MediaLibrary>> FetchLibrariesAsync()
     {
         var libraries = await _context.Server.GetLibrariesAsync(CancellationToken.None); // resumes on the UI thread
-        FillRail(libraries);
+        _fetched = libraries;
+        FillRail();
         return libraries;
     }
 
-    /// <summary>Makes the rail's library entries match <paramref name="libraries"/>, in server order between Home and
-    /// Search. An entry whose library is still there is kept (the same object), so the selected one stays selected.</summary>
-    private void FillRail(IReadOnlyList<MediaLibrary> libraries)
+    /// <summary>Makes the rail's entries match the server's libraries in the account's saved order, without the hidden
+    /// ones. An entry whose library is still there is kept (the same object), so the selected one stays selected; that one
+    /// is kept even while it's hidden, and its page stays open.</summary>
+    private void FillRail()
     {
         var existing = new Dictionary<string, RailItem>();
-        foreach (var item in Rail)
-            if (item.Library is { } library) existing.TryAdd(library.Id, item);
-        var wanted = new List<RailItem>();
-        foreach (var library in libraries.DistinctBy(l => l.Id))
-        {
-            if (existing.GetValueOrDefault(library.Id) is not { } item) item = LibraryItem(library);
-            else if (item.Library != library) item.Update(library, IconFor(library));
-            wanted.Add(item);
-        }
+        foreach (var item in Libraries.Concat(Collections).Append(Selected))
+            if (item?.Library is { } library) existing.TryAdd(library.Id, item);
+        var groups = RailLayout.Resolve(_fetched, _context.RailLayout?.Load() ?? []).Where(e => e.Visible)
+            .ToLookup(e => e.Group, e => ItemFor(e.Library));
+        Match(Libraries, [.. groups[RailGroup.Libraries]]);
+        Match(Collections, [.. groups[RailGroup.Collections]]);
 
-        foreach (var stale in existing.Values.Except(wanted)) Rail.Remove(stale);
+        RailItem ItemFor(MediaLibrary library)
+        {
+            if (existing.GetValueOrDefault(library.Id) is not { } item) return LibraryItem(library);
+            if (item.Library != library) item.Update(library, IconFor(library));
+            return item;
+        }
+    }
+
+    /// <summary>Makes <paramref name="items"/> hold <paramref name="wanted"/>, in order, touching only what differs.</summary>
+    private static void Match(ObservableCollection<RailItem> items, List<RailItem> wanted)
+    {
+        foreach (var stale in items.Except(wanted).ToList()) items.Remove(stale);
         for (var i = 0; i < wanted.Count; i++)
         {
-            var target = Rail.IndexOf(Home) + 1 + i;
-            var current = Rail.IndexOf(wanted[i]);
-            if (current < 0) Rail.Insert(target, wanted[i]);
-            else if (current != target) Rail.Move(current, target);
+            var current = items.IndexOf(wanted[i]);
+            if (current < 0) items.Insert(i, wanted[i]);
+            else if (current != i) items.Move(current, i);
         }
     }
 
@@ -221,6 +237,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     /// <summary>The shell is replaced (sign-out, expiry): stop all page work tied to this session.</summary>
     public void Close()
     {
+        if (_context.RailLayout is { } layout) layout.Changed -= FillRail;
         Switcher?.Close();
         ProfileSwitcher?.Close();
         _playlists.Close();

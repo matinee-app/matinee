@@ -93,7 +93,7 @@ public sealed class PerfProbe(AppServices services, Window window)
             return;
         }
         var items = sizes.First(s => s.Library == chosen).Count;
-        shell.SelectCommand.Execute(shell.Rail.First(r => r.Library?.Id == chosen.Id));
+        shell.SelectCommand.Execute(shell.Libraries.Concat(shell.Collections).First(r => r.Library?.Id == chosen.Id));
         if (shell.Pages.Current is LibraryViewModel library0 && library0.CurrentLoad is { } load) await load;
         await Task.Delay(500); // first rows realized and their posters requested
 

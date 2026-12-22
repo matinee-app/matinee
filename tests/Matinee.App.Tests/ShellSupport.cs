@@ -63,6 +63,7 @@ public sealed class ShellFixture : IDisposable
                 return Task.FromResult(PromptAnswer);
             },
             HomeLayout: new HomeLayoutStore(_dir.Path),
+            RailLayout: new RailLayoutStore(_dir.Path),
             Shortcuts: Shortcuts,
             Confirm: (title, _, _) =>
             {
@@ -104,6 +105,7 @@ public sealed class ShellFixture : IDisposable
         Assert.True(Context.Grids.Flush(Wait.DefaultTimeout), "the grid writes still ran");
         Assert.True(Context.RecentSearches!.Flush(Wait.DefaultTimeout), "the recent searches were still being written");
         Assert.True(Context.HomeLayout!.Flush(Wait.DefaultTimeout), "the home layout was still being written");
+        Assert.True(Context.RailLayout!.Flush(Wait.DefaultTimeout), "the rail layout was still being written");
         _dir.Dispose();
     }
 }

@@ -134,13 +134,24 @@
             <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconBack}" />
           </Grid>
         </Button>
-        <!-- The pages fill the rest; on a short window they scroll rather than push the bottom section off. -->
-        <ScrollViewer VerticalScrollBarVisibility="Hidden">
-          <ItemsControl ItemsSource="{Binding Rail}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
+        <ContentControl DockPanel.Dock="Top" Content="{Binding Home}" Margin="0,0,0,4" />
+        <ContentControl DockPanel.Dock="Top" Content="{Binding Search}" />
+        <Border DockPanel.Dock="Top" Classes="railDivider" IsVisible="{Binding Libraries.Count}" />
+        <!-- The libraries fill the rest; with many of them, or on a short window, they scroll. -->
+        <ScrollViewer x:Name="RailScroller" VerticalScrollBarVisibility="Hidden">
+          <StackPanel>
+            <ItemsControl ItemsSource="{Binding Libraries}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <Border Classes="railDivider" IsVisible="{Binding Collections.Count}" />
+            <ItemsControl ItemsSource="{Binding Collections}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </StackPanel>
         </ScrollViewer>
       </DockPanel>
     </Border>
