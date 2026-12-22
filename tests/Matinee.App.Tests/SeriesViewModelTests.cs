@@ -431,4 +431,141 @@ public sealed class SeriesViewModelTests : IDisposable
         Assert.Equal(1, _f.Server.Calls.Count(c => c.StartsWith("GetSeasonsAsync", StringComparison.Ordinal)));
         Assert.Equal(2, next.SiblingSeasons.Count);
     }
+
+    private static MediaItem InSeason(MediaItem episode) => episode with { SeasonId = $"season-{episode.SeasonNumber}" };
+
+    /// <summary>A show page with one of its season pages over it, both in the shell's stack.</summary>
+    private async Task<(SeriesViewModel Show, SeasonViewModel Season)> OpenShowAndSeason(int number)
+    {
+        _f.Server.Seasons = _ => [Season(1), Season(2)];
+        _f.Server.Episodes = _ => [InSeason(Ep("a", 1, 1)), InSeason(Ep("b", 1, 2)), InSeason(Ep("c", 2, 1)), InSeason(Ep("d", 2, 2))];
+        _shell.Open(Series);
+        var show = Assert.IsType<SeriesViewModel>(_shell.Pages.Current);
+        await show.CurrentLoad!;
+        show.Seasons[number - 1].OpenCommand.Execute(null);
+        return (show, await CurrentSeason());
+    }
+
+    private async Task<SeasonViewModel> CurrentSeason()
+    {
+        var season = Assert.IsType<SeasonViewModel>(_shell.Pages.Current);
+        await season.CurrentLoad!;
+        return season;
+    }
+
+    /// <summary>What the server says once season 1 was watched to its end and episode "c" was left halfway.</summary>
+    private void WatchSeason1AndHalfOfC()
+    {
+        _f.Server.Seasons = _ => [Season(1) with { Played = true }, Season(2)];
+        _f.Server.Episodes = _ =>
+        [
+            InSeason(Ep("a", 1, 1, played: true)), InSeason(Ep("b", 1, 2, played: true)),
+            InSeason(Ep("c", 2, 1, resume: TimeSpan.FromMinutes(20))), InSeason(Ep("d", 2, 2)),
+        ];
+    }
+
+    private int EpisodeFetches => _f.Server.Calls.Count(c => c.StartsWith("GetEpisodesAsync", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData(false)] // the player closed
+    [InlineData(true)] // the refresh button or F5
+    public async Task ARefreshShowsTheNewWatchedStateOnTheSeasonAndTheShow(bool button)
+    {
+        var (show, season) = await OpenShowAndSeason(1);
+        Assert.Equal("a", season.NextToWatch!.Id);
+        WatchSeason1AndHalfOfC();
+
+        if (button) await _shell.ReloadAllCommand.ExecuteAsync(null);
+        else _shell.Refresh();
+        await season.CurrentLoad!;
+
+        Assert.All(season.Episodes, card => Assert.True(card.Played));
+        Assert.Null(season.NextToWatch);
+        Assert.True(season.UserState.IsPlayed);
+        Assert.Equal([true, false], season.SiblingSeasons.Select(c => c.Played));
+
+        season.SiblingSeasons[1].OpenCommand.Execute(null);
+        Assert.True((await CurrentSeason()).Episodes[0].HasProgress);
+        _shell.TryGoBack();
+        _shell.TryGoBack();
+        await show.CurrentLoad!;
+        Assert.Equal([true, false], show.Seasons.Select(c => c.Played));
+        Assert.Equal(2, EpisodeFetches);
+    }
+
+    [Fact]
+    public async Task ASeasonPageUnderTheOnePlayedFromIsFreshOnReturn()
+    {
+        var (_, season) = await OpenShowAndSeason(1);
+        season.SiblingSeasons[1].OpenCommand.Execute(null);
+        await CurrentSeason();
+        _shell.TryGoBack();
+        Assert.Equal(1, EpisodeFetches); // nothing changed: no reload
+        season.SiblingSeasons[1].OpenCommand.Execute(null);
+        var over = await CurrentSeason();
+        WatchSeason1AndHalfOfC();
+        _shell.Refresh();
+        await over.CurrentLoad!;
+
+        _shell.TryGoBack();
+        await season.CurrentLoad!;
+
+        Assert.All(season.Episodes, card => Assert.True(card.Played));
+        Assert.Null(season.NextToWatch);
+    }
+
+    /// <summary>The marks are still on their way to the server when the other season opens, so asking it again would
+    /// bring back the old state.</summary>
+    [Fact]
+    public async Task EpisodesMarkedInAnotherSeasonShowWhenHoppingThere()
+    {
+        var (_, season) = await OpenShowAndSeason(2);
+        var answer = new TaskCompletionSource();
+        _f.Server.BeforeCall = (member, _) => member == nameof(IMediaServer.SetPlayedAsync) ? answer.Task : Task.CompletedTask;
+        var marking = season.Episodes[0].MarkWatchedUpToHereCommand.ExecuteAsync(null);
+
+        season.SiblingSeasons[0].OpenCommand.Execute(null);
+        var other = await CurrentSeason();
+
+        Assert.All(other.Episodes, card => Assert.True(card.Played));
+        Assert.Null(other.NextToWatch);
+        Assert.Equal(1, EpisodeFetches);
+        answer.SetResult();
+        await marking;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASeasonMarkedOnItsCardOpensWatched(bool fromTheShowPage)
+    {
+        var (show, season) = await OpenShowAndSeason(1);
+        if (fromTheShowPage) _shell.TryGoBack();
+        var card = fromTheShowPage ? show.Seasons[1] : season.SiblingSeasons[1];
+        await card.ToggleWatchedCommand.ExecuteAsync(null);
+
+        card.OpenCommand.Execute(null);
+        var opened = await CurrentSeason();
+
+        Assert.True(opened.UserState.IsPlayed);
+        Assert.All(opened.Episodes, episode => Assert.True(episode.Played));
+        Assert.Equal([false, true], opened.SiblingSeasons.Select(c => c.Played));
+        Assert.Equal(1, EpisodeFetches);
+    }
+
+    [Fact]
+    public async Task ASeasonThatCouldNotBeMarkedKeepsItsWatchedEpisodes()
+    {
+        var (_, season) = await OpenShowAndSeason(1);
+        await season.Episodes[0].ToggleWatchedCommand.ExecuteAsync(null);
+        _f.Server.Episodes = _ => [InSeason(Ep("a", 1, 1, played: true)), InSeason(Ep("b", 1, 2)), InSeason(Ep("c", 2, 1))];
+        season.SiblingSeasons[1].OpenCommand.Execute(null);
+        var other = await CurrentSeason();
+        _f.Server.Throws["SetPlayedAsync"] = new InvalidOperationException("nope");
+        await other.SiblingSeasons[0].ToggleWatchedCommand.ExecuteAsync(null);
+
+        other.SiblingSeasons[0].OpenCommand.Execute(null);
+
+        Assert.Equal([true, false], (await CurrentSeason()).Episodes.Select(card => card.Played));
+    }
 }

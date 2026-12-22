@@ -203,6 +203,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     private async Task ReloadAllAsync()
     {
         _context.Collections.Invalidate();
+        _context.UserData.Invalidate();
         _playlists.Clear(); // a playlist made in Jellyfin web shows in the card menus
         _libraries = null;
         var libraries = GetLibrariesAsync(CancellationToken.None); // started first, so a reloading Home shares it
@@ -226,9 +227,11 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         Pages.Clear();
     }
 
-    /// <summary>After playback: reload the page underneath (resume positions, Next Up and watched marks changed).</summary>
+    /// <summary>After playback: reload the page underneath (resume positions, Next Up and watched marks changed). The
+    /// pages under that one reload when they show again.</summary>
     public void Refresh()
     {
+        _context.UserData.Invalidate();
         _playlists.Clear(); // a playlist made in another app shows in the card menus after a refresh
         Pages.Current?.RetryCommand.Execute(null);
     }

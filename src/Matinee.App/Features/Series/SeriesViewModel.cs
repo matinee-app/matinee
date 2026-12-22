@@ -16,16 +16,21 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
 {
     private Task<IReadOnlyList<MediaItem>>? _episodes;
     private IReadOnlyList<MediaItem> _seasons = [];
+    private long _episodesAt, _seasonsAt; // UserData.Invalidations when each was asked for
 
     public MediaItem Series { get; } = series;
 
     /// <summary>The watched (every episode) and favorite buttons.</summary>
     public ItemUserState UserState { get; } = new(context, series);
 
-    /// <summary>Marking the show watched marks every episode (the server does the same), so its season cards follow.</summary>
+    /// <summary>Marking the show watched marks every episode (the server does the same), so its season cards follow. The
+    /// shared lists follow every change too, also those made on a season page over this one.</summary>
     protected override void OnUserDataChanged(Core.UserData.UserDataChange change)
     {
         UserState.Apply(change);
+        _seasons = change.ApplyTo(_seasons);
+        // A fetch still running may or may not bring the change: the next page asks again.
+        _episodes = _episodes is { IsCompletedSuccessfully: true } loaded ? Task.FromResult(change.ApplyTo(loaded.Result)) : null;
         if (change.ItemId != Series.Id || change.Played is not { } played) return;
         foreach (var card in Seasons) card.Apply(new Core.UserData.UserDataChange(card.Item.Id, played, null));
     }
@@ -99,19 +104,18 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
 
     private long _loadedAt = -1;
 
-    /// <summary>Back from a season page where episodes were marked (one by one, or "up to here"): the seasons' watched
-    /// ticks and the shared episode list are stale, so after any watched or favorite change since the last load,
-    /// coming back reloads both.</summary>
+    /// <summary>Back from a season page where episodes were marked (one by one, or "up to here") or played: the seasons'
+    /// watched ticks are stale, so after any such change since the last load, coming back reloads them.</summary>
     protected internal override void OnRevealed()
     {
         if (_loadedAt < 0 || Context.UserData.Version == _loadedAt) return;
-        _episodes = null;
         RetryCommand.Execute(null);
     }
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
         _loadedAt = Context.UserData.Version; // a change while loading still counts as unseen
+        var seasonsAt = Context.UserData.Invalidations;
         var generation = ++_generation;
         PendingSimilar = null;
         var detailsFetch = Server.GetItemDetailsAsync(Series.Id, ct);
@@ -129,19 +133,35 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
         PendingSimilar = Context.Guard.RunAsync(() => FillSimilarAsync(generation, ct));
 
         _seasons = seasons;
+        _seasonsAt = seasonsAt;
         Seasons.Clear();
         foreach (var season in seasons) Seasons.Add(new MediaCardViewModel(season, CardShape.Poster, this));
         SeasonCount = seasons.Count == 1 ? "1 season" : $"{seasons.Count} seasons";
         HasNoSeasons = seasons.Count == 0;
     }
 
-    /// <summary>The series' episodes, fetched once (a failed fetch is retried on the next call).</summary>
+    /// <summary>The series' episodes, fetched once (a failed fetch is retried on the next call), and again after
+    /// playback or a refresh.</summary>
     internal Task<IReadOnlyList<MediaItem>> GetEpisodesAsync(CancellationToken ct)
     {
         var cached = _episodes;
-        if (cached is null || cached.IsFaulted || cached.IsCanceled)
+        var now = Context.UserData.Invalidations;
+        if (cached is null || cached.IsFaulted || cached.IsCanceled || _episodesAt != now)
+        {
+            _episodesAt = now;
             _episodes = cached = Server.GetEpisodesAsync(Series.Id, Lifetime);
+        }
         return cached.WaitAsync(ct);
+    }
+
+    /// <summary>The seasons this page loaded; from the server when playback or a refresh made them stale.</summary>
+    private async Task<IReadOnlyList<MediaItem>> GetSeasonsAsync(CancellationToken ct)
+    {
+        var now = Context.UserData.Invalidations;
+        if (_seasonsAt == now) return _seasons;
+        var seasons = await Server.GetSeasonsAsync(Series.Id, ct);
+        _seasonsAt = now;
+        return _seasons = seasons;
     }
 
     /// <summary>Every episode in aired order, from the first.</summary>
@@ -153,8 +173,7 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
 
     void ICardActions.Open(MediaItem item)
     {
-        if (item.Kind == MediaItemKind.Season) shell.Pages.Push(new SeasonViewModel(item, Context, shell, GetEpisodesAsync, Series,
-                _ => Task.FromResult<IReadOnlyList<MediaItem>>(_seasons)));
+        if (item.Kind == MediaItemKind.Season) shell.Pages.Push(new SeasonViewModel(item, Context, shell, GetEpisodesAsync, Series, GetSeasonsAsync));
         else shell.Open(item);
     }
 
