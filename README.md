@@ -46,8 +46,8 @@ through Jellyfin.</sub>
 - **Find something to watch**: search, filters by genre, year and rating, an A–Z bar, playlists, cast pages, "More like
   this", and a random pick.
 - **Profiles** for everyone who shares the PC, each with their own servers, settings and Home page.
-- **Works from the desk or the sofa**: mouse, keyboard with shortcuts you can change, or an Xbox-style gamepad with an
-  on-screen keyboard, in a window or fullscreen, light or dark.
+- **Works from the desk or the sofa**: mouse, keyboard with shortcuts you can change, or a gamepad with an on-screen
+  keyboard, in a window or fullscreen, light or dark.
 
 The [guide](docs/guide.md) has the full list, with every [shortcut](docs/guide.md#shortcuts) and
 [gamepad button](docs/guide.md#gamepad). In a video, press **?** to see the keys.
@@ -88,10 +88,8 @@ uninstall asks whether to remove your settings and sign-in too. A zip copy is ju
 
 ## Privacy
 
-Matinee talks only to the server you sign in to, and to GitHub to check for updates (unless you turn the automatic
-check off in setup or Settings → About; "Check for updates" still works). Nothing else is sent anywhere.
-The access token is sent only in the `Authorization` header, never in a URL, never written to logs, and stored
-encrypted for your Windows account (DPAPI). Settings, the image cache and previews live in `%LOCALAPPDATA%\Matinee`.
+Matinee talks only to the server you sign in to, and to GitHub to check for updates, which you can turn off. See
+[PRIVACY.md](PRIVACY.md) for the details.
 
 ## Reporting a problem
 
