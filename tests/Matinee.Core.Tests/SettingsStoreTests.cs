@@ -23,7 +23,7 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     /// <summary>Every setting, each changed from its default.</summary>
-    private static readonly AppSettings AllChanged = new()
+    internal static readonly AppSettings AllChanged = new()
     {
         DefaultTracks = new TrackPreference("hun", SubtitleMode.ForcedOnly, "eng"),
         SeekStepSeconds = 30, AutoplayNext = false, HardwareDecoding = false, SeekBarPreviews = false,
@@ -34,7 +34,7 @@ public sealed class SettingsStoreTests : IDisposable
         Shortcuts = new Dictionary<string, IReadOnlyList<string>> { ["ToggleMute"] = ["U"] },
     };
 
-    private static IEnumerable<PropertyInfo> SettingProperties =>
+    internal static IEnumerable<PropertyInfo> SettingProperties =>
         typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite);
 
     [Fact]

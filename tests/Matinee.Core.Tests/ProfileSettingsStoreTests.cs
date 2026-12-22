@@ -216,27 +216,27 @@ public sealed class ProfileSettingsStoreTests : IDisposable
         Assert.Equal((false, false), (_root.Load().NightMode, _root.Load().FillScreen));
     }
 
-    /// <summary>Every member of the settings file is carried by the overlay, so a setting added later can't be dropped
-    /// by a profile's store (night mode and fill screen once were).</summary>
+    /// <summary>Walks every setting, so one added later can't be left out of the lists in <c>SettingsMembers</c>: a
+    /// profile would drop it (night mode and fill screen once were) or not save a change of it.</summary>
     [Fact]
-    public void TheOverlayCarriesEveryMember()
+    public async Task AProfileInheritsEverySettingAndSavesAChangeOfIt()
     {
-        var shared = new SettingsFile();
-        foreach (var property in typeof(SettingsFile).GetProperties())
-            property.SetValue(shared, Sample(property.PropertyType));
+        await _root.SaveAsync(SettingsStoreTests.AllChanged, CancellationToken.None);
 
-        var overlaid = SettingsMembers.Overlay(shared, null);
+        await Assert.AllAsync(SettingsStoreTests.SettingProperties, async p =>
+        {
+            Assert.Equal(p.GetValue(SettingsStoreTests.AllChanged), p.GetValue(Bound(p.Name).Load()));
 
-        Assert.All(typeof(SettingsFile).GetProperties(), p => Assert.True(p.GetValue(overlaid) is not null, $"{p.Name} is dropped"));
-    }
+            var changedBack = p.GetValue(AppSettings.Default);
+            await Bound(p.Name).UpdateAsync(s =>
+            {
+                var updated = s with { };
+                p.SetValue(updated, changedBack);
+                return updated;
+            }, CancellationToken.None);
 
-    private static object Sample(Type type)
-    {
-        var t = Nullable.GetUnderlyingType(type) ?? type;
-        return t == typeof(string) ? "x"
-            : t == typeof(List<string>) ? new List<string>()
-            : t.IsValueType ? Activator.CreateInstance(t)!
-            : System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(t);
+            Assert.Equal(changedBack, p.GetValue(Bound(p.Name).Load()));
+        });
     }
 
     private static Dictionary<string, IReadOnlyList<string>> MuteOn(string key) => new() { ["ToggleMute"] = [key] };
