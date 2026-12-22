@@ -1,14 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Matinee.App.Features.Profiles"
+             xmlns:focus="using:Matinee.App.Focusing"
              x:Class="Matinee.App.Features.Profiles.ProfilePickerView"
              x:DataType="vm:ProfilePickerViewModel">
   <Grid>
-    <!-- Who's watching? One tile per profile, then Add profile; arrow keys move between them (code-behind). -->
+    <!-- Who's watching? One tile per profile, then Add profile. -->
     <StackPanel x:Name="TilesPanel" Spacing="36" HorizontalAlignment="Center" VerticalAlignment="Center"
                 IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNull}}">
       <TextBlock Classes="display" HorizontalAlignment="Center" Text="Who's watching?" />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" focus:NavGroup.Kind="Cluster">
         <ItemsControl x:Name="TileList" ItemsSource="{Binding Tiles}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>

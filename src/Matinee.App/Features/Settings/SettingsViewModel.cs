@@ -54,7 +54,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             new(SettingsCategory.NetworkAndStorage, "Network & storage", null, isPersonal: false),
             new(SettingsCategory.About, "About", null, isPersonal: false),
         ];
-        Category = memory?.Category ?? SettingsCategory.Playback;
+        Category = memory?.Category ?? SettingsCategory.Appearance;
         Categories.Single(c => c.Category == Category).IsSelected = true;
         UpdatePageNote();
         LoadListIfShown();
@@ -498,7 +498,7 @@ public sealed partial class SignedOutAccountRowViewModel : ObservableObject
 /// <summary>What Settings remembers between visits while the app runs: the category last open. Not saved to disk.</summary>
 public sealed class SettingsMemory
 {
-    public SettingsCategory Category { get; set; } = SettingsCategory.Playback;
+    public SettingsCategory Category { get; set; } = SettingsCategory.Appearance;
 }
 
 /// <summary>One signed-in account in Settings, with its own Sign out button. Signing out asks first.</summary>

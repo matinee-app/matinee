@@ -45,6 +45,13 @@ public sealed class FocusNavigator
     /// <summary>Right in the rail.</summary>
     public event Action? LeavingRail;
 
+    /// <summary>Drawn over the end of the page, outside the root (the button of a notice): the last stop of Tab, and where
+    /// Down goes from the page's end.</summary>
+    public Control? Below { get; set; }
+
+    /// <summary>An arrow other than Down, on <see cref="Below"/>.</summary>
+    public event Action? LeavingBelow;
+
     private bool PageTakesPart => _pageHost is null || (_pageHost.Presenter?.Child is { } page && NavGroup.GetIsPage(page));
 
     internal Control? Focused => TopLevel.GetTopLevel(_root)?.FocusManager?.GetFocusedElement() as Control;
@@ -56,11 +63,13 @@ public sealed class FocusNavigator
     {
         if (action is NavAction.Select or NavAction.Back or NavAction.Menu) return false;
         var focused = Focused;
-        if (_wanted is null && (focused is null || !_root.IsVisualAncestorOf(focused))) return false;
+        if (_wanted is null && (focused is null || (!_root.IsVisualAncestorOf(focused) && focused != Below))) return false;
         if (focused is not null && KeepsFor(focused, action)) return false;
         var stops = Stops();
         var from = stops.FindIndex(s => s.Element == _wanted?.Group);
         if (from < 0 && focused is not null) from = stops.FindIndex(s => s.Element == focused || s.Element.IsVisualAncestorOf(focused));
+        // Something for the mouse only, with a stop in it: sign-in's locked address.
+        if (from < 0 && focused is not null) from = stops.FindIndex(s => focused.IsVisualAncestorOf(s.Element));
         if (from < 0) return false;
         var stop = stops[from];
         if (!PageTakesPart && !stop.IsRail) return false;
@@ -70,6 +79,11 @@ public sealed class FocusNavigator
             var step = action == NavAction.NextGroup ? 1 : stops.Count - 1;
             for (var i = (from + step) % stops.Count; i != from; i = (i + step) % stops.Count)
                 if (Enter(stops[i], null, action)) break;
+            return true;
+        }
+        if (stop.Element == Below)
+        {
+            if (action is not (NavAction.Down or NavAction.PageDown or NavAction.Last)) LeavingBelow?.Invoke();
             return true;
         }
 
@@ -86,7 +100,11 @@ public sealed class FocusNavigator
         if (direction is NavAction.First or NavAction.Last || stop.IsRail) return true;
         if (Leave(stops, stop, place, direction)) return true;
         if (direction == NavAction.Left && !isRepeat) LeavingLeft?.Invoke();
-        else if (direction is NavAction.Up or NavAction.Down) ScrollOn(stop.Element, direction);
+        else if (direction is NavAction.Up or NavAction.Down && !ScrollOn(stop.Element, direction)
+            && direction == NavAction.Down && stops[^1] is var last && last.Element == Below) Enter(last, null, direction);
+        // A click left the focus here out of sight, and there's nowhere to go: show at least where it is.
+        if (Focused is { } still && still == focused && !((IPseudoClasses)still.Classes).Contains(":focus-visible"))
+            ShowGivenFocus(still, NavigationMethod.Unspecified);
         return true;
     }
 
@@ -131,15 +149,17 @@ public sealed class FocusNavigator
         Focus((Control)control);
     }
 
-    /// <summary>A group remembers its last item, however the focus got there.</summary>
+    /// <summary>A group and a region remember their last item, however the focus got there.</summary>
     private void Remember(Control? focused)
     {
+        var inGroup = false;
         for (var c = focused; c is not null && c != _root; c = c.GetVisualParent() as Control)
         {
-            if (NavGroup.GetKind(c) is not (var kind and not NavGroupKind.None)) continue;
+            if (NavGroup.GetIsRegion(c)) NavGroup.SetLastMember(c, new WeakReference<Control>(focused!));
+            if (inGroup || NavGroup.GetKind(c) is not (var kind and not NavGroupKind.None)) continue;
+            inGroup = true;
             if (kind != NavGroupKind.Items) NavGroup.SetLastMember(c, new WeakReference<Control>(focused!));
             else if (ItemsOf(c)?.IndexOf(focused!) is >= 0 and var index) NavGroup.SetLastIndex(c, index);
-            return;
         }
     }
 
@@ -149,6 +169,15 @@ public sealed class FocusNavigator
         control.BringIntoView(new Rect(control.Bounds.Size).Inflate(
             new Thickness(Peek, Math.Max(Peek, NavGroup.GetCoveredTop(control)), Peek, Peek)));
         return true;
+    }
+
+    /// <summary>For someone using the keyboard: code that focuses something, or a menu that gives the focus back, doesn't say
+    /// how, and the focus would be out of sight.</summary>
+    internal static void ShowGivenFocus(Control focused, NavigationMethod method)
+    {
+        if (method != NavigationMethod.Unspecified || focused is not (Button or ComboBox)) return;
+        TopLevel.GetTopLevel(focused)?.FocusManager?.Focus(null); // what already has the focus can't be given it again
+        focused.Focus(NavigationMethod.Directional);
     }
 
     /// <summary>Keys the focused control needs itself.</summary>
@@ -167,6 +196,7 @@ public sealed class FocusNavigator
     {
         var stops = new List<Stop>();
         Collect(_root, false);
+        if (Below is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }) stops.Add(new(Below, NavGroupKind.None, false));
         return stops;
 
         void Collect(Visual visual, bool inRail)
@@ -263,15 +293,17 @@ public sealed class FocusNavigator
         {
             NavAction.Down => NavGroup.GetDown(from.Element),
             NavAction.Up => NavGroup.GetUp(from.Element),
+            NavAction.Right => NavGroup.GetRight(from.Element),
             _ => null,
         };
-        if (wished is { IsEffectivelyVisible: true } chosen
-            && stops.Find(s => s.Element == chosen) is { } target && Enter(target, place, direction)) return true;
+        if (wished is not null && EnterChosen(wished)) return true;
 
         var vertical = direction is NavAction.Up or NavAction.Down;
         // Over a page that has scrolled, Back is above or beside whatever happens to be there: Up goes to the page's top first.
         var scrolled = IsScrolled(from.Element);
-        var others = stops.Where(s => s != from && !s.IsRail && (!scrolled || _pageHost?.IsVisualAncestorOf(s.Element) != false)).Select(s => (Stop: s, Bounds: ShownBoundsOf(s.Element, from.Element))).ToList();
+        var (region, beside) = (RegionOf(from.Element), NavGroup.GetLeft(from.Element));
+        var others = stops.Where(s => s != from && !s.IsRail && s.Element != Below && (!scrolled || _pageHost?.IsVisualAncestorOf(s.Element) != false)
+            && (!vertical || (s.Element != beside && (RegionOf(s.Element) is not { } other || other == region)))).Select(s => (Stop: s, Bounds: ShownBoundsOf(s.Element, from.Element))).ToList();
         // And from Back, what shows under and beside it is all further down.
         if (direction == NavAction.Down && _pageHost?.IsVisualAncestorOf(from.Element) == false
             && others.Any(o => NavGroup.GetCoveredTop(o.Stop.Element) > 0 && IsScrolled(o.Stop.Element)))
@@ -280,13 +312,31 @@ public sealed class FocusNavigator
         while (others.Count > 0)
         {
             var next = vertical ? NextLine(place, others, direction) : NavMath.Nearest(place, [.. others.Select(o => o.Bounds)], direction);
-            if (next is not { } i) return false;
+            if (next is not { } i) break;
             var other = others[i];
-            if (!vertical && (other.Bounds.Bottom <= place.Top || other.Bounds.Top >= place.Bottom)) return false;
+            if (!vertical && (other.Bounds.Bottom <= place.Top || other.Bounds.Top >= place.Bottom)) break;
             if (Enter(other.Stop, place, direction)) return true;
             others.RemoveAt(i);
         }
-        return false;
+        return direction == NavAction.Left && beside is not null && EnterChosen(beside);
+
+        bool EnterChosen(Control chosen) => NavGroup.GetIsRegion(chosen)
+            ? EnterRegion(chosen, atStart: false)
+            : stops.Find(s => s.Element == chosen) is { } target && Enter(target, place, direction);
+    }
+
+    private static Control? RegionOf(Control control) =>
+        control.GetVisualAncestors().OfType<Control>().FirstOrDefault(NavGroup.GetIsRegion);
+
+    /// <summary>Goes to a region: to where the focus was in it, else (or with <paramref name="atStart"/>) to the first.</summary>
+    /// <returns>False while nothing in it can have the focus.</returns>
+    internal bool EnterRegion(Control region, bool atStart)
+    {
+        var stops = Stops().FindAll(s => region.IsVisualAncestorOf(s.Element));
+        if (!atStart && NavGroup.GetLastMember(region) is { } weak && weak.TryGetTarget(out var member)
+            && stops.Find(s => s.Element == member || s.Element.IsVisualAncestorOf(member)) is { } last)
+            return last.Element == member ? Focus(member) : Enter(last, null, NavAction.Down);
+        return stops.Count > 0 && Enter(stops[0], null, NavAction.Down);
     }
 
     /// <summary>The nearest group above or below; of those side by side on that line, the one straight ahead.</summary>
@@ -327,13 +377,16 @@ public sealed class FocusNavigator
         int Near(IReadOnlyList<Rect> places) => from is { } f ? NavMath.Nearest(f, places, action) ?? 0 : 0;
     }
 
-    private static void ScrollOn(Control from, NavAction direction)
+    /// <returns>False at the end.</returns>
+    private static bool ScrollOn(Control from, NavAction direction)
     {
         var scroller = from.GetSelfAndVisualDescendants().Concat(from.GetVisualAncestors()).OfType<ScrollViewer>()
             .FirstOrDefault(s => s.Extent.Height > s.Viewport.Height + 1);
-        if (scroller is null) return;
-        var y = scroller.Offset.Y + (direction == NavAction.Down ? ScrollStep : -ScrollStep);
-        scroller.Offset = new Vector(scroller.Offset.X, Math.Clamp(y, 0, scroller.Extent.Height - scroller.Viewport.Height));
+        if (scroller is null) return false;
+        var before = scroller.Offset.Y;
+        var y = Math.Clamp(before + (direction == NavAction.Down ? ScrollStep : -ScrollStep), 0, scroller.Extent.Height - scroller.Viewport.Height);
+        scroller.Offset = new Vector(scroller.Offset.X, y);
+        return Math.Abs(y - before) > 0.5;
     }
 
     private static bool IsScrolled(Control control) => control.GetVisualAncestors().OfType<ScrollViewer>().Any(s => s.Offset.Y > 0);

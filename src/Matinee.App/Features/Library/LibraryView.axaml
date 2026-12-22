@@ -67,13 +67,15 @@
           </StackPanel>
           <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedRight">
-              <StackPanel Spacing="12" Margin="4">
-                <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="24">
+              <StackPanel Spacing="12" Margin="4" nav:MenuFocus.IsPanel="True">
+                <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="16">
                   <StackPanel Grid.Column="0" Spacing="6" MinWidth="160">
                     <TextBlock Classes="muted" Text="Genre" />
                     <TextBlock Classes="muted" Text="None in this library." IsVisible="{Binding !HasGenreChoices}" />
                     <ScrollViewer MaxHeight="360">
-                      <ItemsControl ItemsSource="{Binding GenreChoices}">
+                      <!-- The margin is room for the focus ring, which the scroller would clip. -->
+                      <ItemsControl x:Name="Genres" ItemsSource="{Binding GenreChoices}" Margin="6,4"
+                                    nav:NavGroup.Kind="List" nav:NavGroup.Right="{Binding #Years}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:FilterChoice">
                             <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" />
@@ -84,8 +86,15 @@
                   </StackPanel>
                   <StackPanel Grid.Column="1" Spacing="6" MinWidth="120" IsVisible="{Binding HasYearChoices}">
                     <TextBlock Classes="muted" Text="Year" />
-                    <ListBox ItemsSource="{Binding YearChoices}" SelectedItem="{Binding SelectedYearChoice}" MaxHeight="360"
-                             Background="Transparent">
+                    <!-- Every row exists, so the arrows can reach it; there are about a hundred at most. -->
+                    <ListBox x:Name="Years" ItemsSource="{Binding YearChoices}" SelectedItem="{Binding SelectedYearChoice}" MaxHeight="360"
+                             Background="Transparent" nav:NavGroup.Kind="List" nav:NavGroup.Left="{Binding #Genres}" nav:NavGroup.Right="{Binding #Ratings}">
+                      <ListBox.Styles>
+                        <Style Selector="ListBoxItem:selected"><Setter Property="nav:NavGroup.IsStart" Value="True" /></Style>
+                      </ListBox.Styles>
+                      <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+                      </ListBox.ItemsPanel>
                       <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:YearChoice">
                           <TextBlock Text="{Binding Label}" Margin="{Binding IsYear, Converter={x:Static lib:LibraryView.YearIndent}}" />
@@ -96,7 +105,8 @@
                   <StackPanel Grid.Column="2" Spacing="6" MinWidth="100" IsVisible="{Binding HasRatingChoices}">
                     <TextBlock Classes="muted" Text="Rating" />
                     <ScrollViewer MaxHeight="360">
-                      <ItemsControl ItemsSource="{Binding RatingChoices}">
+                      <ItemsControl x:Name="Ratings" ItemsSource="{Binding RatingChoices}" Margin="6,4"
+                                    nav:NavGroup.Kind="List" nav:NavGroup.Left="{Binding #Years}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:FilterChoice">
                             <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" />

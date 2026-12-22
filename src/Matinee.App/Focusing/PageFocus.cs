@@ -29,6 +29,7 @@ public sealed class PageFocus
 
     private PageViewModel? _page;
     private Want _want;
+    private Func<bool>? _goTo;
     private bool _keyboard, _settling;
     private bool _wasInPage; // where the focus was last: on the page or beside it
 
@@ -68,16 +69,21 @@ public sealed class PageFocus
     {
         _keyboard = keyboard;
         if (keyboard) return;
-        _want = Want.Nothing;
+        Forget();
         _navigator.Forget();
     }
 
     /// <summary>The user moves on from what has the focus now.</summary>
-    public void Forget() => _want = Want.Nothing;
+    public void Forget() => (_want, _goTo) = (Want.Nothing, null);
+
+    /// <summary>Moves the focus on the page as soon as <paramref name="focus"/> can: what it goes to may still be loading. Like
+    /// every wait here, it ends when the user does something else.</summary>
+    public void GoTo(Func<bool> focus) => _goTo = focus() ? null : focus;
 
     public void PageChanged(PageViewModel? page)
     {
         _page = page;
+        _goTo = null;
         _navigator.Forget();
         _want = page is null || !_keyboard ? Want.Nothing : _places.TryGetValue(page, out _) ? Want.Return : Want.Start;
         // The arrows are about the page now, not about what was clicked, which may still be there (the rail).
@@ -124,6 +130,19 @@ public sealed class PageFocus
     private void Settle()
     {
         if (_settling || IsSuspended || _page is null || _navigator.IsWaiting || View is null) return;
+        if (_goTo is { } goTo)
+        {
+            _settling = true;
+            try
+            {
+                if (goTo()) _goTo = null;
+            }
+            finally
+            {
+                _settling = false;
+            }
+            return;
+        }
         if (_want == Want.Nothing)
         {
             // What had the focus went away: hidden, removed, or replaced by a reload.

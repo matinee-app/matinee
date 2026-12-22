@@ -1,5 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Matinee.App.Features.Shell;
 
 namespace Matinee.App.Features.Settings;
 
@@ -23,8 +27,19 @@ public partial class SettingsView : UserControl
         // Keyword fields apply when left (and on Enter, through their key bindings).
         IntroBox.LostFocus += (_, _) => (DataContext as SettingsViewModel)?.CommitKeywords();
         OutroBox.LostFocus += (_, _) => (DataContext as SettingsViewModel)?.CommitKeywords();
+        HomeRowsList.IdOf = row => ((HomeRowSetting)row).Id;
+        RailLibrariesList.IdOf = RailCollectionsList.IdOf = row => ((RailLayoutRow)row).Library.Id;
+        CategoryList.AddHandler(Button.ClickEvent, OnCategoryClick);
         SubtitlesPage.SizeChanged += (_, e) => PlacePreview(e.NewSize);
         PlacePreview(default);
+    }
+
+    /// <summary>A category opened with the keyboard gets the focus too. Once the click is done: a button raises Click before it
+    /// runs its command.</summary>
+    private void OnCategoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (this.FindAncestorOfType<ShellView>() is not { PageFocus: { IsKeyboard: true } focus, Keyboard: var keyboard }) return;
+        Dispatcher.UIThread.Post(() => focus.GoTo(() => keyboard.EnterRegion(Pages, atStart: true)));
     }
 
     /// <summary>True while the subtitle preview sits beside the controls (tests).</summary>

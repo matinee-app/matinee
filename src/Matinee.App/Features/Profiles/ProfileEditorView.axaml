@@ -1,8 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Matinee.App.Features.Profiles"
+             xmlns:focus="using:Matinee.App.Focusing"
+             xmlns:controls="using:Matinee.App.Controls"
              x:Class="Matinee.App.Features.Profiles.ProfileEditorView"
              x:DataType="vm:ProfileEditorViewModel">
+  <!-- Taller than the window at its smallest. -->
+  <ScrollViewer>
   <Border Width="480" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="32"
           CornerRadius="{DynamicResource CardRadius}" Background="{DynamicResource SurfaceBrush}">
     <StackPanel Spacing="22">
@@ -25,24 +29,20 @@
 
       <StackPanel Spacing="8">
         <TextBlock Classes="caption" Text="Name" />
-        <TextBox x:Name="NameBox" Text="{Binding Name}" MaxLength="30">
-          <TextBox.KeyBindings>
-            <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
-          </TextBox.KeyBindings>
-        </TextBox>
+        <TextBox x:Name="NameBox" Text="{Binding Name}" MaxLength="30" controls:OnEnter.Command="{Binding SaveCommand}" />
         <TextBlock x:Name="NameError" Classes="caption" Foreground="{DynamicResource DangerBrush}" Text="{Binding NameError}"
                    IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
 
       <StackPanel Spacing="8">
         <TextBlock Classes="caption" Text="Colour" />
-        <ItemsControl ItemsSource="{Binding Colors}">
+        <ItemsControl ItemsSource="{Binding Colors}" focus:NavGroup.Kind="Cluster">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ColorSwatchViewModel">
-              <Button Classes="swatch" ToolTip.Tip="{Binding Key}"
+              <Button Classes="swatch" ToolTip.Tip="{Binding Key}" focus:NavGroup.IsStart="{Binding IsSelected}"
                       Command="{Binding $parent[ItemsControl].((vm:ProfileEditorViewModel)DataContext).SelectColorCommand}"
                       CommandParameter="{Binding}">
                 <Grid Width="34" Height="34">
@@ -67,4 +67,5 @@
                  IsVisible="{Binding ShowsRemoveNote}" />
     </StackPanel>
   </Border>
+  </ScrollViewer>
 </UserControl>

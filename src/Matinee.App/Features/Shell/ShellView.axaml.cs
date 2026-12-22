@@ -31,22 +31,25 @@ public partial class ShellView : UserControl
     {
         InitializeComponent();
         Keyboard = new FocusNavigator(this, RailPanel, PageHost);
-        PageFocus = new PageFocus(Keyboard, PageHost, FocusBesidePage, ReturnToRail);
+        PageFocus = new PageFocus(Keyboard, PageHost, FocusBesidePage, ReturnBesidePage);
         Keyboard.LeavingLeft += () => FocusRail();
         Keyboard.LeavingRail += PageFocus.GoToPage;
+        Keyboard.LeavingBelow += PageFocus.GoToPage;
         RailPanel.AddHandler(GotFocusEvent, OnRailFocused, RoutingStrategies.Bubble, handledEventsToo: true);
+        ShellUpdateHost.AddHandler(GotFocusEvent, (_, _) =>
+        {
+            PageFocus.LeftPage();
+            _wasInBanner = true;
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         RailPanel.AddHandler(LostFocusEvent, (_, _) => CloseRailTip(), RoutingStrategies.Bubble, handledEventsToo: true);
         RailPanel.AddHandler(Button.ClickEvent, OnRailClick);
         RailScroller.ScrollChanged += (_, _) => FadeRailEdges();
         AddHandler(GotFocusEvent, ShowFocusGivenBack);
     }
 
-    /// <summary>A menu that closes gives the focus back without saying how, and it would come back out of sight.</summary>
     private void ShowFocusGivenBack(object? sender, FocusChangedEventArgs e)
     {
-        if (e.NavigationMethod != NavigationMethod.Unspecified || !PageFocus.IsKeyboard || e.Source is not Control { IsFocused: true } control || control is not (Button or ComboBox)) return;
-        TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null); // what already has the focus can't be given it again
-        control.Focus(NavigationMethod.Directional);
+        if (PageFocus.IsKeyboard && e.Source is Control { IsFocused: true } control) FocusNavigator.ShowGivenFocus(control, e.NavigationMethod);
     }
 
     static ShellView() => MenuFocus.KeepOpenOnRelease();
@@ -56,7 +59,7 @@ public partial class ShellView : UserControl
     {
         if (Keyboard.Focused is null && !Keyboard.IsWaiting)
             return action is not (NavAction.Select or NavAction.Back or NavAction.Menu) && PageFocus.Reveal(action);
-        // Held, Enter would open a title and then press Play on its page.
+        // Held, Space would press what the focus starts on in the page it opened. MainWindow stops a held Enter.
         if (action == NavAction.Select && isRepeat && Keyboard.Focused is Button) return true;
         if (action == NavAction.Menu)
         {
@@ -91,6 +94,18 @@ public partial class ShellView : UserControl
 
     public bool IsInRail(Control? control) => control is not null && RailPanel.IsVisualAncestorOf(control);
 
+    private bool _wasInBanner; // and not in the rail, when the focus was beside the page
+
+    private bool ReturnBesidePage()
+    {
+        if (!_wasInBanner) return ReturnToRail();
+        // Its buttons replace each other. With none left it is over, or installing.
+        if (Keyboard.Stops().Find(s => ShellUpdateHost.IsVisualAncestorOf(s.Element)) is { } banner) return Keyboard.Enter(banner, null, NavAction.Down);
+        _wasInBanner = false;
+        PageFocus.GoToPage();
+        return true;
+    }
+
     /// <summary>The focus went away with its entry: a refresh may have moved it, or the server has it no longer.</summary>
     private bool ReturnToRail()
     {
@@ -104,6 +119,7 @@ public partial class ShellView : UserControl
     {
         if (e.Source is not Control control) return;
         PageFocus.LeftPage();
+        _wasInBanner = false;
         (_railFocus, _railItem) = (control, control.DataContext as RailItem);
         // The closed rail shows icons only, and a tooltip waits for the mouse.
         if (e.NavigationMethod is not (NavigationMethod.Directional or NavigationMethod.Tab)

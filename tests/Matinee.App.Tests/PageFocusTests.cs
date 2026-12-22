@@ -1,13 +1,16 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Features.Cards;
 using Matinee.App.Features.Details;
 using Matinee.App.Features.Home;
 using Matinee.App.Features.Search;
 using Matinee.App.Features.Shell;
+using Matinee.App.Updates;
 using Matinee.Core;
 using Microsoft.Extensions.Time.Testing;
 
@@ -272,5 +275,129 @@ public sealed class PageFocusTests : IDisposable
         await _nav.SettleAsync();
 
         Assert.Equal("m21", _nav.FocusedId);
+    }
+
+    /// <summary>What closes a menu or a dialog must not go on to leave the page; holding Esc on a page does go back on and on.</summary>
+    [AvaloniaTheory]
+    [InlineData("menu")]
+    [InlineData("dialog")]
+    [InlineData("page")]
+    public async Task EscHeldGoesBackOnlyIfItBeganThat(string over)
+    {
+        await _nav.StartAsync();
+        _nav.Fixture.ShellVm.Open(NavWindow.Movie(1));
+        await _nav.SettleAsync();
+        _nav.Press(Key.Down);
+        _nav.Press(Key.Escape); // goes back, and is let go
+        await _nav.SettleAsync();
+        _nav.Fixture.ShellVm.Open(NavWindow.Movie(1));
+        await _nav.SettleAsync();
+        _nav.Fixture.ShellVm.Open(NavWindow.Movie(2));
+        await _nav.SettleAsync();
+        var page = _nav.Page;
+        if (over == "dialog") _ = _nav.Fixture.Root.ConfirmAsync("Sure?", "", "Yes");
+        if (over == "menu")
+        {
+            var button = _nav.Window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible);
+            button.Flyout = new Flyout { Content = new Button { Content = "Choice" } };
+            button.Flyout.ShowAt(button);
+        }
+        await _nav.SettleAsync();
+
+        for (var i = 0; i < 3; i++)
+        {
+            _nav.Down(Key.Escape);
+            await _nav.SettleAsync();
+        }
+
+        Assert.Equal(over != "page", _nav.Page == page);
+        Assert.Equal(over != "page", _nav.Fixture.ShellVm.Pages.CanGoBack);
+        Assert.Null(_nav.Fixture.Root.Dialog);
+        _nav.Up(Key.Escape);
+        _nav.Press(Key.Escape);
+        Assert.NotSame(page, _nav.Page);
+    }
+
+    /// <summary>From "Who's watching?" or sign-in, to a new shell or the one that waited under it.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ComingFromAScreenWithoutTheRailOnlyTheKeyboardShowsTheFocus(bool keyboard)
+    {
+        await _nav.StartAsync();
+        _nav.Fixture.Root.ShowLoginOverShell(new(null, null));
+        Dispatcher.UIThread.RunJobs();
+        _nav.Press(Key.Down);
+        if (!keyboard) _nav.Window.MouseDown(new Avalonia.Point(5, 5), MouseButton.Left);
+        _nav.Fixture.Root.RestoreShell();
+        await _nav.SettleAsync();
+        Assert.Equal(keyboard, _nav.FocusedId is not null);
+    }
+
+    private string? FocusedName => _nav.Focused is { } c ? c.Name ?? (c as Button)?.Content as string : null;
+
+    private bool HasRing => _nav.Focused!.Classes.Contains(":focus-visible");
+
+    /// <summary>The banner's buttons replace each other, and then all go: each time the focused one is gone.</summary>
+    [AvaloniaFact]
+    public async Task TheUpdateBannerIsReachedFromThePageAndKeepsTheFocusWhileItLasts()
+    {
+        await _nav.StartAsync();
+        var banner = UpdateBannerViewTests.Banner(BannerState.Available);
+        _nav.Fixture.Root.Update = banner;
+        await _nav.SettleAsync();
+        _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        var card = _nav.FocusedId;
+        Assert.NotNull(card);
+
+        _nav.Press(Key.Up);
+        Assert.Equal("DownloadButton", FocusedName);
+        _nav.Press(Key.Right);
+        Assert.Equal("LaterButton", FocusedName);
+        _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        Assert.Equal(card, _nav.FocusedId);
+
+        _nav.Press(Key.Up);
+        banner.Preview(BannerState.Downloading);
+        await _nav.SettleAsync();
+        Assert.Equal(("CancelButton", true), (FocusedName, HasRing));
+        banner.Preview(BannerState.Hidden);
+        await _nav.SettleAsync();
+        Assert.Equal(card, _nav.FocusedId);
+    }
+
+    [AvaloniaFact]
+    public async Task UndoIsReachedFromTheEndOfThePageAndGivesTheFocusBack()
+    {
+        await _nav.StartAsync();
+        _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        var undone = 0;
+        _nav.Fixture.Root.ShowNotice("Marked as watched.", "Undo", () => undone++);
+        await _nav.SettleAsync();
+
+        string? last = null;
+        for (var i = 0; i < 40 && FocusedName != "NoticeButton"; i++)
+        {
+            last = _nav.FocusedId;
+            _nav.Press(Key.Down);
+            await _nav.SettleAsync();
+        }
+        Assert.Equal(("NoticeButton", true), (FocusedName, HasRing));
+        Assert.NotNull(last);
+        _nav.Press(Key.Up);
+        await _nav.SettleAsync();
+        Assert.Equal(last, _nav.FocusedId);
+
+        _nav.Press(Key.Tab, RawInputModifiers.Shift); // from the page's end back to its start, and round to the last stop
+        for (var i = 0; i < 40 && FocusedName != "NoticeButton"; i++) _nav.Press(Key.Tab, RawInputModifiers.Shift);
+        Assert.Equal("NoticeButton", FocusedName);
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        Assert.Equal(1, undone);
+        Assert.NotNull(_nav.Focused);
+        Assert.NotEqual("NoticeButton", FocusedName);
     }
 }

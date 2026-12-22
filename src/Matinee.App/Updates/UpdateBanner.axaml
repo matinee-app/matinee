@@ -1,12 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Matinee.App.Updates"
+             xmlns:focus="using:Matinee.App.Focusing"
              x:Class="Matinee.App.Updates.UpdateBanner"
              x:DataType="vm:UpdateBannerViewModel">
   <!-- Same family as the notice line: a raised pill with the app's surface colours. -->
   <Border x:Name="Strip" Classes="notice" MaxWidth="760">
     <StackPanel Spacing="8">
-      <StackPanel Orientation="Horizontal" Spacing="16">
+      <StackPanel Orientation="Horizontal" Spacing="16" focus:NavGroup.Kind="Cluster">
         <TextBlock x:Name="Message" Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="480" />
         <Button x:Name="DownloadButton" Classes="accent" Content="Download" Command="{Binding DownloadCommand}" IsVisible="{Binding CanDownload}" />
         <Button x:Name="RestartButton" Classes="accent" Command="{Binding RestartCommand}" IsVisible="{Binding CanRestart}">

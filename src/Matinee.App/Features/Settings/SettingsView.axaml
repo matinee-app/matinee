@@ -8,6 +8,7 @@
              xmlns:controls="using:Matinee.App.Controls"
              xmlns:theming="using:Matinee.App.Theming"
              xmlns:focus="using:Matinee.App.Focusing"
+             focus:NavGroup.IsPage="True"
              x:Class="Matinee.App.Features.Settings.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <UserControl.Styles>
@@ -90,7 +91,7 @@
       <StackPanel Spacing="4" Margin="0,0,0,20">
         <TextBlock Classes="display" Text="Settings" />
       </StackPanel>
-      <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}">
+      <ItemsControl x:Name="CategoryList" focus:NavGroup.Kind="List" focus:NavGroup.Right="{Binding #Pages}" ItemsSource="{Binding Categories}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="2" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
@@ -120,7 +121,7 @@
       <TextBlock x:Name="PageNote" Classes="caption" Text="{Binding PageNote}" />
       <TextBlock Classes="caption" Text="· Changes apply from the next video." IsVisible="{Binding AppliesFromNextVideo}" />
     </StackPanel>
-    <Panel>
+    <Panel x:Name="Pages" focus:NavGroup.IsRegion="True" focus:NavGroup.Left="{Binding #CategoryList}">
       <ScrollViewer x:Name="AppearancePage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Appearance}}">
         <Grid>
           <!-- Reading width, every card as wide. -->
@@ -269,15 +270,11 @@
                 </StackPanel>
                 <StackPanel Spacing="4">
                   <TextBlock Text="Intro chapters" />
-                  <TextBox x:Name="IntroBox" Text="{Binding IntroKeywordsText}">
-                    <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CommitKeywordsCommand}" /></TextBox.KeyBindings>
-                  </TextBox>
+                  <TextBox x:Name="IntroBox" Text="{Binding IntroKeywordsText}" controls:OnEnter.Command="{Binding CommitKeywordsCommand}" />
                 </StackPanel>
                 <StackPanel Spacing="4">
                   <TextBlock Text="Credits chapters" />
-                  <TextBox x:Name="OutroBox" Text="{Binding OutroKeywordsText}">
-                    <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CommitKeywordsCommand}" /></TextBox.KeyBindings>
-                  </TextBox>
+                  <TextBox x:Name="OutroBox" Text="{Binding OutroKeywordsText}" controls:OnEnter.Command="{Binding CommitKeywordsCommand}" />
                 </StackPanel>
                 <Button HorizontalAlignment="Left" Content="Reset to defaults" Command="{Binding ResetKeywordsCommand}" />
               </StackPanel>
@@ -496,7 +493,7 @@
               <StackPanel Spacing="12">
                 <TextBlock Classes="title" Text="Home" />
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding HomeLayout.Owner}" />
-                <controls:ReorderList x:Name="HomeRowsList" ItemsSource="{Binding HomeLayout.Rows}" Source="{Binding HomeLayout}">
+                <controls:ReorderList x:Name="HomeRowsList" focus:NavGroup.Kind="Items" ItemsSource="{Binding HomeLayout.Rows}" Source="{Binding HomeLayout}">
                   <controls:ReorderList.ItemsPanel>
                     <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                   </controls:ReorderList.ItemsPanel>
@@ -508,8 +505,8 @@
                                 ClipToBounds="False">
                         <CheckBox.FocusAdorner>
                           <FocusAdornerTemplate>
-                            <Border Margin="-7,0" BorderThickness="2"
-                                    BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                            <Border Margin="-7,0" BorderThickness="2" CornerRadius="8"
+                                    BorderBrush="{DynamicResource AccentLineBrush}" />
                           </FocusAdornerTemplate>
                         </CheckBox.FocusAdorner>
                       </CheckBox>
@@ -552,7 +549,7 @@
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding RailLayout.Owner}" />
                 <StackPanel Spacing="4" IsVisible="{Binding RailLayout.Libraries.Rows.Count}">
                   <TextBlock Classes="muted" Text="Libraries" />
-                  <controls:ReorderList x:Name="RailLibrariesList" ItemsSource="{Binding RailLayout.Libraries.Rows}" Source="{Binding RailLayout.Libraries}">
+                  <controls:ReorderList x:Name="RailLibrariesList" focus:NavGroup.Kind="Items" ItemsSource="{Binding RailLayout.Libraries.Rows}" Source="{Binding RailLayout.Libraries}">
                     <controls:ReorderList.ItemsPanel>
                       <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                     </controls:ReorderList.ItemsPanel>
@@ -563,8 +560,8 @@
                                   ClipToBounds="False">
                           <CheckBox.FocusAdorner>
                             <FocusAdornerTemplate>
-                              <Border Margin="-7,0" BorderThickness="2"
-                                      BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                              <Border Margin="-7,0" BorderThickness="2" CornerRadius="8"
+                                      BorderBrush="{DynamicResource AccentLineBrush}" />
                             </FocusAdornerTemplate>
                           </CheckBox.FocusAdorner>
                         </CheckBox>
@@ -574,7 +571,7 @@
                 </StackPanel>
                 <StackPanel Spacing="4" IsVisible="{Binding RailLayout.Collections.Rows.Count}">
                   <TextBlock Classes="muted" Text="Collections and playlists" />
-                  <controls:ReorderList x:Name="RailCollectionsList" ItemsSource="{Binding RailLayout.Collections.Rows}" Source="{Binding RailLayout.Collections}">
+                  <controls:ReorderList x:Name="RailCollectionsList" focus:NavGroup.Kind="Items" ItemsSource="{Binding RailLayout.Collections.Rows}" Source="{Binding RailLayout.Collections}">
                     <controls:ReorderList.ItemsPanel>
                       <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                     </controls:ReorderList.ItemsPanel>
@@ -585,8 +582,8 @@
                                   ClipToBounds="False">
                           <CheckBox.FocusAdorner>
                             <FocusAdornerTemplate>
-                              <Border Margin="-7,0" BorderThickness="2"
-                                      BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                              <Border Margin="-7,0" BorderThickness="2" CornerRadius="8"
+                                      BorderBrush="{DynamicResource AccentLineBrush}" />
                             </FocusAdornerTemplate>
                           </CheckBox.FocusAdorner>
                         </CheckBox>

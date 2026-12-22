@@ -8,7 +8,7 @@ namespace Matinee.Jellyfin.Tests;
 public sealed class StubHttpHandler : HttpMessageHandler
 {
     private readonly Lock _gate = new();
-    private readonly Queue<(HttpStatusCode Status, string Json, Exception? Error)> _responses = new();
+    private readonly Queue<(HttpStatusCode Status, string Json, Exception? Error, Task? After)> _responses = new();
     private readonly List<RecordedRequest> _requests = [];
 
     public IReadOnlyList<RecordedRequest> Requests
@@ -18,29 +18,30 @@ public sealed class StubHttpHandler : HttpMessageHandler
 
     public StubHttpHandler Enqueue(HttpStatusCode status, string json = "")
     {
-        lock (_gate) _responses.Enqueue((status, json, null));
+        lock (_gate) _responses.Enqueue((status, json, null, null));
         return this;
     }
 
     public StubHttpHandler EnqueueOk(string json) => Enqueue(HttpStatusCode.OK, json);
 
-    /// <summary>The next request fails with <paramref name="error"/>.</summary>
-    public StubHttpHandler EnqueueException(Exception error)
+    /// <summary>The next request fails with <paramref name="error"/>, once <paramref name="after"/> is done if given.</summary>
+    public StubHttpHandler EnqueueException(Exception error, Task? after = null)
     {
-        lock (_gate) _responses.Enqueue((default, "", error));
+        lock (_gate) _responses.Enqueue((default, "", error, after));
         return this;
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-        (HttpStatusCode Status, string Json, Exception? Error) next;
+        (HttpStatusCode Status, string Json, Exception? Error, Task? After) next;
         lock (_gate)
         {
             _requests.Add(new RecordedRequest(request, body));
             if (_responses.Count == 0) throw new InvalidOperationException($"No queued response for {request.Method} {request.RequestUri}");
             next = _responses.Dequeue();
         }
+        if (next.After is not null) await next.After.WaitAsync(cancellationToken);
         if (next.Error is not null) throw next.Error;
         return new HttpResponseMessage(next.Status) { Content = new StringContent(next.Json, Encoding.UTF8, "application/json") };
     }

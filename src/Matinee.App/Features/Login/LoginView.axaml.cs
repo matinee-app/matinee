@@ -30,12 +30,12 @@ public partial class LoginView : UserControl
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(LoginViewModel.Step) || _vm is null) return;
-        var target = _vm.Step switch
+        Control target = _vm.Step switch
         {
             LoginStep.Server => ServerBox,
             LoginStep.Credentials => UsernameBox,
-            _ => null,
+            _ => QuickConnectCancel,
         };
-        if (target is not null) Dispatcher.UIThread.Post(() => target.Focus(), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() => target.Focus(), DispatcherPriority.Loaded);
     }
 }

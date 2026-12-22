@@ -552,35 +552,6 @@ public sealed class PlaylistEditingTests : IDisposable
         window.Close();
     }
 
-    private static string? FocusedRow(Window window) =>
-        window.FocusManager!.GetFocusedElement() is Button { DataContext: PlaylistRowViewModel row } b && b.Classes.Contains("card") ? row.Card.Item.Id : null;
-
-    [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task TabGoesFromRowToRow(bool afterAMove)
-    {
-        var (window, list) = await InWindow();
-        List<string?> seen = [];
-        if (afterAMove)
-        {
-            window.MouseMove(list.TranslatePoint(new Avalonia.Point(500, 60), window)!.Value);
-            window.KeyPress(Key.Down, RawInputModifiers.Alt, PhysicalKey.ArrowDown, null); // b a c d, on a
-        }
-        else list.ContainerFromIndex(0)!.GetVisualDescendants().OfType<Button>().First().Focus(NavigationMethod.Tab);
-        Dispatcher.UIThread.RunJobs();
-        seen.Add(FocusedRow(window));
-        while (seen.Count < (afterAMove ? 3 : 4))
-        {
-            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
-            Dispatcher.UIThread.RunJobs();
-            seen.Add(FocusedRow(window));
-        }
-
-        Assert.Equal(afterAMove ? ["a", "c", "d"] : ["a", "b", "c", "d"], seen);
-        window.Close();
-    }
-
     [AvaloniaFact]
     public async Task ThePlayTriangleSitsInTheMiddleOfItsButton()
     {

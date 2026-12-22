@@ -65,8 +65,6 @@ public sealed class ReorderList : ItemsControl, INavItems
         {
             if (!_refocusing && e.NavigationMethod is (NavigationMethod.Tab or NavigationMethod.Directional)) PointAt(null);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
-        AddHandler(KeyDownEvent, OnTabKey, RoutingStrategies.Bubble);
-        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Local);
         _scroll.Tick += (_, _) => ScrollStep();
         _glide.Tick += (_, _) => StopAtOnce();
     }
@@ -165,9 +163,6 @@ public sealed class ReorderList : ItemsControl, INavItems
     /// already.</param>
     private void Show(Control container, int index, bool slide = false)
     {
-        // Tab leaves the list from its last row as shown: the panel keeps moved rows in the order it made them.
-        KeyboardNavigation.SetTabNavigation(container, KeyboardNavigationMode.Local);
-        KeyboardNavigation.SetTabIndex(container, index);
         var lifted = index == _drag?.From || (_landed is not null && index >= 0 && index < ItemCount && ItemsView[index] == _landed);
         (container as ReorderRow)?.Show(Source is not null, dragged: lifted);
         SetShift(container, _drag?.Slots.Shift(index, _drag.Landing) ?? 0, slide);
@@ -473,32 +468,19 @@ public sealed class ReorderList : ItemsControl, INavItems
         // The moved row's container may be a new one: give focus to the row, not to the place it left.
         Dispatcher.UIThread.Post(() =>
         {
-            if (ItemsView.IndexOf(row) is >= 0 and var index) FocusRow(index, part, NavigationMethod.Directional);
+            if (ItemsView.IndexOf(row) is >= 0 and var index) FocusRow(index, part);
         });
     }
 
-    /// <summary>Tab past a row's last control goes to the next row as shown, also when it's off screen and a
-    /// virtualizing panel hasn't made it yet. Within a row, and out of the list, Tab does what it always does.</summary>
-    private void OnTabKey(object? sender, KeyEventArgs e)
-    {
-        if (e.Handled || e.Key != Key.Tab || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift)) return;
-        if (RowOf(e.Source) is not { } container) return;
-        var back = e.KeyModifiers == KeyModifiers.Shift;
-        var parts = Focusables(container);
-        if (!ReferenceEquals(back ? parts.FirstOrDefault() : parts.LastOrDefault(), e.Source)) return;
-        var to = IndexFromContainer(container) + (back ? -1 : 1);
-        if (to >= 0 && to < ItemCount) e.Handled = FocusRow(to, back ? int.MaxValue : 0, NavigationMethod.Tab);
-    }
-
     /// <summary>Focuses the row's control number <paramref name="part"/>, or the nearest it has.</summary>
-    private bool FocusRow(int index, int part, NavigationMethod method)
+    private void FocusRow(int index, int part)
     {
         ScrollIntoView(index);
-        if (ContainerFromIndex(index) is not { } row || Focusables(row) is not { Count: > 0 } parts) return false;
-        _refocusing = method == NavigationMethod.Directional;
+        if (ContainerFromIndex(index) is not { } row || Focusables(row) is not { Count: > 0 } parts) return;
+        _refocusing = true;
         try
         {
-            return parts[Math.Clamp(part, 0, parts.Count - 1)].Focus(method);
+            parts[Math.Clamp(part, 0, parts.Count - 1)].Focus(NavigationMethod.Directional);
         }
         finally
         {

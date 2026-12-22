@@ -181,7 +181,7 @@
     <Setter Property="ClipToBounds" Value="False" />
   </Style>
   <!-- Inside those that fill their list from edge to edge, where there is no room around them. -->
-  <Style Selector="Button.rail, Button.menuItem, Button.settingsNav, Button.jump, Button.recent, ComboBoxItem">
+  <Style Selector="Button.rail, Button.menuItem, Button.settingsNav, Button.jump, Button.recent, ComboBoxItem, ListBoxItem">
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
         <Border Margin="2" BorderThickness="2" CornerRadius="6" BorderBrush="{DynamicResource AccentLineBrush}" />
@@ -387,6 +387,12 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="1" />
     <Setter Property="Cursor" Value="Hand" />
+    <!-- Round, just outside the mark of the selected one and clear of the colours beside it. -->
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Ellipse Margin="-1" StrokeThickness="2" Stroke="{DynamicResource AccentLineBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
   </Style>
   <Style Selector="Button.swatch:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
