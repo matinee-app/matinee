@@ -16,6 +16,7 @@
         <MenuItem Header="Add to playlist" pl:PlaylistSubmenu.IsPlaylistMenu="True" IsVisible="{Binding CanAddToPlaylist}" />
         <MenuItem Header="Rename…" Command="{Binding RenamePlaylistCommand}" IsVisible="{Binding CanRenamePlaylist}" />
         <MenuItem Header="Delete…" Command="{Binding DeletePlaylistCommand}" IsVisible="{Binding CanDeletePlaylist}" />
+        <MenuItem Header="Hide this row" Command="{Binding HideRowCommand}" IsVisible="{Binding HideRowCommand, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </ContextMenu>
     </Button.ContextMenu>
     <StackPanel Spacing="8">
@@ -30,6 +31,7 @@
           </Border>
           <ProgressBar Classes="thin" VerticalAlignment="Bottom" Minimum="0" Maximum="1"
                        Value="{Binding Progress}" IsVisible="{Binding HasProgress}" />
+          <Border Classes="focusRing"><Border /></Border>
         </Grid>
       </Border>
       <StackPanel Spacing="2" Margin="2,0">

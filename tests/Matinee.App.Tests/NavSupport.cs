@@ -44,12 +44,16 @@ public sealed class NavWindow : IDisposable
     /// <summary>One press. Nothing is laid out after it: two in a row are as fast as a user can be.</summary>
     public void Press(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
+        var window = KeyWindow; // the press may close a menu
         Down(key, modifiers);
-        Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+        window.KeyRelease(key, modifiers, PhysicalKey.None, null);
     }
 
     public void Down(Key key, RawInputModifiers modifiers = RawInputModifiers.None) =>
-        Window.KeyPress(key, modifiers, PhysicalKey.None, null);
+        KeyWindow.KeyPress(key, modifiers, PhysicalKey.None, null);
+
+    /// <summary>What gets the keys: an open menu is a window of its own.</summary>
+    private TopLevel KeyWindow => (Focused is { } focused ? TopLevel.GetTopLevel(focused) : null) ?? Window;
 
     /// <summary>Clicks near the control's corner: a card has its play button in the middle.</summary>
     public void Click(Control control)

@@ -59,6 +59,9 @@ public sealed partial class MediaCardViewModel : ObservableObject
 
     public MediaItem Item { get; }
 
+    /// <summary>"Hide this row" in the menu of a card on Home; null elsewhere.</summary>
+    public IRelayCommand? HideRowCommand { get; init; }
+
     /// <summary>The item the page is about, marked "Now viewing" in a sibling row.</summary>
     public bool IsCurrent { get; }
     public CardShape Shape { get; }

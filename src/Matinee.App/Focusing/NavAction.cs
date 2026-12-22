@@ -23,7 +23,7 @@ public static class NavKeys
         (Key.Home, _) => NavAction.First,
         (Key.End, _) => NavAction.Last,
         (Key.Enter or Key.Space, _) => NavAction.Select,
-        (Key.Apps, _) => NavAction.Menu,
+        // Not the Menu key: Avalonia opens the menu itself, when it is released.
         (Key.Escape, _) => NavAction.Back,
         _ => null,
     };

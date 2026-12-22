@@ -1,5 +1,7 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Matinee.App.Features.Home;
 using Matinee.Core;
 
 namespace Matinee.App.Tests;
@@ -65,6 +67,43 @@ public sealed class FocusNavigatorTests : IDisposable
         Assert.Equal("m2", _nav.FocusedId);
         _nav.Press(Key.Tab, RawInputModifiers.Shift);
         _nav.Press(Key.Tab, RawInputModifiers.Shift);
+        Assert.Equal("m100", _nav.FocusedId);
+    }
+
+    [AvaloniaFact]
+    public async Task ShiftF10OpensTheCardsMenuAndEscReturnsToTheCard()
+    {
+        await _nav.StartAsync();
+        _nav.Focus("m1");
+        var menu = _nav.Card("m1").ContextMenu!;
+
+        _nav.Press(Key.F10, RawInputModifiers.Shift);
+        await _nav.SettleAsync();
+        Assert.True(menu.IsOpen);
+        _nav.Press(Key.Down);
+        Assert.IsType<MenuItem>(_nav.Focused);
+
+        _nav.Press(Key.Escape);
+        await _nav.SettleAsync();
+        Assert.False(menu.IsOpen);
+        Assert.Equal("m1", _nav.FocusedId);
+    }
+
+    /// <summary>The row title's menu is for the mouse: its title can't have the focus.</summary>
+    [AvaloniaFact]
+    public async Task ARowCanBeHiddenFromItsCardsAndTheNextRowGetsTheFocus()
+    {
+        await _nav.StartAsync();
+        _nav.Focus("m1");
+        _nav.Press(Key.F10, RawInputModifiers.Shift);
+        await _nav.SettleAsync();
+        for (var i = 0; i < 12 && _nav.Focused is not MenuItem { Header: "Hide this row" }; i++) _nav.Press(Key.Down);
+        Assert.Equal("Hide this row", (_nav.Focused as MenuItem)?.Header);
+
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+
+        Assert.DoesNotContain(((HomeViewModel)_nav.Page).Rows, r => r.Items.Any(c => c.Item.Id == "m1"));
         Assert.Equal("m100", _nav.FocusedId);
     }
 }

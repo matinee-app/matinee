@@ -11,6 +11,7 @@
   <Button Classes="bare card" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch">
     <Button.ContextMenu>
       <ContextMenu>
+        <MenuItem Header="Play" Command="{Binding PlayCommand}" />
         <MenuItem Header="{Binding WatchedLabel}" Command="{Binding ToggleWatchedCommand}" IsVisible="{Binding CanMarkWatched}" />
         <MenuItem Header="{Binding FavoriteLabel}" Command="{Binding ToggleFavoriteCommand}" />
         <MenuItem Header="Add to playlist" pl:PlaylistSubmenu.IsPlaylistMenu="True" IsVisible="{Binding CanAddToPlaylist}" />
@@ -32,6 +33,7 @@
           </Button>
           <ProgressBar Classes="thin" VerticalAlignment="Bottom" Minimum="0" Maximum="1"
                        Value="{Binding Progress}" IsVisible="{Binding HasProgress}" />
+          <Border Classes="focusRing"><Border /></Border>
         </Grid>
       </Border>
       <StackPanel Spacing="2" Margin="2,0">
