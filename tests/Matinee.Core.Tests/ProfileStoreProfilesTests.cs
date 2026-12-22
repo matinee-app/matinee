@@ -99,15 +99,31 @@ public sealed class ProfileStoreProfilesTests : IDisposable
         Assert.Equal(("teal", Avatar), (jill.Color, jill.Avatar));
     }
 
-    [Fact]
-    public async Task UpdateOfUnknownProfileIsFalseAndWritesNothing()
+    [Theory]
+    [InlineData(nameof(ProfileStore.UpdateProfileAsync))]
+    [InlineData(nameof(ProfileStore.RemoveProfileAsync))]
+    [InlineData(nameof(ProfileStore.SetLastProfileAsync))]
+    public async Task ChangingAnUnknownProfileWritesNothing(string method)
     {
         WriteTwoProfiles();
-        var before = File.ReadAllText(FilePath);
+        var before = File.ReadAllBytes(FilePath);
+        var store = new ProfileStore(_dir);
+        var unknown = Guid.NewGuid().ToString("N");
 
-        Assert.False(await new ProfileStore(_dir).UpdateProfileAsync(Guid.NewGuid().ToString("N"), "X", "blue", null,
-            CancellationToken.None));
-        Assert.Equal(before, File.ReadAllText(FilePath));
+        switch (method)
+        {
+            case nameof(ProfileStore.UpdateProfileAsync):
+                Assert.False(await store.UpdateProfileAsync(unknown, "X", "blue", null, CancellationToken.None));
+                break;
+            case nameof(ProfileStore.RemoveProfileAsync):
+                Assert.Null(await store.RemoveProfileAsync(unknown, CancellationToken.None));
+                break;
+            default:
+                await store.SetLastProfileAsync(unknown, CancellationToken.None);
+                break;
+        }
+
+        Assert.Equal(before, File.ReadAllBytes(FilePath));
     }
 
     [Fact]
@@ -146,13 +162,6 @@ public sealed class ProfileStoreProfilesTests : IDisposable
     }
 
     [Fact]
-    public async Task RemoveOfUnknownProfileIsNull()
-    {
-        WriteTwoProfiles();
-        Assert.Null(await new ProfileStore(_dir).RemoveProfileAsync(Guid.NewGuid().ToString("N"), CancellationToken.None));
-    }
-
-    [Fact]
     public async Task SetLastProfile()
     {
         WriteTwoProfiles();
@@ -161,17 +170,6 @@ public sealed class ProfileStoreProfilesTests : IDisposable
         await store.SetLastProfileAsync(P2, CancellationToken.None);
 
         Assert.Equal(P2, store.Load().LastProfileId);
-    }
-
-    [Fact]
-    public async Task SetLastProfileIgnoresUnknownId()
-    {
-        WriteTwoProfiles();
-        var before = File.ReadAllBytes(FilePath);
-
-        await new ProfileStore(_dir).SetLastProfileAsync(Guid.NewGuid().ToString("N"), CancellationToken.None);
-
-        Assert.Equal(before, File.ReadAllBytes(FilePath));
     }
 
     [Fact]

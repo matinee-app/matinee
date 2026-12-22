@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Text.Json;
 using Matinee.Core.Settings;
 
 namespace Matinee.Core.Tests;
@@ -20,14 +22,39 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(new TrackPreference(null, SubtitleMode.Off, null), settings.DefaultTracks);
     }
 
-    [Fact]
-    public async Task SettingsRoundTrip()
+    /// <summary>Every setting, each changed from its default.</summary>
+    private static readonly AppSettings AllChanged = new()
     {
-        var custom = AppSettings.Default with { DefaultTracks = new TrackPreference("hun", SubtitleMode.ForcedOnly, "eng") };
-        await new SettingsStore(_dir).SaveAsync(custom, CancellationToken.None);
+        DefaultTracks = new TrackPreference("hun", SubtitleMode.ForcedOnly, "eng"),
+        SeekStepSeconds = 30, AutoplayNext = false, HardwareDecoding = false, SeekBarPreviews = false,
+        SubtitleScale = 1.25, SubtitleStyle = SubtitleStyle.Default with { Position = 90 },
+        CacheMiB = 500, PreviewStorageMiB = 500, Volume = 140, NightMode = true, FillScreen = true,
+        IntroKeywords = ["op"], OutroKeywords = ["ed"], AutoSkip = AutoSkipMode.IntroAndCredits,
+        MaxResolution = Playback.MaxResolution.FullHd, PreferSdr = true, AutomaticUpdateChecks = false,
+        Shortcuts = new Dictionary<string, IReadOnlyList<string>> { ["ToggleMute"] = ["U"] },
+    };
 
-        Assert.Equal(custom, new SettingsStore(_dir).Load());
+    private static IEnumerable<PropertyInfo> SettingProperties =>
+        typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite);
+
+    [Fact]
+    public async Task EverySettingRoundTrips()
+    {
+        await new SettingsStore(_dir).SaveAsync(AllChanged, CancellationToken.None);
+
+        var loaded = new SettingsStore(_dir).Load();
+        Assert.All(SettingProperties, p => Assert.Equal(p.GetValue(AllChanged), p.GetValue(loaded)));
+        Assert.Contains("\"IntroAndCredits\"", await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json"))); // enums by name
     }
+
+    /// <summary>Also fails for a new setting that <see cref="AllChanged"/> leaves at its default.</summary>
+    [Fact]
+    public void ChangingAnyOneSettingMakesTheSettingsDiffer() => Assert.All(SettingProperties, p =>
+    {
+        var changed = AppSettings.Default with { };
+        p.SetValue(changed, p.GetValue(AllChanged));
+        Assert.True(changed != AppSettings.Default, $"{p.Name} isn't compared, or isn't changed in AllChanged");
+    });
 
     [Theory]
     [InlineData(true)]
@@ -52,17 +79,7 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task SettingsWithMissingFieldsKeepDefaults()
-    {
-        // A settings file from an older version (or hand-edited) lacks newer members.
-        Directory.CreateDirectory(_dir);
-        await File.WriteAllTextAsync(Path.Combine(_dir, "settings.json"), "{}");
-
-        Assert.Equal(AppSettings.Default, new SettingsStore(_dir).Load());
-    }
-
-    [Fact]
-    public async Task OldSettingsFileGetsPlaybackDefaults()
+    public async Task OldSettingsFileGetsDefaultsForTheSettingsItLacks()
     {
         Directory.CreateDirectory(_dir);
         await File.WriteAllTextAsync(Path.Combine(_dir, "settings.json"),
@@ -70,25 +87,18 @@ public sealed class SettingsStoreTests : IDisposable
 
         var settings = new SettingsStore(_dir).Load();
 
+        Assert.Equal(AppSettings.Default with { DefaultTracks = new TrackPreference("hun", SubtitleMode.Off, null) }, settings);
         Assert.Equal(10, settings.SeekStepSeconds);
         Assert.True(settings.AutoplayNext);
         Assert.True(settings.HardwareDecoding);
+        Assert.True(settings.SeekBarPreviews);
         Assert.Equal(1.0, settings.SubtitleScale);
         Assert.Equal(300, settings.CacheMiB);
+        Assert.Equal(200, settings.PreviewStorageMiB);
         Assert.Equal(100, settings.Volume);
-        Assert.Equal("hun", settings.DefaultTracks.AudioLanguage);
-    }
-
-    [Fact]
-    public async Task PlaybackSettingsRoundTrip()
-    {
-        var custom = AppSettings.Default with
-        {
-            SeekStepSeconds = 30, AutoplayNext = false, HardwareDecoding = false, SubtitleScale = 1.25, CacheMiB = 500, Volume = 65,
-        };
-        await new SettingsStore(_dir).SaveAsync(custom, CancellationToken.None);
-
-        Assert.Equal(custom, new SettingsStore(_dir).Load());
+        Assert.False(settings.NightMode);
+        Assert.False(settings.FillScreen);
+        Assert.Equal(AutoSkipMode.Off, settings.AutoSkip);
     }
 
     [Fact]
@@ -104,14 +114,6 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(32, settings.CacheMiB);
         Assert.Equal(2.0, settings.SubtitleScale);
         Assert.Equal(150, settings.Volume);
-    }
-
-    [Fact]
-    public async Task BoostedVolumeRoundTrips()
-    {
-        var store = new SettingsStore(_dir);
-        await store.SaveAsync(AppSettings.Default with { Volume = 140 }, CancellationToken.None);
-        Assert.Equal(140, new SettingsStore(_dir).Load().Volume);
     }
 
     [Fact]
@@ -180,11 +182,8 @@ public sealed class SettingsStoreTests : IDisposable
         var store = new SettingsStore(_dir);
         await store.SaveAsync(AppSettings.Default with { Volume = 40 }, CancellationToken.None);
 
-        var json = await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json"));
-        Assert.Contains("\"Volume\"", json);
-        Assert.DoesNotContain("SeekStepSeconds", json);
-        Assert.DoesNotContain("IntroKeywords", json);
-        Assert.DoesNotContain("DefaultTracks", json);
+        using var json = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json")));
+        Assert.Equal(["Volume"], json.RootElement.EnumerateObject().Select(p => p.Name));
         Assert.Equal(AppSettings.Default with { Volume = 40 }, store.Load());
     }
 
@@ -233,29 +232,6 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task SeekBarPreviewsDefaultOnAndRoundTrip()
-    {
-        Assert.True(new SettingsStore(_dir).Load().SeekBarPreviews);
-
-        await new SettingsStore(_dir).SaveAsync(AppSettings.Default with { SeekBarPreviews = false }, CancellationToken.None);
-
-        Assert.False(new SettingsStore(_dir).Load().SeekBarPreviews);
-        Assert.NotEqual(AppSettings.Default, new SettingsStore(_dir).Load());
-    }
-
-    [Fact]
-    public async Task PreviewStorageDefaultsTo200AndRoundTrips()
-    {
-        Directory.CreateDirectory(_dir);
-        File.WriteAllText(Path.Combine(_dir, "settings.json"), """{ "SeekStepSeconds": 10 }"""); // an older file
-        Assert.Equal(200, new SettingsStore(_dir).Load().PreviewStorageMiB);
-
-        await new SettingsStore(_dir).SaveAsync(AppSettings.Default with { PreviewStorageMiB = 500 }, CancellationToken.None);
-
-        Assert.Equal(500, new SettingsStore(_dir).Load().PreviewStorageMiB);
-    }
-
-    [Fact]
     public void PreviewStorageIsClamped()
     {
         Directory.CreateDirectory(_dir);
@@ -264,17 +240,11 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task AutoSkipDefaultsOffRoundTripsAndFallsBackWhenUnknown()
+    public async Task UnknownAutoSkipLoadsAsOff()
     {
-        var store = new SettingsStore(_dir);
-        Assert.Equal(AutoSkipMode.Off, store.Load().AutoSkip);
-
-        await store.SaveAsync(AppSettings.Default with { AutoSkip = AutoSkipMode.IntroAndCredits }, CancellationToken.None);
-        Assert.Contains("\"IntroAndCredits\"", await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json")));
-        Assert.Equal(AutoSkipMode.IntroAndCredits, new SettingsStore(_dir).Load().AutoSkip);
-        Assert.NotEqual(AppSettings.Default, new SettingsStore(_dir).Load());
-
+        Directory.CreateDirectory(_dir);
         await File.WriteAllTextAsync(Path.Combine(_dir, "settings.json"), """{ "AutoSkip": 7 }""");
+
         Assert.Equal(AutoSkipMode.Off, new SettingsStore(_dir).Load().AutoSkip);
     }
 
@@ -295,34 +265,6 @@ public sealed class SettingsStoreTests : IDisposable
 
         await File.WriteAllTextAsync(Path.Combine(_dir, "settings.json"), """{ "MaxResolution": 9 }""");
         Assert.Equal(Playback.MaxResolution.Any, new SettingsStore(_dir).Load().MaxResolution);
-    }
-
-    [Fact]
-    public async Task NightModeRoundTripsAndIsSparse()
-    {
-        var store = new SettingsStore(_dir);
-        Assert.False(store.Load().NightMode);
-
-        await store.SaveAsync(AppSettings.Default with { SeekStepSeconds = 30 }, CancellationToken.None);
-        Assert.DoesNotContain("NightMode", await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json")));
-
-        await store.SaveAsync(AppSettings.Default with { NightMode = true }, CancellationToken.None);
-        Assert.True(new SettingsStore(_dir).Load().NightMode);
-        Assert.NotEqual(AppSettings.Default, new SettingsStore(_dir).Load());
-    }
-
-    [Fact]
-    public async Task FillScreenRoundTripsAndIsSparse()
-    {
-        var store = new SettingsStore(_dir);
-        Assert.False(store.Load().FillScreen);
-
-        await store.SaveAsync(AppSettings.Default with { SeekStepSeconds = 30 }, CancellationToken.None);
-        Assert.DoesNotContain("FillScreen", await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json")));
-
-        await store.SaveAsync(AppSettings.Default with { FillScreen = true }, CancellationToken.None);
-        Assert.True(new SettingsStore(_dir).Load().FillScreen);
-        Assert.NotEqual(AppSettings.Default, new SettingsStore(_dir).Load());
     }
 
     private static AppSettings WithShortcuts(params (string Action, string[] Keys)[] changes) =>

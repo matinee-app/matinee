@@ -159,25 +159,17 @@ public sealed class PlaybackSessionEpisodeTests : PlaybackSessionTestBase
         Assert.Equal(0, Count(nameof(IMediaServer.GetEpisodesAsync)));
     }
 
-    [Fact]
-    public async Task NextEpisodeIsKnownMidEpisode()
-    {
-        var session = await Play(E1);
-        Assert.Equal(E2, session.NextEpisode);
-    }
+    private static MediaItem Item(string id) => new[] { E1, E2, E3, Movie() }.Single(i => i.Id == id);
 
-    [Fact]
-    public async Task NextEpisodeCrossesSeasons()
+    [Theory]
+    [InlineData("ep1", "ep2")]
+    [InlineData("ep2", "ep3")] // into the next season
+    [InlineData("ep3", null)] // the last one
+    [InlineData("movie", null)]
+    public async Task NextEpisodeIsKnownWhilePlaying(string playing, string? next)
     {
-        var session = await Play(E2);
-        Assert.Equal(E3, session.NextEpisode);
-    }
-
-    [Fact]
-    public async Task NoNextEpisodeForLastOrMovie()
-    {
-        Assert.Null((await Play(E3)).NextEpisode);
-        Assert.Null((await Play(Movie())).NextEpisode);
+        var session = await Play(Item(playing));
+        Assert.Equal(next, session.NextEpisode?.Id);
     }
 
     [Fact]
@@ -301,10 +293,12 @@ public sealed class PlaybackSessionEpisodeTests : PlaybackSessionTestBase
         Assert.Single(Player.Loads);
     }
 
-    [Fact]
-    public async Task LastEpisodeEndRaisesFinished()
+    [Theory]
+    [InlineData("ep3")]
+    [InlineData("movie")]
+    public async Task EndOfTheLastItemRaisesFinished(string playing)
     {
-        var session = await Play(E3);
+        var session = await Play(Item(playing));
         var finished = 0;
         session.Finished += () => finished++;
 
@@ -312,18 +306,6 @@ public sealed class PlaybackSessionEpisodeTests : PlaybackSessionTestBase
 
         Assert.Equal(1, finished);
         Assert.Null(session.Next);
-    }
-
-    [Fact]
-    public async Task MovieEndRaisesFinished()
-    {
-        var session = await Play(Movie());
-        var finished = 0;
-        session.Finished += () => finished++;
-
-        await EndOfFile(session);
-
-        Assert.Equal(1, finished);
     }
 
     [Fact]

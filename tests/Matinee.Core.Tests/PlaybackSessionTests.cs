@@ -215,41 +215,23 @@ public sealed class PlaybackSessionTests : PlaybackSessionTestBase
         return (session, skipped);
     }
 
-    [Fact]
-    public async Task AutoSkipOffOnlyOffersTheButton()
+    [Theory]
+    [InlineData(AutoSkipMode.Off, false, false)]
+    [InlineData(AutoSkipMode.Intro, true, false)]
+    [InlineData(AutoSkipMode.IntroAndCredits, true, true)]
+    public async Task AutoSkipSkipsWhatItsModeSaysAndOffersTheButtonForTheRest(AutoSkipMode mode, bool intro, bool credits)
     {
-        var (session, skipped) = await AutoSkipping(AutoSkipMode.Off);
-        At(TimeSpan.FromSeconds(30));
-
-        Assert.Empty(Player.Seeks);
-        Assert.Empty(skipped);
-        Assert.Equal(Intro, session.ActiveSegment);
-    }
-
-    [Fact]
-    public async Task AutoSkipIntroSkipsIntrosOnly()
-    {
-        var (_, skipped) = await AutoSkipping(AutoSkipMode.Intro);
+        var (session, skipped) = await AutoSkipping(mode);
 
         At(TimeSpan.FromSeconds(11));
-        Assert.Equal([TimeSpan.FromSeconds(90)], Player.Seeks);
-        Assert.Equal([Intro], skipped);
-
-        At(TimeSpan.FromMinutes(21));
-        Assert.Single(Player.Seeks);
-    }
-
-    [Fact]
-    public async Task AutoSkipIntroAndCreditsSkipsBoth()
-    {
-        var (_, skipped) = await AutoSkipping(AutoSkipMode.IntroAndCredits);
-
-        At(TimeSpan.FromSeconds(11));
+        Assert.Equal(intro ? null : Intro, session.ActiveSegment);
         At(TimeSpan.FromSeconds(91));
         At(TimeSpan.FromMinutes(20));
+        Assert.Equal(credits ? null : Outro, session.ActiveSegment);
 
-        Assert.Equal([TimeSpan.FromSeconds(90), TimeSpan.FromMinutes(22)], Player.Seeks);
-        Assert.Equal([Intro, Outro], skipped);
+        var expected = new[] { Intro, Outro }.Where(s => s == Intro ? intro : credits).ToList();
+        Assert.Equal(expected, skipped);
+        Assert.Equal(expected.Select(s => s.End), Player.Seeks);
     }
 
     [Fact]

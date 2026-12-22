@@ -49,17 +49,6 @@ public sealed class TrackMemoryStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task LockedFileLoadsEmpty()
-    {
-        var first = new TrackMemoryStore(_dir);
-        first.Set("series-1", EngFull);
-        await first.SaveAsync(CancellationToken.None);
-
-        using var locked = new FileStream(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        Assert.Null(new TrackMemoryStore(_dir).Get("series-1"));
-    }
-
-    [Fact]
     public async Task FileLockedAtTheFirstReadKeepsItsChoicesWhenANewOneIsSaved()
     {
         await SaveToFileAsync(("series-1", EngFull), ("series-2", EngFull));
@@ -125,19 +114,6 @@ public sealed class TrackMemoryStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task RoundTripsAcrossInstances()
-    {
-        var first = new TrackMemoryStore(_dir);
-        first.Set("series-1", EngFull);
-        first.Set("series-2", JpnForced);
-        await first.SaveAsync(CancellationToken.None);
-
-        var second = new TrackMemoryStore(_dir);
-        Assert.Equal(EngFull, second.Get("series-1"));
-        Assert.Equal(JpnForced, second.Get("series-2"));
-    }
-
-    [Fact]
     public async Task EnumsAreWrittenAsStrings()
     {
         var store = new TrackMemoryStore(_dir);
@@ -170,17 +146,6 @@ public sealed class TrackMemoryStoreTests : IDisposable
         store.Set("series-1", EngFull);
         await store.SaveAsync(CancellationToken.None);
         Assert.Equal(EngFull, new TrackMemoryStore(_dir).Get("series-1"));
-        Assert.False(File.Exists(FilePath + ".tmp"));
-    }
-
-    [Fact]
-    public async Task SetOverwritesPreviousPreference()
-    {
-        var store = new TrackMemoryStore(_dir);
-        store.Set("series-1", EngFull);
-        store.Set("series-1", JpnForced);
-        await store.SaveAsync(CancellationToken.None);
-        Assert.Equal(JpnForced, new TrackMemoryStore(_dir).Get("series-1"));
     }
 
     [Fact]

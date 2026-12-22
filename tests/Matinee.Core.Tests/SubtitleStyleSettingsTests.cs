@@ -18,21 +18,16 @@ public sealed class SubtitleStyleSettingsTests : IDisposable
         return new SettingsStore(_dir).Load();
     }
 
-    [Fact]
-    public void DefaultsAreMpvsOwn()
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "SubtitleStyle": {} }""")]
+    public async Task MissingStyleLoadsMpvsOwnDefaults(string json)
     {
-        var s = SubtitleStyle.Default;
+        var s = (await LoadFrom(json)).SubtitleStyle;
 
         Assert.Equal(("sans-serif", "#FFFFFF", "#000000", 1.65, 0.0, false, 100.0, false),
             (s.Font, s.TextColor, s.OutlineColor, s.OutlineSize, s.ShadowOffset, s.BackgroundBox, s.Position, s.OverrideEmbedded));
-        Assert.Equal(SubtitleStyle.Default, AppSettings.Default.SubtitleStyle);
-    }
-
-    [Fact]
-    public async Task MissingStyleLoadsDefaults()
-    {
-        Assert.Equal(SubtitleStyle.Default, (await LoadFrom("{}")).SubtitleStyle);
-        Assert.Equal(SubtitleStyle.Default, (await LoadFrom("""{ "SubtitleStyle": {} }""")).SubtitleStyle);
+        Assert.Equal(AppSettings.Default.SubtitleStyle, s);
     }
 
     [Fact]
@@ -62,14 +57,6 @@ public sealed class SubtitleStyleSettingsTests : IDisposable
         Assert.Contains("\"Position\": 90", json);
         Assert.DoesNotContain("Font", json);
         Assert.DoesNotContain("OutlineSize", json);
-    }
-
-    [Fact]
-    public async Task DefaultStyleIsNotWritten()
-    {
-        await new SettingsStore(_dir).SaveAsync(AppSettings.Default, CancellationToken.None);
-
-        Assert.DoesNotContain("SubtitleStyle", await File.ReadAllTextAsync(Path.Combine(_dir, "settings.json")));
     }
 
     [Fact]

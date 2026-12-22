@@ -135,16 +135,6 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task RemovingAnAccountFromAnotherProfileFindsNothing()
-    {
-        WriteFile(TwoProfileFile());
-        var before = File.ReadAllBytes(FilePath);
-
-        Assert.Null(await new ProfileStore(_dir).RemoveAccountAsync(OtherProfileId, IdA, CancellationToken.None));
-        Assert.Equal(before, File.ReadAllBytes(FilePath));
-    }
-
-    [Fact]
     public async Task RemovingTheLastUsedAccountClearsTheProfilesLastAccount()
     {
         WriteFile(TwoProfileFile());
@@ -158,18 +148,22 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RemovingAnUnknownAccountWritesNothing(bool unknownProfile)
+    [InlineData("unknown account")]
+    [InlineData("unknown profile")]
+    [InlineData("another profile's account")]
+    public async Task RemovingAnAccountTheProfileDoesNotHaveWritesNothing(string which)
     {
         WriteFile(TwoProfileFile());
         var before = File.ReadAllBytes(FilePath);
+        var unknown = Guid.NewGuid().ToString("N");
+        var (profileId, accountId) = which switch
+        {
+            "unknown account" => (ProfileId, unknown),
+            "unknown profile" => (unknown, IdA),
+            _ => (OtherProfileId, IdA),
+        };
 
-        var removed = await new ProfileStore(_dir).RemoveAccountAsync(
-            unknownProfile ? Guid.NewGuid().ToString("N") : ProfileId, unknownProfile ? IdA : Guid.NewGuid().ToString("N"),
-            CancellationToken.None);
-
-        Assert.Null(removed);
+        Assert.Null(await new ProfileStore(_dir).RemoveAccountAsync(profileId, accountId, CancellationToken.None));
         Assert.Equal(before, File.ReadAllBytes(FilePath));
     }
 
