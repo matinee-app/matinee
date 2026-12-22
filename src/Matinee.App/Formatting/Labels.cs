@@ -28,6 +28,13 @@ public static class Labels
     /// <summary>"S2 E5 · The Trial", or the name without both numbers.</summary>
     public static string CodeAndName(MediaItem item) => EpisodeCode(item) is { } code ? $"{code} · {item.Name}" : item.Name;
 
+    /// <summary>"S2 E5 · The Trial", with its show in front when that isn't the show <paramref name="playing"/> is from
+    /// (a playlist or collection that mixes them).</summary>
+    public static string UpNext(MediaItem next, MediaItem playing) =>
+        string.IsNullOrEmpty(next.SeriesName) || next.SeriesName == playing.SeriesName
+            ? CodeAndName(next)
+            : $"{next.SeriesName} · {CodeAndName(next)}";
+
     /// <summary>"E5 · The Trial" (within a season), or the name without an episode number.</summary>
     public static string NumberAndName(MediaItem item) => item.EpisodeNumber is { } n ? $"E{n} · {item.Name}" : item.Name;
 

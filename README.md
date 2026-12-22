@@ -104,7 +104,7 @@ In the player:
 | I | Show / hide playback info |
 | ? | Show the keys over the video |
 | Alt+Left | Close the player |
-| Esc | Close a menu or the key list, then leave fullscreen, then stop playback |
+| Esc | Close a menu, the key list or the playback info, then leave fullscreen, then stop playback |
 
 Everywhere else:
 

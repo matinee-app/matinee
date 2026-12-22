@@ -116,7 +116,8 @@ public sealed partial class UpdateBannerViewModel : ObservableObject
     /// A manual offer brings a hidden banner back; one that is showing stays as it is. A manual offer for the version
     /// being downloaded quietly shows that download (Downloading, with Cancel). One that arrives while the staged setup
     /// is looked for waits until that is done. A setup already staged for an older version (Ready, or Failed with
-    /// Restart or Retry) stays on show until the newer one is staged.
+    /// Restart or Retry) stays on show until the newer one is staged; on a metered connection, where that waits for the
+    /// user, the newer offer is passed over until one finds the connection unmetered.
     /// </summary>
     internal void Show(UpdateOffer offer)
     {
@@ -181,13 +182,15 @@ public sealed partial class UpdateBannerViewModel : ObservableObject
         }
 
         if (failure is not null) _log?.Invoke(failure);
-        if (!Interrupted)
+        // A metered connection: nothing is downloaded until the user asks.
+        var waits = failure is null && staged is null && _isMetered();
+        // An offer passed over for the setup on show isn't taken, so it is looked at again next time.
+        if (!Interrupted && !(keep && waits))
         {
             Take(offer, keep);
             // An offer whose setup can't be staged: Download says so in the open.
-            if (failure is not null) ShowAvailable();
+            if (failure is not null || waits) ShowAvailable();
             else if (staged is not null) ShowStaged(staged);
-            else if (_isMetered()) ShowAvailable();
             else DownloadQuietlyAsync(offer, keep).Forget();
         }
 

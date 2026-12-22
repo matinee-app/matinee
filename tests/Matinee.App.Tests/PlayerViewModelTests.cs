@@ -50,10 +50,10 @@ public sealed class PlayerViewModelTests : IDisposable
         id, "ms", new Uri($"http://fake/Videos/{id}/stream?static=true"), new Dictionary<string, string>(), null,
         TimeSpan.FromMinutes(24), [new AudioTrack(1, "jpn", null, true)], [Stylized, Basic], chapters ?? []);
 
-    private PlayerViewModel Vm(MediaItem? item = null, PlaybackSource? source = null)
+    private PlayerViewModel Vm(MediaItem? item = null, PlaybackSource? source = null, PlayQueue? queue = null)
     {
         item ??= E1;
-        var request = new PlayRequest(item, source ?? Source(item.Id), new TrackSelection(1, 3), TimeSpan.Zero);
+        var request = new PlayRequest(item, source ?? Source(item.Id), new TrackSelection(1, 3), TimeSpan.Zero) { Queue = queue };
         return new PlayerViewModel(
             request,
             p => new PlaybackSession(p, _server, new PlaybackPlanner(_server, _memory, () => AppSettings.Default.DefaultTracks),
@@ -166,16 +166,51 @@ public sealed class PlayerViewModelTests : IDisposable
         Assert.False(vm.IsLoading);
     }
 
+    /// <summary>Windows repeats a held key: the repeats that come once the new episode has loaded do nothing.</summary>
+    [Theory]
+    [InlineData(Key.N, KeyModifiers.Shift)]
+    [InlineData(Key.MediaNextTrack, KeyModifiers.None)]
+    public async Task HoldingTheNextKeyMovesOneEpisode(Key key, KeyModifiers modifiers)
+    {
+        var vm = await Started();
+        vm.HandleKey(key, modifiers);
+        await vm.PlayNextEpisodeCommand.ExecutionTask!;
+
+        _time.Advance(TimeSpan.FromSeconds(1)); // past the media-command gate
+        Assert.True(vm.HandleKey(key, modifiers));
+        await vm.PlayNextEpisodeCommand.ExecutionTask!;
+        Assert.Equal("ep2", vm.CurrentItem.Id);
+
+        vm.HandleKeyUp(key);
+        vm.HandleKey(key, modifiers);
+        await vm.PlayNextEpisodeCommand.ExecutionTask!;
+        Assert.Equal("ep3", vm.CurrentItem.Id);
+    }
+
+    [Fact]
+    public async Task NextWhileAPickedEpisodeLoadsKeepsTheSpinner()
+    {
+        var vm = await Started();
+        var loaded = new TaskCompletionSource();
+        _player.LoadBehaviour = _ => loaded.Task;
+        var picked = vm.PlayEpisodeCommand.ExecuteAsync(E2);
+
+        vm.HandleKey(Key.N, KeyModifiers.Shift);
+        await vm.PlayNextEpisodeCommand.ExecutionTask!;
+        Assert.True(vm.IsLoading);
+
+        loaded.SetResult();
+        await picked;
+        Assert.False(vm.IsLoading);
+        Assert.Equal("ep2", vm.CurrentItem.Id);
+    }
+
     [Fact]
     public async Task MediaNextFollowsAPlayAllQueue()
     {
         var film2 = Movie() with { Id = "movie2", Name = "Film 2" };
         var queue = PlayQueue.Of([S2E1, Movie(), film2], shuffle: false);
-        var request = new PlayRequest(S2E1, Source(S2E1.Id), new TrackSelection(1, 3), TimeSpan.Zero) { Queue = queue };
-        var vm = new PlayerViewModel(request,
-            p => new PlaybackSession(p, _server, new PlaybackPlanner(_server, _memory, () => AppSettings.Default.DefaultTracks),
-                _memory, _settings.Load, _time, a => a()),
-            _settings, _time, a => a());
+        var vm = Vm(S2E1, queue: queue);
         await vm.StartAsync(_player);
         Assert.True(vm.HasNextEpisode); // the last episode of the show, but not of the queue
 
@@ -497,6 +532,19 @@ public sealed class PlayerViewModelTests : IDisposable
 
         vm.CancelUpNextCommand.Execute(null);
         Assert.Equal("Up next", vm.UpNextLabel);
+    }
+
+    [Fact]
+    public async Task UpNextNamesTheShowWhenItIsAnother()
+    {
+        var other = Ep("other", 1, 1) with { SeriesId = "series-2", SeriesName = "Other Show", Name = "Pilot" };
+        var vm = Vm(E1, queue: PlayQueue.Of([E1, other], shuffle: false));
+        await vm.StartAsync(_player);
+
+        Emit(s => s with { Position = TimeSpan.FromMinutes(24), Duration = TimeSpan.FromMinutes(24) });
+        _player.RaiseEnded();
+
+        Assert.Equal("Other Show · S1 E1 · Pilot", vm.UpNextTitle);
     }
 
     [Fact]
