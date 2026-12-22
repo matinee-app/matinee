@@ -32,6 +32,18 @@ public sealed class LocalMediaServer : IDisposable
     /// <paramref name="bytes"/> bytes of the file: a stream that dies mid-play.</summary>
     public void TruncateAfter(string path, long bytes) => _truncate[path] = bytes;
 
+    /// <summary>Ends <see cref="TruncateAfter"/> or <see cref="Silence"/> for <paramref name="path"/>: the server is back.</summary>
+    public void Restore(string path)
+    {
+        _truncate.TryRemove(path, out _);
+        _silent.TryRemove(path, out _);
+    }
+
+    private readonly ConcurrentDictionary<string, bool> _silent = new();
+
+    /// <summary>Requests for <paramref name="path"/> are taken but never answered.</summary>
+    public void Silence(string path) => _silent[path] = true;
+
     public sealed record Request(string Path, IReadOnlyDictionary<string, string> Headers);
 
     private async Task AcceptLoopAsync()
@@ -90,6 +102,7 @@ public sealed class LocalMediaServer : IDisposable
             await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"));
             return;
         }
+        if (_silent.ContainsKey(key)) await Wait.Forever(_stop.Token);
         var start = 0L;
         var status = "200 OK";
         var extra = "";

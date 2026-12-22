@@ -10,10 +10,10 @@ namespace Matinee.Core.Playback;
 /// One player lifetime: loads the request, reports to the server, resolves skippable segments (with the player's
 /// duration, so an item without a runtime still gets them), and turns mid-playback track switches into series track
 /// memory. Across items it owns the series' episode list, the end-of-episode "up next" offer with its countdown, and
-/// episode switches. Not thread-safe: call it, and let the player raise its events, on one thread (the UI thread in
-/// the app); countdown ticks go through <c>post</c>, by default the synchronization context it was created on.
+/// episode switches; and it reconnects a stream that drops. Not thread-safe: call it, and let the player raise its
+/// events, on one thread (the UI thread in the app); countdown ticks go through <c>post</c>, by default the synchronization context it was created on.
 /// </summary>
-public sealed class PlaybackSession
+public sealed partial class PlaybackSession
 {
     public static readonly TimeSpan Countdown = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
@@ -63,7 +63,7 @@ public sealed class PlaybackSession
         _post = post ?? UiContext.Capture().AsPost();
         _player.StateChanged += OnStateChanged;
         _player.Ended += () => PendingEnd = OnEndedAsync();
-        _player.Failed += _ => PendingEnd = OnFailedAsync();
+        _player.Failed += _ => OnConnectionLost();
     }
 
     /// <summary>What's playing. Set by <see cref="StartAsync"/>.</summary>
@@ -88,20 +88,20 @@ public sealed class PlaybackSession
     /// <summary>The last track-memory save (tests await it).</summary>
     public Task? PendingSave { get; private set; }
 
-    /// <summary>The handling of the last end of file or failure (tests await it).</summary>
+    /// <summary>The handling of the last end of file (tests await it).</summary>
     public Task? PendingEnd { get; private set; }
 
     /// <summary>The last episode switch the countdown started (tests await it).</summary>
     public Task? PendingSwitch { get; private set; }
 
     /// <summary>Raised when <see cref="Current"/>, <see cref="Tracks"/>, <see cref="Segments"/>,
-    /// <see cref="ActiveSegment"/>, <see cref="Episodes"/> or <see cref="Next"/> changed.</summary>
+    /// <see cref="ActiveSegment"/>, <see cref="Episodes"/>, <see cref="Next"/> or <see cref="Reconnect"/> changed.</summary>
     public event Action? Changed;
 
     /// <summary>The end of the file with nothing to play next: the player should close.</summary>
     public event Action? Finished;
 
-    /// <summary>Playback can't go on (the message is for the user and never holds the token).</summary>
+    /// <summary>The next item couldn't be started (the message is for the user and never holds the token).</summary>
     public event Action<string>? Failed;
 
     /// <summary>Loads <paramref name="request"/> and starts reporting. Throws <see cref="PlayerException"/> when the
@@ -201,7 +201,8 @@ public sealed class PlaybackSession
 
     private void OnStateChanged(PlayerState state)
     {
-        if (_reporter is null) return;
+        if (_reporter is null || Reconnect is not null) return; // a load on its way pauses and resumes by itself
+        WatchForStall(state);
         if (state.IsPaused != _lastPaused)
         {
             _lastPaused = state.IsPaused;
@@ -367,15 +368,6 @@ public sealed class PlaybackSession
         PendingSwitch = PlayNextNowAsync();
     }
 
-    private async Task OnFailedAsync()
-    {
-        if (_stopped) return;
-        var generation = _generation;
-        if (_reporter is not null) await _reporter.StopAsync();
-        if (Superseded(generation)) return;
-        Failed?.Invoke($"Couldn't keep playing {Current.Item.Name}.");
-    }
-
     /// <summary>The episode after the current one, at any point (the one autoplay would pick). Null for movies, the
     /// last episode, or while the episode list hasn't loaded.</summary>
     public MediaItem? NextEpisode => NextAfterCurrent(Episodes);
@@ -414,6 +406,7 @@ public sealed class PlaybackSession
         if (_switching || _stopped) return;
         _switching = true;
         _generation++;
+        StopReconnecting();
         if (Queue is { } queue && !queue.Contains(episode.Id)) Queue = null;
         try
         {
@@ -469,6 +462,7 @@ public sealed class PlaybackSession
     public Task StopAsync()
     {
         _stopped = true;
+        StopReconnecting();
         StopCountdown();
         Next = null;
         return _reporter?.StopAsync() ?? Task.CompletedTask;

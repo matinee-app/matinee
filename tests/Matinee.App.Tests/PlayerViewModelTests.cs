@@ -906,10 +906,8 @@ public sealed class PlayerViewModelTests : IDisposable
         Assert.False(awake.Last);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task KeepAwakeIsReleasedOnCloseAndWhenTheFileFails(bool fails)
+    [Fact]
+    public async Task KeepAwakeIsReleasedOnClose()
     {
         var awake = new RecordingKeepAwake();
         var vm = Vm(awake);
@@ -917,12 +915,7 @@ public sealed class PlayerViewModelTests : IDisposable
         Emit(s => s with { IsPaused = false });
         Assert.True(awake.Last);
 
-        if (fails)
-        {
-            _player.RaiseFailed("The stream stopped.");
-            await vm.PendingClose!;
-        }
-        else await vm.CloseAsync();
+        await vm.CloseAsync();
 
         Assert.False(awake.Last);
     }

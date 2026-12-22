@@ -352,19 +352,6 @@ public sealed class PlayerIntegrationTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task FailureClosesPlayerWithNotice()
-    {
-        await _f.OpenDetailsAsync();
-        await _f.PlayAsync();
-
-        _f.Player.RaiseFailed("The stream stopped: loading failed");
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Null(_f.Root.Player);
-        Assert.Equal("Couldn't keep playing movie-1.", _f.Root.Notice);
-    }
-
-    [AvaloniaFact]
     public async Task FullscreenPlaybackRestoresWindowState()
     {
         await _f.OpenDetailsAsync();
