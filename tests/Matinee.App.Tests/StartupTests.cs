@@ -356,6 +356,7 @@ public sealed class StartupTests : IDisposable
         var secrets = new InMemorySecretStore();
         var account = await SeedAccountAsync(secrets, "user-1", "alex", "tok-abc");
         var services = Create(secrets, new StubHttpHandler());
+        services.FlushTimeout = Timeout.InfiniteTimeSpan; // however slow the write is
 
         _ = services.SignedInState!.Grids.SaveQuery("lib-1", Core.LibraryQuery.Default with { Descending = true });
         services.OnExit(sessionEnding: false, closingForSetup: true);

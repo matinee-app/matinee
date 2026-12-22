@@ -160,9 +160,9 @@ public sealed class AppServices
     /// </summary>
     public void OnExit(bool sessionEnding, bool closingForSetup)
     {
-        _signedIn?.Grids.Flush(TimeSpan.FromSeconds(2)); // a queued grid choice gets a moment to land before the process ends
-        _signedIn?.RecentSearches.Flush(TimeSpan.FromSeconds(2));
-        _signedIn?.HomeLayout.Flush(TimeSpan.FromSeconds(2));
+        _signedIn?.Grids.Flush(FlushTimeout); // a queued grid choice gets a moment to land before the process ends
+        _signedIn?.RecentSearches.Flush(FlushTimeout);
+        _signedIn?.HomeLayout.Flush(FlushTimeout);
         if (!sessionEnding && !closingForSetup) Updates?.InstallOnClose();
     }
 
@@ -339,16 +339,18 @@ public sealed class AppServices
         Guard = new SessionGuard(() => _ui.Run(() => SessionExpiredAsync(session).Forget()), Secrets, account.SignInId);
     }
 
-    private static readonly TimeSpan GridFlushTimeout = TimeSpan.FromSeconds(2);
+    /// <summary>How long exit and a change of session wait for each store's queued writes. Tests set it, so that none
+    /// depends on how fast a write is.</summary>
+    internal TimeSpan FlushTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>Ends the current session, if any: its guard is retired (its late 401s do nothing) and its queued grid
     /// choice gets a moment to land before its stores are dropped.</summary>
     private void EndSession()
     {
         Guard.Retire();
-        _signedIn?.Grids.Flush(GridFlushTimeout);
-        _signedIn?.RecentSearches.Flush(GridFlushTimeout);
-        _signedIn?.HomeLayout.Flush(GridFlushTimeout);
+        _signedIn?.Grids.Flush(FlushTimeout);
+        _signedIn?.RecentSearches.Flush(FlushTimeout);
+        _signedIn?.HomeLayout.Flush(FlushTimeout);
         _signedIn = null;
     }
 
