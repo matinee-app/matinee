@@ -48,6 +48,15 @@ public partial class PlayerOverlayView : UserControl
             flyout.Opened += (_, _) => SetMenuOpen(true);
             flyout.Closed += (_, _) => SetMenuOpen(false);
         }
+        // Below this the bar with every button (chapters, next, episodes) has no room for the slider. Mute, the wheel and
+        // the keys still set the volume.
+        RootGrid.SizeChanged += (_, e) => VolumeSlider.IsVisible = e.NewSize.Width >= 820;
+        EpisodesFlyout.Opening += (_, _) => EpisodesScroll.MaxHeight = Math.Min(480, RoomAbove(EpisodesButton));
+        TracksFlyout.Opening += (_, _) =>
+        {
+            const double headingAndRows = 130;
+            AudioList.MaxHeight = SubtitleList.MaxHeight = Math.Min(360, RoomAbove(TracksButton) - headingAndRows);
+        };
         // After layout, so the rows exist and have their places.
         EpisodesFlyout.Opened += (_, _) => Dispatcher.UIThread.Post(ScrollToCurrentEpisode, DispatcherPriority.Loaded);
         WireVolumeSlider();
@@ -69,6 +78,13 @@ public partial class PlayerOverlayView : UserControl
             if (e.InitialPressMouseButton == MouseButton.Left && e.Source is Visual source
                 && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null) SpeedFlyout.Hide();
         }, handledEventsToo: true);
+    }
+
+    /// <summary>The height a menu that opens upwards from <paramref name="button"/> can have and stay in the window.</summary>
+    private double RoomAbove(Button button)
+    {
+        const double paddingAndGap = 32;
+        return Math.Max(200, (button.TranslatePoint(default, RootGrid)?.Y ?? 0) - paddingAndGap);
     }
 
     // Whether the pointer is pressed on the volume slider without Shift, so the value it sets sticks to 100%.

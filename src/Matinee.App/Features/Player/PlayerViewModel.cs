@@ -172,6 +172,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         player.SetVolume(saved.Volume);
         ApplyNightMode(saved.NightMode);
         ApplyFillScreen(saved.FillScreen);
+        ShowSubtitleSize(saved.SubtitleScale);
         try
         {
             await _session.StartAsync(_request, CancellationToken.None);
@@ -263,10 +264,10 @@ public sealed partial class PlayerViewModel : ObservableObject
             case PlayerCommand.ToggleFullscreen: ToggleFullscreen(); break;
             case PlayerCommand.Escape: Escape(); break;
             case PlayerCommand.Back: PendingClose = CloseAsync(); break;
-            case PlayerCommand.SubtitleDelayDown: ShiftSubtitleDelay(-1); break;
-            case PlayerCommand.SubtitleDelayUp: ShiftSubtitleDelay(1); break;
-            case PlayerCommand.AudioDelayDown: ShiftAudioDelay(-1); break;
-            case PlayerCommand.AudioDelayUp: ShiftAudioDelay(1); break;
+            case PlayerCommand.SubtitleDelayDown: ShiftSubtitleDelay(-1); ShowNotice($"Subtitle delay {SubtitleDelay.Value}"); break;
+            case PlayerCommand.SubtitleDelayUp: ShiftSubtitleDelay(1); ShowNotice($"Subtitle delay {SubtitleDelay.Value}"); break;
+            case PlayerCommand.AudioDelayDown: ShiftAudioDelay(-1); ShowNotice($"Audio delay {AudioDelay.Value}"); break;
+            case PlayerCommand.AudioDelayUp: ShiftAudioDelay(1); ShowNotice($"Audio delay {AudioDelay.Value}"); break;
             case PlayerCommand.ToggleInfo: Info.Toggle(); break;
             case PlayerCommand.NextEpisode:
                 if (PlayNextEpisodeCommand.CanExecute(null)) PlayNextEpisodeCommand.Execute(null);
@@ -476,7 +477,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (_session is not null) StopReported = _session.StopAsync();
         if (_player is not null)
         {
-            await SavePlayerSettingsAsync(_player.State.Volume, IsNightMode, IsFillScreen);
+            await SavePlayerSettingsAsync(_player.State.Volume, IsNightMode, IsFillScreen, _pickedSubtitleScale);
             _player.StateChanged -= OnStateChanged;
             await _player.DisposeAsync();
         }
@@ -485,15 +486,20 @@ public sealed partial class PlayerViewModel : ObservableObject
         await StopReported;
     }
 
-    /// <summary>The volume, night mode and fill screen, as they are now, for the next playback.</summary>
-    private async Task SavePlayerSettingsAsync(int volume, bool nightMode, bool fillScreen)
+    /// <summary>The volume, night mode and fill screen, as they are now, and a subtitle size picked here, for the next
+    /// playback.</summary>
+    private async Task SavePlayerSettingsAsync(int volume, bool nightMode, bool fillScreen, double? subtitleScale)
     {
         try
         {
             // Only these change: a setting changed elsewhere meanwhile is kept.
             var current = _settings.Load();
-            if (current.Volume != volume || current.NightMode != nightMode || current.FillScreen != fillScreen)
-                await _settings.UpdateAsync(s => s with { Volume = volume, NightMode = nightMode, FillScreen = fillScreen },
+            if (current.Volume != volume || current.NightMode != nightMode || current.FillScreen != fillScreen
+                || (subtitleScale is { } picked && !current.SubtitleScale.Equals(picked)))
+                await _settings.UpdateAsync(s => s with
+                    {
+                        Volume = volume, NightMode = nightMode, FillScreen = fillScreen, SubtitleScale = subtitleScale ?? s.SubtitleScale,
+                    },
                     CancellationToken.None);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -621,43 +627,14 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (!KeepControls) ControlsVisible = false;
     }
 
-    // ---- Subtitle and audio delay ----
+    // ---- Notices ----
 
-    private static readonly TimeSpan DelayStep = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan NoticeFor = TimeSpan.FromMilliseconds(1500);
-    private TimeSpan _subtitleDelay, _audioDelay;
-    private string? _delayItemId;
     private ITimer? _noticeTimer;
 
     /// <summary>A short line over the video ("Subtitle delay +200 ms"), shown even while the controls are hidden.</summary>
     [ObservableProperty]
     public partial string? Notice { get; private set; }
-
-    private void ShiftSubtitleDelay(int steps)
-    {
-        _subtitleDelay += DelayStep * steps;
-        _player?.SetSubtitleDelay(_subtitleDelay);
-        ShowNotice($"Subtitle delay {DelayLabel(_subtitleDelay)}");
-    }
-
-    private void ShiftAudioDelay(int steps)
-    {
-        _audioDelay += DelayStep * steps;
-        _player?.SetAudioDelay(_audioDelay);
-        ShowNotice($"Audio delay {DelayLabel(_audioDelay)}");
-    }
-
-    /// <summary>"+200 ms", "0 ms", "−100 ms" (a real minus sign).</summary>
-    private static string DelayLabel(TimeSpan delay)
-    {
-        var ms = (int)Math.Round(delay.TotalMilliseconds);
-        return ms switch
-        {
-            > 0 => $"+{ms} ms",
-            < 0 => $"−{-ms} ms",
-            _ => "0 ms",
-        };
-    }
 
     private void ShowNotice(string text)
     {
@@ -699,7 +676,8 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         if (current.Item.Id == _delayItemId) return;
         _delayItemId = current.Item.Id;
-        _subtitleDelay = _audioDelay = TimeSpan.Zero;
+        SetSubtitleDelay(TimeSpan.Zero);
+        SetAudioDelay(TimeSpan.Zero);
         RestartPreviews(current);
     }
 

@@ -56,7 +56,8 @@ through Jellyfin.</sub>
   - **Seek-bar previews**: from the server's trickplay images when it has them, otherwise made by Matinee itself from
     the file's keyframes (no transcoding work for the server). They're kept on disk, so a rewatch has them at once.
     Turn them off in Settings on a metered connection.
-  - Subtitle and audio delay keys for an out-of-sync file.
+  - Subtitle and audio delay for an out-of-sync file, and the subtitle size, in the audio and subtitles menu while
+    the video plays (the delays have keys too).
   - **Playback info** (I, or the info button): container, codecs, resolution, HDR, frame rate, whether hardware
     decoding is on, dropped and delayed frames, audio channels, bitrate, cache and the version playing. Handy for
     telling whether your PC keeps up, and worth a screenshot in a bug report.

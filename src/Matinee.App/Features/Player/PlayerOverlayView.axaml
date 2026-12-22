@@ -8,6 +8,27 @@
              x:DataType="p:PlayerViewModel"
              s:ShortcutTip.Source="{Binding Shortcuts}"
              Background="Transparent">
+  <UserControl.Resources>
+    <!-- "Delay  − +200 ms +": the value is a button that resets it. -->
+    <DataTemplate x:Key="StepRow" x:DataType="p:StepSetting">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="12,0,4,0">
+        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="player" Command="{Binding DownCommand}" AutomationProperties.Name="{Binding DownTip}"
+                s:ShortcutTip.Actions="{Binding DownAction}" s:ShortcutTip.Tip="{Binding DownTip}">
+          <Path Classes="icon" Data="{StaticResource IconMinus}" />
+        </Button>
+        <!-- Wide enough for "−1200 ms", so the buttons stay under the pointer. -->
+        <Button Grid.Column="2" Classes="player" Width="84" HorizontalContentAlignment="Center" Command="{Binding ResetCommand}"
+                ToolTip.Tip="{Binding ResetTip}">
+          <TextBlock Classes="onVideo" FontFeatures="+tnum" Text="{Binding Value}" />
+        </Button>
+        <Button Grid.Column="3" Classes="player" Command="{Binding UpCommand}" AutomationProperties.Name="{Binding UpTip}"
+                s:ShortcutTip.Actions="{Binding UpAction}" s:ShortcutTip.Tip="{Binding UpTip}">
+          <Path Classes="icon" Data="{StaticResource IconPlus}" />
+        </Button>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
   <UserControl.Styles>
     <!-- Flat icon buttons on video: no fill until hovered. Never focusable (Space must not "click" them). -->
     <Style Selector="Button.player">
@@ -25,6 +46,9 @@
     <!-- Fluent doesn't dim a disabled button's content, and the icons set their own stroke (next episode on the last). -->
     <Style Selector="Button.player:disabled">
       <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Button.player:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Button.player.pinned Path.icon">
       <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
@@ -109,6 +133,16 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
+    <!-- The track menu's rows dim as one while they don't apply. -->
+    <Style Selector="StackPanel.steps">
+      <Setter Property="Margin" Value="0,5,0,0" />
+    </Style>
+    <Style Selector="StackPanel.steps:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="StackPanel.steps Button.player:disabled">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="TextBlock.onVideo">
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
@@ -138,7 +172,7 @@
     <!-- The video area: hovering shows the controls; a double-click toggles fullscreen; a single click does nothing. -->
     <Border x:Name="VideoArea" Background="Transparent" />
 
-    <!-- Top bar: what's playing, the episode menu, tracks. -->
+    <!-- Top bar: what's playing, then help, pin, info and the video options. -->
     <Grid x:Name="TopBar" VerticalAlignment="Top" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ControlsVisible}">
       <Grid.Background>
         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
@@ -169,60 +203,6 @@
         <Button x:Name="InfoButton" Classes="player" Classes.pinned="{Binding Info.IsOpen}" Command="{Binding ToggleInfoCommand}"
                 s:ShortcutTip.Actions="ToggleInfo" s:ShortcutTip.Tip="Playback info">
           <Path Classes="icon" Data="{StaticResource IconInfo}" />
-        </Button>
-        <Button x:Name="EpisodesButton" Classes="player" ToolTip.Tip="Episodes" IsVisible="{Binding IsEpisode}">
-          <Path Classes="icon" Data="{StaticResource IconEpisodes}" />
-          <Button.Flyout>
-            <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="episodes">
-              <ScrollViewer x:Name="EpisodesScroll" MaxHeight="480" Width="460" HorizontalScrollBarVisibility="Disabled">
-                <!-- Right gutter: the scroll bar draws over the content, so keep the rows clear of it. -->
-                <ItemsControl ItemsSource="{Binding EpisodeMenu}" Margin="0,0,14,0">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="p:SeasonGroup">
-                      <Expander Classes="season" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
-                        <Expander.Header>
-                          <TextBlock Classes="seasonTitle" Text="{Binding Title}" />
-                        </Expander.Header>
-                        <ItemsControl ItemsSource="{Binding Rows}" Margin="0,0,0,8">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="p:EpisodeEntry">
-                              <Button Classes="episode" Classes.current="{Binding IsCurrent}" Click="OnEpisodeClick">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                  <!-- 16:9 thumbnail with the cards' watched badge and progress bar. -->
-                                  <Border Classes="card" Width="120" Height="68" VerticalAlignment="Top">
-                                    <Grid>
-                                      <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                            Data="{StaticResource IconShows}" />
-                                      <Image Classes="remote" img:RemoteImage.Source="{Binding Image}" img:RemoteImage.DecodeWidth="240" />
-                                      <Border Classes="badge watched" IsVisible="{Binding Played}" Margin="4"
-                                              HorizontalAlignment="Right" VerticalAlignment="Top">
-                                        <Path Data="{StaticResource IconWatched}" />
-                                      </Border>
-                                      <Border Classes="nowViewing" IsVisible="{Binding IsCurrent}" Margin="4">
-                                        <TextBlock Text="Now playing" />
-                                      </Border>
-                                      <ProgressBar Classes="thin" VerticalAlignment="Bottom" Minimum="0" Maximum="1"
-                                                   Value="{Binding Progress}" IsVisible="{Binding HasProgress}" />
-                                    </Grid>
-                                  </Border>
-                                  <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Top">
-                                    <TextBlock Classes="caption" Text="{Binding Code}" IsVisible="{Binding HasCode}" />
-                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Classes="caption" Text="{Binding Overview}" TextWrapping="Wrap" MaxLines="2"
-                                               TextTrimming="CharacterEllipsis" IsVisible="{Binding HasOverview}" />
-                                  </StackPanel>
-                                </Grid>
-                              </Button>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </Expander>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
-            </Flyout>
-          </Button.Flyout>
         </Button>
         <!-- The video options: an aspect override, fill screen, deinterlace, save the frame. -->
         <Button x:Name="VideoButton" Classes="player"
@@ -255,30 +235,6 @@
                           s:ShortcutTip.Actions="SaveFrame" s:ShortcutTip.Text="Save frame" Focusable="False" Margin="0,8,0,0"
                           HorizontalAlignment="Stretch" Command="{Binding SaveFrameCommand}" />
                 </StackPanel>
-              </Grid>
-            </Flyout>
-          </Button.Flyout>
-        </Button>
-        <Button x:Name="TracksButton" Classes="player" ToolTip.Tip="Audio and subtitles">
-          <Path Classes="icon" Data="{StaticResource IconSubtitles}" />
-          <Button.Flyout>
-            <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="tracks">
-              <!-- Track names can be long (release groups, mixes): they wrap rather than cut off. -->
-              <Grid ColumnDefinitions="260,260" RowDefinitions="Auto,*">
-                <TextBlock Grid.Column="0" Classes="caption" Text="Audio" Margin="12,8" />
-                <TextBlock Grid.Column="1" Classes="caption" Text="Subtitles" Margin="12,8" />
-                <ListBox Grid.Row="1" Grid.Column="0" Classes="tracks" ItemsSource="{Binding Tracks.AudioOptions}"
-                         SelectedItem="{Binding Tracks.SelectedAudio, Mode=TwoWay}">
-                  <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="d:TrackOption"><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
-                <ListBox Grid.Row="1" Grid.Column="1" Classes="tracks" ItemsSource="{Binding Tracks.SubtitleOptions}"
-                         SelectedItem="{Binding Tracks.SelectedSubtitle, Mode=TwoWay}">
-                  <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="d:TrackOption"><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
               </Grid>
             </Flyout>
           </Button.Flyout>
@@ -337,7 +293,8 @@
       </StackPanel>
     </Border>
 
-    <!-- Bottom bar: seek bar, then the transport and volume. -->
+    <!-- Bottom bar: seek bar, then the transport, the episode and track menus, speed and volume. In a narrow window the
+         volume slider makes room (see the code-behind). -->
     <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="24,40,24,14" IsVisible="{Binding ControlsVisible}">
       <Border.Background>
         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
@@ -388,24 +345,114 @@
           </Button>
           <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0" Spacing="4">
             <!-- One text, so the position and the duration share a baseline; tabular digits keep it from jittering. -->
-            <TextBlock Classes="onVideo" FontFeatures="+tnum"><Run Text="{Binding PositionLabel}" /><Run Text=" / " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding DurationLabel}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+            <TextBlock x:Name="Clock" Classes="onVideo" FontFeatures="+tnum"><Run Text="{Binding PositionLabel}" /><Run Text=" / " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding DurationLabel}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
           </StackPanel>
-          <!-- The speed as text; its menu lists the steps. Wide enough for "0.75×", so the bar doesn't shift. -->
-          <Button x:Name="SpeedButton" Grid.Column="8" Classes="player" MinWidth="56" HorizontalContentAlignment="Center"
-                  s:ShortcutTip.Actions="SpeedDown,SpeedUp" s:ShortcutTip.Tip="Playback speed">
-            <TextBlock Classes="onVideo" FontFeatures="+tnum" Text="{Binding SpeedLabel}" />
-            <Button.Flyout>
-              <Flyout Placement="TopEdgeAlignedRight">
-                <ListBox x:Name="SpeedList" Classes="tracks" Width="120"
-                         ItemsSource="{x:Static p:PlayerViewModel.SpeedOptions}"
-                         SelectedItem="{Binding SelectedSpeed, Mode=TwoWay}">
-                  <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="p:SpeedOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
-              </Flyout>
-            </Button.Flyout>
-          </Button>
+          <StackPanel Grid.Column="8" Orientation="Horizontal">
+            <Button x:Name="EpisodesButton" Classes="player" ToolTip.Tip="Episodes" IsVisible="{Binding IsEpisode}">
+              <Path Classes="icon" Data="{StaticResource IconEpisodes}" />
+              <Button.Flyout>
+                <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="episodes">
+                  <ScrollViewer x:Name="EpisodesScroll" MaxHeight="480" Width="460" HorizontalScrollBarVisibility="Disabled">
+                    <!-- Right gutter: the scroll bar draws over the content, so keep the rows clear of it. -->
+                    <ItemsControl ItemsSource="{Binding EpisodeMenu}" Margin="0,0,14,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="p:SeasonGroup">
+                          <Expander Classes="season" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                            <Expander.Header>
+                              <TextBlock Classes="seasonTitle" Text="{Binding Title}" />
+                            </Expander.Header>
+                            <ItemsControl ItemsSource="{Binding Rows}" Margin="0,0,0,8">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="p:EpisodeEntry">
+                                  <Button Classes="episode" Classes.current="{Binding IsCurrent}" Click="OnEpisodeClick">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                      <!-- 16:9 thumbnail with the cards' watched badge and progress bar. -->
+                                      <Border Classes="card" Width="120" Height="68" VerticalAlignment="Top">
+                                        <Grid>
+                                          <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Data="{StaticResource IconShows}" />
+                                          <Image Classes="remote" img:RemoteImage.Source="{Binding Image}" img:RemoteImage.DecodeWidth="240" />
+                                          <Border Classes="badge watched" IsVisible="{Binding Played}" Margin="4"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Top">
+                                            <Path Data="{StaticResource IconWatched}" />
+                                          </Border>
+                                          <Border Classes="nowViewing" IsVisible="{Binding IsCurrent}" Margin="4">
+                                            <TextBlock Text="Now playing" />
+                                          </Border>
+                                          <ProgressBar Classes="thin" VerticalAlignment="Bottom" Minimum="0" Maximum="1"
+                                                       Value="{Binding Progress}" IsVisible="{Binding HasProgress}" />
+                                        </Grid>
+                                      </Border>
+                                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Top">
+                                        <TextBlock Classes="caption" Text="{Binding Code}" IsVisible="{Binding HasCode}" />
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="caption" Text="{Binding Overview}" TextWrapping="Wrap" MaxLines="2"
+                                                   TextTrimming="CharacterEllipsis" IsVisible="{Binding HasOverview}" />
+                                      </StackPanel>
+                                    </Grid>
+                                  </Button>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </Expander>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <Button x:Name="TracksButton" Classes="player" ToolTip.Tip="Audio and subtitles">
+              <Path Classes="icon" Data="{StaticResource IconSubtitles}" />
+              <Button.Flyout>
+                <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="tracks">
+                  <!-- Track names can be long (release groups, mixes): they wrap rather than cut off. -->
+                  <Grid ColumnDefinitions="260,260" RowDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Classes="caption" Text="Audio" Margin="12,8" />
+                    <TextBlock Grid.Column="1" Classes="caption" Text="Subtitles" Margin="12,8" />
+                    <ListBox x:Name="AudioList" Grid.Row="1" Grid.Column="0" Classes="tracks" ItemsSource="{Binding Tracks.AudioOptions}"
+                             SelectedItem="{Binding Tracks.SelectedAudio, Mode=TwoWay}">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="d:TrackOption"><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    <ListBox x:Name="SubtitleList" Grid.Row="1" Grid.Column="1" Classes="tracks" ItemsSource="{Binding Tracks.SubtitleOptions}"
+                             SelectedItem="{Binding Tracks.SelectedSubtitle, Mode=TwoWay}">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="d:TrackOption"><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Border Grid.Row="2" Grid.ColumnSpan="2" Height="1" Margin="12,0" VerticalAlignment="Top" Background="#26FFFFFF" />
+                    <StackPanel Grid.Row="2" Grid.Column="0" Classes="steps">
+                      <ContentControl Content="{Binding AudioDelay}" ContentTemplate="{StaticResource StepRow}" />
+                    </StackPanel>
+                    <!-- Nothing to move or resize while subtitles are off. -->
+                    <StackPanel x:Name="SubtitleSteps" Grid.Row="2" Grid.Column="1" Classes="steps"
+                                IsEnabled="{Binding Tracks.SelectedSubtitle.Subtitle, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                      <ContentControl Content="{Binding SubtitleDelay}" ContentTemplate="{StaticResource StepRow}" />
+                      <ContentControl Content="{Binding SubtitleSize}" ContentTemplate="{StaticResource StepRow}" />
+                    </StackPanel>
+                  </Grid>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <!-- The speed as text; its menu lists the steps. Wide enough for "0.75×", so the bar doesn't shift. -->
+            <Button x:Name="SpeedButton" Classes="player" MinWidth="56" HorizontalContentAlignment="Center"
+                    s:ShortcutTip.Actions="SpeedDown,SpeedUp" s:ShortcutTip.Tip="Playback speed">
+              <TextBlock Classes="onVideo" FontFeatures="+tnum" Text="{Binding SpeedLabel}" />
+              <Button.Flyout>
+                <Flyout Placement="TopEdgeAlignedRight">
+                  <ListBox x:Name="SpeedList" Classes="tracks" Width="120"
+                           ItemsSource="{x:Static p:PlayerViewModel.SpeedOptions}"
+                           SelectedItem="{Binding SelectedSpeed, Mode=TwoWay}">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="p:SpeedOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
           <!-- Night mode: levels loud and quiet passages; the moon turns the accent colour while on. -->
           <Button x:Name="NightModeButton" Grid.Column="9" Classes="player" Classes.pinned="{Binding IsNightMode}"
                   Command="{Binding ToggleNightModeCommand}" s:ShortcutTip.Actions="ToggleNightMode" s:ShortcutTip.Tip="Night mode">
