@@ -52,6 +52,8 @@ public sealed class NavWindow : IDisposable
     public void Down(Key key, RawInputModifiers modifiers = RawInputModifiers.None) =>
         KeyWindow.KeyPress(key, modifiers, PhysicalKey.None, null);
 
+    public void Up(Key key) => KeyWindow.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+
     /// <summary>What gets the keys: an open menu is a window of its own.</summary>
     private TopLevel KeyWindow => (Focused is { } focused ? TopLevel.GetTopLevel(focused) : null) ?? Window;
 

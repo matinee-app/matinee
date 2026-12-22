@@ -111,6 +111,27 @@ public sealed class GridNavigationTests : IDisposable
         await _nav.UntilFocusedAsync("m300");
     }
 
+    /// <summary>The key that opened a menu is released in the menu, and must not count as held.</summary>
+    [AvaloniaFact]
+    public async Task EnterOpensTheFilterAgainAfterItWasClosed()
+    {
+        _nav.Server.FilterOptions = _ => new(["Drama"], [], []);
+        await OpenLibraryAsync();
+        var filter = _nav.Window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "FilterButton");
+        filter.Focus(NavigationMethod.Directional);
+
+        for (var i = 0; i < 2; i++)
+        {
+            _nav.Down(Key.Enter);
+            await _nav.SettleAsync();
+            Assert.True(filter.Flyout!.IsOpen);
+            _nav.Up(Key.Enter);
+            _nav.Press(Key.Escape);
+            await _nav.SettleAsync();
+            Assert.Same(filter, _nav.Focused);
+        }
+    }
+
     /// <summary>The arrows only pass over a closed dropdown: they used to change the order.</summary>
     [AvaloniaFact]
     public async Task DownLeavesTheSortBoxAsItIs()

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -32,7 +33,7 @@ public static class MenuFocus
     {
         NavGroup.SetKind(menu, NavGroupKind.List);
         var navigator = new FocusNavigator(menu);
-        var opening = false;
+        var (opening, withKeys) = (false, false);
         menu.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
             if (NavKeys.ActionOf(e.Key, e.KeyModifiers) is not { } action) return;
@@ -40,14 +41,21 @@ public static class MenuFocus
             if (navigator.Handle(action, isRepeat: false)) e.Handled = true;
         }, RoutingStrategies.Tunnel);
 
-        // Opened by the keyboard, Avalonia focuses the first button, to be seen: the current one is the place to start.
+        // Avalonia focuses the first button: the current one is the place to start. Only the keyboard's focus is seen.
         menu.AddHandler(InputElement.GotFocusEvent, (_, e) =>
         {
             if (!opening || e.Source is not Control { IsFocused: true } first) return;
             opening = false;
-            if (menu.GetVisualDescendants().OfType<Control>().FirstOrDefault(NavGroup.GetIsStart) is { } current && current != first)
-                current.Focus(e.NavigationMethod);
+            var start = menu.GetVisualDescendants().OfType<Control>().FirstOrDefault(NavGroup.GetIsStart) ?? first;
+            if (withKeys) TopLevel.GetTopLevel(menu)?.FocusManager?.Focus(null); // the first may have it already, but out of sight
+            start.Focus(withKeys ? NavigationMethod.Directional : NavigationMethod.Unspecified);
         });
-        menu.AttachedToVisualTree += (_, _) => opening = true;
+        menu.AttachedToVisualTree += (_, _) =>
+        {
+            opening = true;
+            var window = TopLevel.GetTopLevel(menu);
+            if (window is PopupRoot { ParentTopLevel: var parent }) window = parent;
+            withKeys = window?.FocusManager?.GetFocusedElement() is Control opener && opener.Classes.Contains(":focus-visible");
+        };
     }
 }

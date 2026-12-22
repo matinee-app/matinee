@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -118,6 +119,20 @@ public partial class MainWindow : Window
         if (_root is not null) _root.PropertyChanged += OnRootPropertyChanged;
         // The system draws the title bar: the window title is the caption ("Matinee", or what's playing).
         if (_root is not null) Title = _root.TitleText;
+    }
+
+    // The key that opened a menu is released there, and the window doesn't get to know: a menu is a window of its own, or
+    // laid over this one.
+    static MainWindow()
+    {
+        KeyUpEvent.AddClassHandler<PopupRoot>((popup, e) => Released(popup, e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyUpEvent.AddClassHandler<OverlayPopupHost>((popup, e) => Released(TopLevel.GetTopLevel(popup), e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        static void Released(TopLevel? window, Key key)
+        {
+            while (window is PopupRoot { ParentTopLevel: var parent }) window = parent;
+            (window as MainWindow)?._heldKeys.Remove(key);
+        }
     }
 
     // Avalonia doesn't say which presses are repeats of a held key.

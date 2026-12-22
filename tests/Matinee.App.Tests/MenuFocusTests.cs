@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -25,6 +26,7 @@ public sealed class MenuFocusTests
 
         Press(Key.Enter);
         Assert.Same(b, Focused());
+        Assert.Contains(":focus-visible", b.Classes);
         Press(Key.Down);
         Assert.Same(c, Focused());
         Press(Key.Down);
@@ -35,6 +37,13 @@ public sealed class MenuFocusTests
         Press(Key.Escape);
         Assert.False(button.Flyout.IsOpen);
         Assert.Same(button, Focused());
+
+        var middle = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
+        window.MouseDown(middle, MouseButton.Left);
+        window.MouseUp(middle, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(button.Flyout.IsOpen);
+        Assert.DoesNotContain(":focus-visible", b.Classes);
 
         object? Focused() => window.FocusManager!.GetFocusedElement();
 
