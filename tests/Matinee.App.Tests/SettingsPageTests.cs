@@ -362,13 +362,13 @@ public sealed class SettingsPageTests : IDisposable
     }
 
     [Fact]
-    public void OpensOnPlaybackWithItSelected()
+    public void OpensOnTheFirstCategoryWithItSelected()
     {
         var page = new SettingsViewModel(_f.Context);
 
-        Assert.Equal(SettingsCategory.Playback, page.Category);
+        Assert.Equal(SettingsCategory.Appearance, page.Category);
         Assert.Equal(Enum.GetValues<SettingsCategory>(), page.Categories.Select(c => c.Category));
-        Assert.Equal([SettingsCategory.Playback], page.Categories.Where(c => c.IsSelected).Select(c => c.Category));
+        Assert.Equal([SettingsCategory.Appearance], page.Categories.Where(c => c.IsSelected).Select(c => c.Category));
     }
 
     [Fact]
@@ -393,7 +393,7 @@ public sealed class SettingsPageTests : IDisposable
             page.Categories.Select(c => c.Label));
         Assert.Equal(["Personal settings", null, null, null, null, null, null, "Application settings", null, null], page.Categories.Select(c => c.Heading));
         Assert.Equal([true, true, true, true, true, true, true, false, false, false], page.Categories.Select(c => c.IsPersonal));
-        Assert.Equal(SettingsCategory.Playback, page.Category); // the one it opens on
+        Assert.Equal(SettingsCategory.Appearance, page.Category); // the one it opens on
     }
 
     [Fact]
@@ -495,7 +495,7 @@ public sealed class SettingsPageTests : IDisposable
         string[] Titles() => [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<Avalonia.Controls.TextBlock>()
             .Where(t => t.Classes.Contains("title") && t.IsEffectivelyVisible).Select(t => t.Text!)];
 
-        Assert.Equal(["Playback", "Skip intro and credits"], Titles());
+        Assert.Equal(["Appearance"], Titles());
 
         page.Category = SettingsCategory.AudioAndSubtitles;
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
