@@ -248,8 +248,10 @@
       </Transitions>
     </Setter>
   </Style>
-  <!-- The name under the profile and server buttons. -->
+  <!-- The name under the profile and server buttons: drawn 6 higher, close under a picture that is centred in a 48 high
+       row, so the line above and the line below stay equally far away. -->
   <Style Selector="TextBlock.railCaption">
+    <Setter Property="RenderTransform" Value="translateY(-6px)" />
     <Setter Property="FontSize" Value="11" />
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
     <Setter Property="MaxWidth" Value="64" />
@@ -275,14 +277,14 @@
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
   </Style>
 
-  <!-- Back over a page: dark and half see-through, so it shows on any backdrop. As far from the left as from the top. -->
+  <!-- Back over a page: a solid dark square, since pages scroll under it. As far from the left as from the top. -->
   <Style Selector="Button.pageBack">
     <Setter Property="Width" Value="48" />
     <Setter Property="Height" Value="48" />
     <Setter Property="Margin" Value="24,24,0,0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
-    <Setter Property="Background" Value="#99000000" />
+    <Setter Property="Background" Value="{DynamicResource RailBrush}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
@@ -290,7 +292,7 @@
     <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
   </Style>
   <Style Selector="Button.pageBack:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="#E6000000" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
   </Style>
   <!-- The title at the top of a page without a backdrop makes room for Back while it shows: pages start 40 in, and Back
        ends at 72. -->

@@ -53,7 +53,7 @@ direction. A group with nothing to show has no divider.
 - Slim is 72 px wide, as today. Open is about 220 px *(call)*, with the name beside each icon; long names end in "…".
 - The icons of Home, Search, the libraries, Refresh and Settings have the same position in both states.
 - Slim keeps the names **under** the profile and server buttons. Open shows them beside the picture and the badge, and the
-  room under those closes up, so these two move a little.
+  room under those closes up, so these two move a little. Open, they have the same height and spacing as every other entry.
 - The user's click slides the rail in about 0.2 s, with Avalonia's own transitions. A change of the window's width doesn't.
 - An entry's name is its tooltip when slim. When open, only a cut-off name has a tooltip *(call)*.
 - The rail starts open. The choice is a personal setting, so each profile has its own. Besides the button, it is a
@@ -85,7 +85,7 @@ direction. A group with nothing to show has no divider.
 - It shows only when there is a page to go back to, also while a page loads or shows an error, always in the same place. It
   doesn't scroll: on season and playlist pages the list passes under it.
 - On pages without a backdrop the title starts to the right of it.
-- It is dark and semi-transparent, so it shows on bright backdrops.
+- It is a solid dark colour, lighter under the pointer, so text that scrolls under it never shows through.
 - The library header moves its sort and filter tools to a second row when they don't fit beside the title.
 - The update banner pushes it down together with the page.
 - It replaces the rail's Back button. Esc, the player's Back and the sign-in screens' Back stay as they are.

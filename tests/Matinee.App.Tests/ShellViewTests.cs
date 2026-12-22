@@ -60,6 +60,30 @@ public sealed class ShellViewTests : IDisposable
         Assert.Equal(open, Icons(view));
     }
 
+    /// <summary>The profile and server buttons stood closer together than their neighbours, and nearer the line above them
+    /// than the one below.</summary>
+    [AvaloniaFact]
+    public void TheOpenRailSpacesTheProfileAndServerLikeItsOtherEntries()
+    {
+        var accounts = new FakeAccounts(new AccountEntry("b1", "Den", "bob", "http://b/", true));
+        var view = new ShellView { DataContext = new ShellViewModel(_f.Context with { Accounts = accounts, Profiles = new FakeProfiles() }) };
+        _window = new Window { Width = 1280, Height = 800, Content = view };
+        _window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var names = view.FindControl<Border>("RailPanel")!.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.Classes.Contains("railName")).ToDictionary(t => t.Text!, Middle);
+        var (profile, server) = (Middle(view.FindControl<Button>("ProfileButton")!), Middle(view.FindControl<Button>("ServerButton")!));
+        var lines = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("railDivider") && b.IsEffectivelyVisible)
+            .Select(Middle).ToList();
+
+        Assert.Equal(names["Settings"] - names["Refresh"], server - profile);
+        Assert.Equal(profile - lines.Where(y => y < profile).Max(), lines.Where(y => y > server).Min() - server);
+        Assert.Equal(server, names["Den"], tolerance: 1); // text of an odd height is centred to half a pixel
+
+        double Middle(Visual v) => v.TranslatePoint(new Point(0, v.Bounds.Height / 2), view)!.Value.Y;
+    }
+
     [AvaloniaFact]
     public async Task ANarrowWindowGetsASlimRailUntilItIsWideAgain()
     {
