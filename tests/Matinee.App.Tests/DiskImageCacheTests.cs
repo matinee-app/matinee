@@ -279,8 +279,7 @@ public sealed class DiskImageCacheTests : IDisposable
             if (released || path != a) return;
             released = true;
             gate.SetResult(); // the held download of "a" now lands its 1000 bytes over the 600
-            var deadline = DateTime.UtcNow + Wait.DefaultTimeout;
-            while (Directory.GetFiles(_dir.Path, "*.tmp").Length > 0 && DateTime.UtcNow < deadline) Thread.Sleep(10);
+            SpinWait.SpinUntil(() => Directory.GetFiles(_dir.Path, "*.tmp").Length == 0, Wait.DefaultTimeout);
         };
 
         var b = await cache.GetFileAsync(Url("b"), "b", CancellationToken.None); // request 3: 1600 > 1500, evicts "a"

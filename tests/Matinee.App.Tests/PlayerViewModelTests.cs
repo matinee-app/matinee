@@ -761,7 +761,7 @@ public sealed class PlayerViewModelTests : IDisposable
     {
         public Task OpenAsync(CancellationToken ct) => Task.CompletedTask;
         public Task<Core.Trickplay.VideoFrame> GetAsync(TimeSpan position, CancellationToken ct) =>
-            Task.Delay(Timeout.Infinite, ct).ContinueWith<Core.Trickplay.VideoFrame>(_ => throw new OperationCanceledException(ct), ct);
+            Wait.Forever(ct).ContinueWith<Core.Trickplay.VideoFrame>(_ => throw new OperationCanceledException(ct), ct);
         public bool Disposed { get; private set; }
         public ValueTask DisposeAsync()
         {

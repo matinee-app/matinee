@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -115,16 +114,13 @@ public sealed class ReorderListTests
     private static readonly TimeSpan Endless = TimeSpan.FromHours(1);
 
     /// <summary>Waits for something that must happen; the limit only ends a test that has failed, on a slow machine too.</summary>
-    private static async Task WaitFor(Func<bool> done)
+    private static Task WaitFor(Func<bool> done) => Wait.Until(() =>
     {
-        for (var waited = Stopwatch.StartNew(); !done() && waited.Elapsed < TimeSpan.FromSeconds(30);)
-        {
-            await Task.Delay(10);
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Dispatcher.UIThread.RunJobs();
-        }
-        Assert.True(done());
-    }
+        if (done()) return true;
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        return done();
+    }, "the slide", TimeSpan.FromSeconds(30));
 
     /// <summary>No drag, and once the row has glided into place nothing of it is left.</summary>
     private static async Task AssertAtRest(ReorderList list)

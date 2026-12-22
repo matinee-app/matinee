@@ -948,12 +948,14 @@ public sealed class UpdateServiceTests : IDisposable
     [Fact]
     public void TheWaitForSetupIsCapped()
     {
+#pragma warning disable RS0030 // the wait blocks in real time; only its lower bound is checked, so a slow runner can't fail it
         var clock = System.Diagnostics.Stopwatch.StartNew();
 
         Assert.False(UpdateServiceFactory.WaitForSetupToTakeOver(new TaskCompletionSource<int>().Task, () => false,
             TimeSpan.FromMilliseconds(100)));
 
         Assert.True(clock.Elapsed >= TimeSpan.FromMilliseconds(100));
+#pragma warning restore RS0030
         Assert.True(UpdateServiceFactory.SetupTakeOverLimit <= TimeSpan.FromSeconds(2));
     }
 

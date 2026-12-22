@@ -184,7 +184,7 @@ public sealed class SilentHandler : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _requests);
-        await Task.Delay(Timeout.Infinite, cancellationToken);
+        await Wait.Forever(cancellationToken);
         throw new OperationCanceledException(cancellationToken);
     }
 }
