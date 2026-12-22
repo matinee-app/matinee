@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/matinee-app/matinee/compare/v0.27.1...v0.28.0) (2026-12-22)
+
+
+### Features
+
+* name gamepad buttons as printed on your controller ([#173](https://github.com/matinee-app/matinee/issues/173)) ([24ee2da](https://github.com/matinee-app/matinee/commit/24ee2da38d644ac20dc56b3cb6399e2c8fb4b287))
+
 ## [0.27.1](https://github.com/matinee-app/matinee/compare/v0.27.0...v0.27.1) (2026-12-22)
 
 
