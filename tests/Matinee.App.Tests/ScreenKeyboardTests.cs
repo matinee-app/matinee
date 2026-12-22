@@ -38,9 +38,10 @@ public sealed class ScreenKeyboardTests : IDisposable
     }
 
     /// <summary>A dialog that asks for a name, at its box.</summary>
-    private Task<string?> Ask(string text)
+    private Task<string?> Ask(string text, Action? before = null)
     {
         Show();
+        before?.Invoke();
         var answer = _root.PromptAsync("Rename playlist", "Name", "Rename", text);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("InputBox", Box.Name);
@@ -164,6 +165,31 @@ public sealed class ScreenKeyboardTests : IDisposable
         _window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ConfirmButton").Focus();
         Press(PadButton.A);
         Assert.True(next.IsCompleted);
+    }
+
+    /// <summary>A popup that asks for a name is there to be typed in.</summary>
+    [AvaloniaTheory]
+    [InlineData("gamepad", true)]
+    [InlineData("keyboard", false)]
+    [InlineData("mouse", false)]
+    public void OpensWithAPopupThatTheGamepadOpened(string usedLast, bool opens)
+    {
+        var answer = Ask("Old", () =>
+        {
+            Press(PadButton.Down);
+            if (usedLast == "keyboard") _window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            if (usedLast == "mouse") Click(_window, new Point(5, 5));
+        });
+        Assert.Equal(opens, IsOpen);
+        if (opens)
+        {
+            Assert.Equal("[Old]", Shown);
+            Press(PadButton.B);
+        }
+
+        // Closed, or not wanted: back on the box it waits for A.
+        Press(PadButton.Down, PadButton.Up);
+        Assert.Equal(("InputBox", false, false), (Box.Name, IsOpen, answer.IsCompleted));
     }
 
     [AvaloniaFact]

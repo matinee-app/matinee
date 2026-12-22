@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnKeyDownTunnel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKeyDownBubble, RoutingStrategies.Bubble);
         AddHandler(KeyUpEvent, (_, e) => _heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(GotFocusEvent, OnBoxFocused);
         Deactivated += (_, _) => _heldKeys.Clear(); // the release goes to another window
         AddHandler(KeyUpEvent, (_, e) => Root?.Player?.Input.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
         Deactivated += (_, _) => Features.Player.PlayerOverlayWindow.ForgetHeldKeyOnceInactive(this, Root?.Player);
@@ -183,6 +184,7 @@ public partial class MainWindow : Window
     {
         if (press == _press) return;
         _press = press;
+        _gamepadWasLast = press is PadKeyEventArgs;
         _isRepeat = KeyIsDown(press.Key);
     }
 
@@ -194,6 +196,7 @@ public partial class MainWindow : Window
     private void InputWas(bool keyboard)
     {
         _keyboard = keyboard;
+        if (!keyboard) _gamepadWasLast = false;
         SetValue(MenuFocus.UsesKeyboardProperty, keyboard);
         Shell?.PageFocus.InputWas(keyboard);
         _screenFocus.InputWas(keyboard);

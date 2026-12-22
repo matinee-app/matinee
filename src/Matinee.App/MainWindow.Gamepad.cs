@@ -2,12 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Features.Player;
 using Matinee.App.Features.Shell;
 using Matinee.App.Focusing;
 using Matinee.App.Gamepads;
+using Matinee.App.Navigation;
 using Matinee.App.Platform;
 using Matinee.App.Shortcuts;
 
@@ -26,6 +28,9 @@ public partial class MainWindow
     private bool _xIsHeld;
 
     private ScreenKeyboard? _screenKeyboard;
+
+    private bool _gamepadWasLast; // of all that Matinee can be used with
+    private ConfirmDialogViewModel? _typedIn; // the popup whose box had the focus already
 
     private bool TypesOnScreen => _screenKeyboard is { IsOpen: true };
 
@@ -57,6 +62,7 @@ public partial class MainWindow
     {
         if (Root is not { } root) return;
         _keepAwake?.Touch();
+        _gamepadWasLast = true;
         if (button == PadButton.X) _xIsHeld = true;
         if (root is { Player: { } player, Dialog: null })
         {
@@ -96,6 +102,19 @@ public partial class MainWindow
                 PressKey(button, isRepeat);
                 break;
         }
+    }
+
+    /// <summary>A popup that asks for a name is there to be typed in: opened with the gamepad, it brings the keyboard along.
+    /// Once: closed again, the keyboard waits for A as anywhere.</summary>
+    private void OnBoxFocused(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is not TextBox box || Root?.Dialog is not { HasInput: true } dialog || dialog == _typedIn) return;
+        _typedIn = dialog;
+        if (!_gamepadWasLast) return;
+        Dispatcher.UIThread.Post(() => // the popup selects its text first
+        {
+            if (Root?.Dialog == dialog && box.IsFocused && !TypesOnScreen) TypeOnScreen(box);
+        });
     }
 
     private void TypeOnScreen(TextBox box)
@@ -154,7 +173,7 @@ public partial class MainWindow
     }
 
     /// <summary>To what has the focus, as Avalonia gives it a real key: in an open menu too, which is a window of its own.</summary>
-    private void Raise(Avalonia.Interactivity.RoutedEvent<KeyEventArgs> what, (Key Key, KeyModifiers Modifiers) key)
+    private void Raise(RoutedEvent<KeyEventArgs> what, (Key Key, KeyModifiers Modifiers) key)
     {
         var target = FocusManager?.GetFocusedElement() as InputElement ?? this;
         target.RaiseEvent(new PadKeyEventArgs { RoutedEvent = what, Source = target, Key = key.Key, KeyModifiers = key.Modifiers });
