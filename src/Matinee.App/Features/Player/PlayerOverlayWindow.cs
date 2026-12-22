@@ -18,6 +18,8 @@ public sealed class PlayerOverlayWindow : Window
         Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(1, 0, 0, 0));
         Content = new PlayerOverlayView();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => (DataContext as PlayerViewModel)?.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => (DataContext as PlayerViewModel)?.ForgetHeldKey();
         // The mouse back button over the video closes the player, as it goes back everywhere else.
         AddHandler(PointerPressedEvent, (_, e) =>
         {

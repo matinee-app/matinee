@@ -216,7 +216,7 @@ public sealed partial class SeasonViewModel(
             SiblingSeasons.Clear();
             foreach (var other in seasons)
             {
-                var count = allEpisodes.Count(e => e.SeasonNumber == other.SeasonNumber);
+                var count = AiredOrder.Season(allEpisodes, other.SeasonNumber).Count;
                 SiblingSeasons.Add(new MediaCardViewModel(other, CardShape.Poster, this, Labels.EpisodeCount(count),
                     isCurrent: other.Id == Season.Id));
             }

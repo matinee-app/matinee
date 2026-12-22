@@ -7,6 +7,8 @@ using Avalonia.VisualTree;
 using Matinee.App.Features.Details;
 using Matinee.App.Features.Player;
 using Matinee.App.Shortcuts;
+using Matinee.Core;
+using Matinee.Core.Playback;
 
 namespace Matinee.App.Tests;
 
@@ -50,6 +52,40 @@ public sealed class ShortcutRoutingTests : IDisposable
         Assert.False(_f.Player.State.IsMuted);
         Assert.True(vm.HandleKey(Key.U, KeyModifiers.None, PhysicalKey.U));
         Assert.True(_f.Player.State.IsMuted);
+    }
+
+    /// <summary>Next ignores a held key's repeats, so both of the player's windows must tell it when the key is let go: else
+    /// the next press does nothing.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EveryNewPressOfNextWorksInBothWindows(bool overOverlay)
+    {
+        await _f.OpenDetailsAsync();
+        MediaItem[] films = [.. Enumerable.Range(1, 3).Select(i => ShellFixture.Item($"film-{i}"))];
+        await _f.Launcher.LaunchAsync(new PlayRequest(films[0], ShellFixture.Source(films[0].Id), new TrackSelection(1, null),
+            TimeSpan.Zero) { Queue = PlayQueue.Of(films, shuffle: false) }, CancellationToken.None);
+        var vm = _f.Root.Player!;
+        await vm.StartWithAsync(0);
+        Window window = Window();
+        if (overOverlay)
+        {
+            window = new PlayerOverlayWindow { DataContext = vm };
+            window.Show();
+            window.Activate();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Press(window, PhysicalKey.N, RawInputModifiers.Shift);
+        await vm.PlayNextEpisodeCommand.ExecutionTask!;
+        Press(window, PhysicalKey.N, RawInputModifiers.Shift);
+        await vm.PlayNextEpisodeCommand.ExecutionTask!;
+        Assert.Equal("film-2", vm.CurrentItem.Id);
+
+        window.KeyReleaseQwerty(PhysicalKey.N, RawInputModifiers.Shift);
+        Press(window, PhysicalKey.N, RawInputModifiers.Shift);
+        await vm.PlayNextEpisodeCommand.ExecutionTask!;
+        Assert.Equal("film-3", vm.CurrentItem.Id);
     }
 
     [AvaloniaFact]

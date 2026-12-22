@@ -41,6 +41,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDownTunnel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKeyDownBubble, RoutingStrategies.Bubble);
+        AddHandler(KeyUpEvent, (_, e) => Root?.Player?.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => Root?.Player?.ForgetHeldKey();
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         PositionChanged += (_, _) => TrackNormalBounds();
         SizeChanged += (_, _) => TrackNormalBounds();

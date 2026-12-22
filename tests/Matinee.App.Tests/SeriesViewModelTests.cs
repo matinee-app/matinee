@@ -266,7 +266,8 @@ public sealed class SeriesViewModelTests : IDisposable
     private async Task<SeasonViewModel> OpenSeason2FromSeries()
     {
         _f.Server.Seasons = _ => [Season(1), Season(2), Season(3)];
-        _f.Server.Episodes = _ => [Ep("a", 1, 1), Ep("b", 1, 2), Ep("c", 2, 1), Ep("d", 2, 2), Ep("e", 2, 3)];
+        var special = Ep("sp", 0, 1) with { Placement = new SpecialPlacement(1, null, 2) }; // season 1's page lists it
+        _f.Server.Episodes = _ => [special, Ep("a", 1, 1), Ep("b", 1, 2), Ep("c", 2, 1), Ep("d", 2, 2), Ep("e", 2, 3)];
         var series = await Loaded();
         series.Seasons[1].OpenCommand.Execute(null);
         var season = Assert.IsType<SeasonViewModel>(_shell.Pages.Current);
@@ -280,7 +281,7 @@ public sealed class SeriesViewModelTests : IDisposable
         var season = await OpenSeason2FromSeries();
 
         Assert.Equal(["Season 1", "Season 2", "Season 3"], season.SiblingSeasons.Select(c => c.Title));
-        Assert.Equal(["2 episodes", "3 episodes", "0 episodes"], season.SiblingSeasons.Select(c => c.Subtitle));
+        Assert.Equal(["3 episodes", "3 episodes", "0 episodes"], season.SiblingSeasons.Select(c => c.Subtitle));
         Assert.Equal(1, season.CurrentSeasonIndex);
         Assert.Equal([false, true, false], season.SiblingSeasons.Select(c => c.IsCurrent));
         Assert.True(season.HasSiblingSeasons);

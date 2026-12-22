@@ -251,14 +251,19 @@ public sealed class PlayerMoreControlsTests : IDisposable
     }
 
     [Fact]
-    public async Task EscapeClosesTheKeyHelpBeforeFullscreen()
+    public async Task EscapeClosesTheKeyHelpThenTheInfoCardBeforeFullscreen()
     {
         var vm = await Started();
         vm.IsFullscreen = true;
+        vm.ToggleInfoCommand.Execute(null);
         vm.ToggleKeyHelpCommand.Execute(null);
 
         vm.HandleKey(Key.Escape, KeyModifiers.None);
         Assert.False(vm.IsKeyHelpOpen);
+        Assert.True(vm.Info.IsOpen);
+
+        vm.HandleKey(Key.Escape, KeyModifiers.None);
+        Assert.False(vm.Info.IsOpen);
         Assert.True(vm.IsFullscreen);
 
         vm.HandleKey(Key.Escape, KeyModifiers.None);

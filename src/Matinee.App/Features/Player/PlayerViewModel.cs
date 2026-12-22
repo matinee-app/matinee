@@ -202,10 +202,31 @@ public sealed partial class PlayerViewModel : ObservableObject
     public bool HandleKey(Key key, KeyModifiers modifiers, PhysicalKey physical = PhysicalKey.None)
     {
         var chord = KeyChord.From(key, modifiers, physical);
-        if (Shortcuts.Set.Find(ShortcutGroup.Player, chord)?.Player is not { } command) return false;
-        if (!chord.IsMedia || _mediaGate.Allow(command, MediaCommandSource.Keyboard)) Execute(command);
+        var place = Place(key, physical);
+        var repeat = place == _heldNextKey;
+        if (Shortcuts.Set.Find(ShortcutGroup.Player, chord)?.Player is not { } command) return repeat;
+        if (command == PlayerCommand.NextEpisode) _heldNextKey = place;
+        // The gate hears of the repeats too: Windows' copy of a long press is still a copy.
+        var allowed = !chord.IsMedia || _mediaGate.Allow(command, MediaCommandSource.Keyboard);
+        if (allowed && !repeat) Execute(command);
         return true;
     }
+
+    // The key that asked for the next episode, until it is let go: Windows repeats a held key, and a repeat that comes
+    // once that episode has loaded would skip it. Avalonia doesn't say which presses are repeats.
+    private PhysicalKey? _heldNextKey;
+
+    private static PhysicalKey Place(Key key, PhysicalKey physical) =>
+        physical != PhysicalKey.None ? physical : KeyChord.From(key, KeyModifiers.None, physical).Key;
+
+    /// <summary>A key was let go: its next press is a new one.</summary>
+    public void HandleKeyUp(Key key, PhysicalKey physical = PhysicalKey.None)
+    {
+        if (Place(key, physical) == _heldNextKey) _heldNextKey = null;
+    }
+
+    /// <summary>The window lost the keyboard: a held key's release may never come here.</summary>
+    public void ForgetHeldKey() => _heldNextKey = null;
 
     /// <summary>A command from Windows' media controls (media flyout, lock screen, headset, taskbar buttons).</summary>
     public void HandleMediaCommand(PlayerCommand command)
@@ -267,11 +288,12 @@ public sealed partial class PlayerViewModel : ObservableObject
         _player.Seek(TimeSpan.Zero);
     }
 
-    /// <summary>Esc: close an open menu, else the key help, else leave fullscreen, else close the player.</summary>
+    /// <summary>Esc: close an open menu, else the key help, else the playback info, else leave fullscreen, else close the player.</summary>
     private void Escape()
     {
         if (IsMenuOpen) IsMenuOpen = false;
         else if (IsKeyHelpOpen) IsKeyHelpOpen = false;
+        else if (Info.IsOpen) Info.IsOpen = false;
         else if (IsFullscreen) IsFullscreen = false;
         else PendingClose = CloseAsync();
     }
@@ -346,45 +368,37 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         if (_session is null) return;
         IsMenuOpen = false;
-        IsLoading = true;
-        try
-        {
-            await _session.PlayEpisodeAsync(episode, CancellationToken.None);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        await SwitchAsync(_session, s => s.PlayEpisodeAsync(episode, CancellationToken.None));
     }
 
     [RelayCommand]
     private async Task PlayNextNowAsync()
     {
-        if (_session is null) return;
-        IsLoading = true;
-        try
-        {
-            await _session.PlayNextNowAsync();
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        if (_session is not null) await SwitchAsync(_session, s => s.PlayNextNowAsync());
     }
 
     /// <summary>Jumps to the next episode from anywhere in this one (credits that aren't the end of the file).</summary>
     [RelayCommand(CanExecute = nameof(HasNextEpisode))]
     private async Task PlayNextEpisodeAsync()
     {
-        if (_session is null) return;
+        if (_session is not null) await SwitchAsync(_session, s => s.PlayNextEpisodeAsync());
+    }
+
+    private int _switches;
+
+    /// <summary>Loading until every switch asked for is over: the session ignores one asked for during another, which
+    /// then ends at once, while the first still loads.</summary>
+    private async Task SwitchAsync(PlaybackSession session, Func<PlaybackSession, Task> play)
+    {
+        _switches++;
         IsLoading = true;
         try
         {
-            await _session.PlayNextEpisodeAsync();
+            await play(session);
         }
         finally
         {
-            IsLoading = false;
+            if (--_switches == 0) IsLoading = false;
         }
     }
 
@@ -745,7 +759,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         }
         HasNextEpisode = _session.NextEpisode is not null;
         var next = _session.Next;
-        UpNextTitle = next is null ? null : Labels.CodeAndName(next.Episode);
+        UpNextTitle = next is null ? null : Labels.UpNext(next.Episode, _session.Current.Item);
         HasCountdown = next?.CountdownLeft is not null;
         UpNextLabel = next is null ? null
             : next.CountdownLeft is { } left ? $"Up next in {(int)Math.Ceiling(left.TotalSeconds)}" : "Up next";

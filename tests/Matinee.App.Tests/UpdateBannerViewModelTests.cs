@@ -730,6 +730,37 @@ public sealed class UpdateBannerViewModelTests : IDisposable
         Assert.True(banner.CanRestart);
     }
 
+    /// <summary>A metered connection downloads nothing by itself, so the ready update isn't given up for one that has yet
+    /// to be fetched. The newer one still comes once an offer finds the connection unmetered.</summary>
+    [Fact]
+    public async Task OnAMeteredConnectionANewerOfferLeavesTheReadyOneOnShow()
+    {
+        Stage();
+        File.WriteAllBytes(Path.Combine(_release, $"Matinee-{Newer}-win-x64-setup.exe"), _setup);
+        var (service, _) = Service();
+        using var gate = new ManualResetEventSlim(true);
+        var metered = new Queue<bool>([true, false]);
+        var banner = new UpdateBannerViewModel(service, metered.Dequeue, _ => true, _logged.Add)
+        {
+            FindStaged = offer =>
+            {
+                Assert.True(gate.Wait(Wait.DefaultTimeout), "the test never let the find go on");
+                return service.FindStaged(offer);
+            },
+        };
+        banner.Show(Offer(InstallKind.PerUser));
+        await ReadyOf(banner);
+
+        gate.Reset();
+        banner.Show(Offer(InstallKind.PerUser, Newer)); // metered
+        banner.Show(Offer(InstallKind.PerUser, Newer)); // waits for the first, then unmetered
+        gate.Set();
+
+        await Wait.Until(() => banner.Text != "Matinee 0.7.0 is ready.", "the newer update to take over");
+        Assert.Equal("Matinee 0.8.0 is ready.", banner.Text);
+        Assert.Empty(metered);
+    }
+
     [Fact]
     public async Task ABrowserThatWontOpenIsLogged()
     {
