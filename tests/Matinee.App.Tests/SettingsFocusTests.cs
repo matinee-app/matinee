@@ -183,4 +183,62 @@ public sealed class SettingsFocusTests : IDisposable
         Assert.Equal(page.Extent.Height - page.Viewport.Height, page.Offset.Y, 1.0);
         await Settings.PendingSave!;
     }
+
+    [AvaloniaFact]
+    public async Task ARowListIsWalkedWithTheArrowsAndPassedWithTab()
+    {
+        await OpenAsync(SettingsCategory.Home);
+        _nav.Press(Key.Right);
+        Assert.Equal("Next Up", Focused);
+        _nav.Press(Key.Down, RawInputModifiers.Alt);
+        await _nav.SettleAsync();
+        Assert.Equal(("Next Up", 1), (Focused, Settings.HomeLayout.Rows.ToList().FindIndex(r => r.Title == "Next Up")));
+        _nav.Press(Key.Up);
+        Assert.Equal("Continue Watching", Focused);
+
+        _nav.Press(Key.Tab);
+        Assert.Equal("Reset to default", Focused);
+        _nav.Press(Key.Up);
+        for (var i = 0; i < Settings.HomeLayout.Rows.Count; i++) _nav.Press(Key.Down);
+        Assert.Equal("Reset to default", Focused);
+    }
+
+    /// <summary>The button that began it is hidden then, and the focus must not go to another.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhileAShortcutIsRecordedNothingElseGetsTheFocus(bool keyboard)
+    {
+        await OpenAsync(SettingsCategory.Shortcuts);
+        var row = Settings.Shortcuts.Sections[0].Rows[0];
+        var key = _nav.Window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("key") && b.IsEffectivelyVisible);
+        _nav.Press(Key.Right);
+        Assert.Same(key, _nav.Focused);
+        if (keyboard) _nav.Press(Key.Enter);
+        else _nav.Click(key);
+        await _nav.SettleAsync();
+        Assert.True(row.IsRecording);
+        Assert.Null(_nav.Focused);
+
+        _nav.Window.KeyPressQwerty(PhysicalKey.End, RawInputModifiers.None);
+        _nav.Window.KeyReleaseQwerty(PhysicalKey.End, RawInputModifiers.None);
+        await _nav.SettleAsync();
+        Assert.False(row.IsRecording);
+        Assert.Equal((row.AddLabel, keyboard), (Focused, HasRing));
+        if (Settings.PendingSave is { } save) await save;
+    }
+
+    [AvaloniaFact]
+    public async Task TheWheelScrollsOverAFocusedDropdownInsteadOfChangingIt()
+    {
+        await OpenAsync(height: 480);
+        _nav.Press(Key.Right);
+        var step = Settings.SeekStepSeconds;
+        var over = _nav.Focused!.TranslatePoint(new Point(10, 10), _nav.Window)!.Value;
+        _nav.Window.MouseWheel(over, new Vector(0, -1));
+        await _nav.SettleAsync();
+        Assert.Equal(step, Settings.SeekStepSeconds);
+        Assert.True(Named<ScrollViewer>("PlaybackPage").Offset.Y > 0);
+        if (Settings.PendingSave is { } save) await save;
+    }
 }

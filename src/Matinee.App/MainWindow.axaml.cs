@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Matinee.App.Features.Shell;
+using Matinee.App.Controls;
 using Matinee.App.Focusing;
 using Matinee.App.Navigation;
 using Matinee.App.Diagnostics;
@@ -115,9 +116,17 @@ public partial class MainWindow : Window
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_root is not null) _root.PropertyChanged -= OnRootPropertyChanged;
+        if (_root is not null)
+        {
+            _root.PropertyChanged -= OnRootPropertyChanged;
+            _root.Shortcuts.RecordingChanged -= SuspendPageFocus;
+        }
         _root = Root;
-        if (_root is not null) _root.PropertyChanged += OnRootPropertyChanged;
+        if (_root is not null)
+        {
+            _root.PropertyChanged += OnRootPropertyChanged;
+            _root.Shortcuts.RecordingChanged += SuspendPageFocus;
+        }
         // The system draws the title bar: the window title is the caption ("Matinee", or what's playing).
         if (_root is not null) Title = _root.TitleText;
     }
@@ -126,6 +135,7 @@ public partial class MainWindow : Window
     // the key that opened it, and the press that closes it and may be held on.
     static MainWindow()
     {
+        DropdownWheel.ScrollsThePage();
         KeyDownEvent.AddClassHandler<PopupRoot>((popup, e) => HeldKeysOf(popup)?.Add(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
         KeyDownEvent.AddClassHandler<OverlayPopupHost>((popup, e) => HeldKeysOf(popup)?.Add(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
         KeyUpEvent.AddClassHandler<PopupRoot>((popup, e) => HeldKeysOf(popup)?.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -221,9 +231,9 @@ public partial class MainWindow : Window
             Topmost = _root.IsPinnedPlayback; // the owned controls overlay rides above it
             return;
         }
-        if (e.PropertyName is nameof(RootViewModel.Player) or nameof(RootViewModel.Dialog) && Shell is { } shell)
+        if (e.PropertyName is nameof(RootViewModel.Player) or nameof(RootViewModel.Dialog))
         {
-            shell.PageFocus.IsSuspended = _root.Player is not null || _root.Dialog is not null;
+            SuspendPageFocus();
             return;
         }
         if (e.PropertyName != nameof(RootViewModel.IsFullscreenPlayback)) return;
@@ -236,6 +246,13 @@ public partial class MainWindow : Window
         {
             WindowState = _stateBeforeFullscreen;
         }
+    }
+
+    /// <summary>The page doesn't look after its focus while something else has the keyboard. While a shortcut is being recorded
+    /// too: the button that had the focus is hidden until then.</summary>
+    private void SuspendPageFocus()
+    {
+        if (Shell is { } shell) shell.PageFocus.IsSuspended = _root is not { Player: null, Dialog: null, Shortcuts.IsRecording: false };
     }
 
     /// <summary>Closing while playing: stop first (reports the stop, at most a few seconds, and destroys mpv before its

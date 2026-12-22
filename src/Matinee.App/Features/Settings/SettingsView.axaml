@@ -497,7 +497,7 @@
               <StackPanel Spacing="12">
                 <TextBlock Classes="title" Text="Home" />
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding HomeLayout.Owner}" />
-                <controls:ReorderList x:Name="HomeRowsList" ItemsSource="{Binding HomeLayout.Rows}" Source="{Binding HomeLayout}">
+                <controls:ReorderList x:Name="HomeRowsList" focus:NavGroup.Kind="Items" ItemsSource="{Binding HomeLayout.Rows}" Source="{Binding HomeLayout}">
                   <controls:ReorderList.ItemsPanel>
                     <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                   </controls:ReorderList.ItemsPanel>
@@ -553,7 +553,7 @@
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding RailLayout.Owner}" />
                 <StackPanel Spacing="4" IsVisible="{Binding RailLayout.Libraries.Rows.Count}">
                   <TextBlock Classes="muted" Text="Libraries" />
-                  <controls:ReorderList x:Name="RailLibrariesList" ItemsSource="{Binding RailLayout.Libraries.Rows}" Source="{Binding RailLayout.Libraries}">
+                  <controls:ReorderList x:Name="RailLibrariesList" focus:NavGroup.Kind="Items" ItemsSource="{Binding RailLayout.Libraries.Rows}" Source="{Binding RailLayout.Libraries}">
                     <controls:ReorderList.ItemsPanel>
                       <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                     </controls:ReorderList.ItemsPanel>
@@ -575,7 +575,7 @@
                 </StackPanel>
                 <StackPanel Spacing="4" IsVisible="{Binding RailLayout.Collections.Rows.Count}">
                   <TextBlock Classes="muted" Text="Collections and playlists" />
-                  <controls:ReorderList x:Name="RailCollectionsList" ItemsSource="{Binding RailLayout.Collections.Rows}" Source="{Binding RailLayout.Collections}">
+                  <controls:ReorderList x:Name="RailCollectionsList" focus:NavGroup.Kind="Items" ItemsSource="{Binding RailLayout.Collections.Rows}" Source="{Binding RailLayout.Collections}">
                     <controls:ReorderList.ItemsPanel>
                       <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                     </controls:ReorderList.ItemsPanel>

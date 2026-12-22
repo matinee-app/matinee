@@ -23,7 +23,18 @@ public sealed class ShortcutService(IKeyNames? names = null)
     public void NamesChanged() => Changed?.Invoke();
 
     /// <summary>The Settings page is waiting for a key: no shortcut may act on it.</summary>
-    public bool IsRecording { get; set; }
+    public bool IsRecording
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            RecordingChanged?.Invoke();
+        }
+    }
+
+    public event Action? RecordingChanged;
 
     public string Name(KeyChord chord) => _names.Describe(chord);
 

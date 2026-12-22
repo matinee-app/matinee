@@ -27,6 +27,8 @@ public partial class SettingsView : UserControl
         // Keyword fields apply when left (and on Enter, through their key bindings).
         IntroBox.LostFocus += (_, _) => (DataContext as SettingsViewModel)?.CommitKeywords();
         OutroBox.LostFocus += (_, _) => (DataContext as SettingsViewModel)?.CommitKeywords();
+        HomeRowsList.IdOf = row => ((HomeRowSetting)row).Id;
+        RailLibrariesList.IdOf = RailCollectionsList.IdOf = row => ((RailLayoutRow)row).Library.Id;
         CategoryList.AddHandler(Button.ClickEvent, OnCategoryClick);
         SubtitlesPage.SizeChanged += (_, e) => PlacePreview(e.NewSize);
         PlacePreview(default);
