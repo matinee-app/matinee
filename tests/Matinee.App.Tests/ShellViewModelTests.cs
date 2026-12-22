@@ -10,6 +10,9 @@ public sealed class ShellViewModelTests : IDisposable
 
     public void Dispose() => _f.Dispose();
 
+    /// <summary>The rail's libraries, then its collections and playlists.</summary>
+    private static IEnumerable<RailItem> Entries(ShellViewModel shell) => shell.Libraries.Concat(shell.Collections);
+
     private sealed class ClosingPage(ShellContext context) : ServerPageViewModel(context)
     {
         public int Changes { get; private set; }
@@ -43,8 +46,8 @@ public sealed class ShellViewModelTests : IDisposable
 
         await shell.StartAsync();
 
-        Assert.Equal(["Home", "Shows", "Movies", "Home Videos", "Search"], shell.Rail.Select(r => r.Label));
-        Assert.Equal(["IconHome", "IconShows", "IconMovies", "IconFolder", "IconSearch"], shell.Rail.Select(r => r.IconKey));
+        Assert.Equal(["Shows", "Movies", "Home Videos"], Entries(shell).Select(r => r.Label));
+        Assert.Equal(["IconShows", "IconMovies", "IconFolder"], Entries(shell).Select(r => r.IconKey));
         Assert.Equal(("Settings", "IconSettings"), (shell.SettingsItem.Label, shell.SettingsItem.IconKey));
     }
 
@@ -76,7 +79,7 @@ public sealed class ShellViewModelTests : IDisposable
         shell.Open(ShellFixture.Item("movie-1"));
         Assert.True(shell.Pages.CanGoBack);
 
-        shell.Selected = shell.Rail[1];
+        shell.Selected = shell.Libraries[0];
 
         Assert.False(shell.Pages.CanGoBack);
         Assert.NotNull(shell.Pages.Current);
@@ -131,25 +134,25 @@ public sealed class ShellViewModelTests : IDisposable
         await shell.StartAsync();
         var home = Assert.IsType<HomeViewModel>(shell.Pages.Current);
         await home.CurrentLoad!;
-        Assert.Equal(["Home", "Search"], shell.Rail.Select(r => r.Label));
+        Assert.Empty(Entries(shell));
 
         _f.Server.Throws.Clear();
         await home.RetryCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Home", "Movies", "Search"], shell.Rail.Select(r => r.Label));
+        Assert.Equal(["Movies"], Entries(shell).Select(r => r.Label));
         await home.RetryCommand.ExecuteAsync(null);
-        Assert.Equal(3, shell.Rail.Count); // filled once
+        Assert.Single(Entries(shell)); // filled once
     }
 
     [Fact]
-    public async Task LibraryLoadFailureKeepsHomeAndSearch()
+    public async Task LibraryLoadFailureLeavesTheRailWithoutLibraries()
     {
         _f.Server.Throws["GetLibrariesAsync"] = new HttpRequestException("down");
         var shell = new ShellViewModel(_f.Context);
 
         await shell.StartAsync();
 
-        Assert.Equal(["Home", "Search"], shell.Rail.Select(r => r.Label));
+        Assert.Empty(Entries(shell));
     }
 
     [Fact]
@@ -165,7 +168,7 @@ public sealed class ShellViewModelTests : IDisposable
         await shell.StartAsync();
         await shell.Pages.Current!.CurrentLoad!;
 
-        Assert.Contains(shell.Rail, r => r.Label == "Collections" && r.IconKey == "IconCollections");
+        Assert.Contains(Entries(shell), r => r.Label == "Collections" && r.IconKey == "IconCollections");
         Assert.DoesNotContain(_f.Server.Calls, c => c.StartsWith("GetLatestAsync(lib-coll", StringComparison.Ordinal));
         Assert.Contains(_f.Server.Calls, c => c.StartsWith("GetLatestAsync(lib-movies", StringComparison.Ordinal));
     }
@@ -207,19 +210,126 @@ public sealed class ShellViewModelTests : IDisposable
     private static readonly MediaLibrary BoxSets = new("lib-coll", "Collections", LibraryKind.Collections);
 
     [Fact]
+    public async Task TheRailStartsInTheSavedOrderWithoutHiddenLibraries()
+    {
+        _f.Context.RailLayout!.Save([new("lib-shows", true), new("lib-coll", false), new("lib-movies", true)]);
+        _f.Server.Libraries = [MoviesLib, BoxSets, ShowsLib];
+        var shell = new ShellViewModel(_f.Context);
+
+        await shell.StartAsync();
+
+        Assert.Equal(["Shows", "Movies"], shell.Libraries.Select(r => r.Label));
+        Assert.Empty(shell.Collections);
+    }
+
+    [Fact]
+    public async Task ArrangingTheRailKeepsTheOpenPageAndItsEntry()
+    {
+        _f.Server.Libraries = [MoviesLib, ShowsLib];
+        var shell = new ShellViewModel(_f.Context);
+        await shell.StartAsync();
+        var movies = shell.Libraries[0];
+        shell.Selected = movies;
+        var page = shell.Pages.Current;
+        var load = page!.CurrentLoad;
+
+        _f.Context.RailLayout!.Save([new("lib-shows", true), new("lib-movies", true)]);
+        Assert.Equal(["Shows", "Movies"], shell.Libraries.Select(r => r.Label));
+
+        _f.Context.RailLayout.Save([new("lib-movies", false)]);
+        Assert.Equal(["Shows"], shell.Libraries.Select(r => r.Label));
+
+        _f.Context.RailLayout.Save([new("lib-movies", true)]);
+        Assert.Same(movies, shell.Libraries[0]);
+        Assert.True(movies.IsSelected);
+        Assert.Same(page, shell.Pages.Current);
+        Assert.Same(load, page.CurrentLoad); // not reloaded either
+    }
+
+    [Fact]
+    public async Task HidingALibraryKeepsTheRestOfTheOrder()
+    {
+        _f.Context.RailLayout!.Save([new("lib-shows", true), new("gone", false), new("lib-movies", true)]);
+        _f.Server.Libraries = [MoviesLib, ShowsLib];
+        var shell = new ShellViewModel(_f.Context);
+        await shell.StartAsync();
+
+        shell.Libraries[0].HideCommand!.Execute(null);
+
+        Assert.Equal(["Movies"], shell.Libraries.Select(r => r.Label));
+        Assert.Equal([new("lib-shows", false), new("lib-movies", true), new("gone", false)], _f.Context.RailLayout.Load());
+    }
+
+    [Fact]
+    public async Task HidingALibraryWhileTheLayoutFileIsLockedSavesNothingAndSaysSo()
+    {
+        var path = Path.Combine(_f.DataDirectory, "rail-layout.json");
+        await File.WriteAllTextAsync(path, """{ "rows": [ { "id": "lib-shows" }, { "id": "lib-movies" } ] }""");
+        _f.Server.Libraries = [MoviesLib, ShowsLib];
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var shell = new ShellViewModel(_f.Context);
+            await shell.StartAsync();
+            shell.Libraries[0].HideCommand!.Execute(null);
+            Assert.Equal(2, shell.Libraries.Count);
+        }
+
+        Assert.Equal(["Couldn't read your side rail layout."], _f.Notices);
+        Assert.Equal(["lib-shows", "lib-movies"], _f.Context.RailLayout!.Load().Select(c => c.Id));
+    }
+
+    [Fact]
+    public async Task CustomizeOpensTheRailsSettings()
+    {
+        _f.Server.Libraries = [MoviesLib];
+        var shell = new ShellViewModel(_f.Context);
+        await shell.StartAsync();
+
+        shell.Libraries[0].CustomizeCommand!.Execute(null);
+        var settings = Assert.IsType<Features.Settings.SettingsViewModel>(shell.Pages.Current);
+        Assert.Equal(Features.Settings.SettingsCategory.SideRail, settings.Category);
+
+        await settings.RailLayout.LoadCommand.ExecutionTask!;
+        _f.Server.Libraries = [MoviesLib, ShowsLib];
+        await shell.ReloadAllCommand.ExecuteAsync(null);
+        await settings.CurrentLoad!;
+        await settings.RailLayout.LoadCommand.ExecutionTask!;
+        Assert.Equal(["Movies", "Shows"], settings.RailLayout.Libraries.Rows.Select(r => r.Title)); // F5 reaches the list too
+
+        settings.Category = Features.Settings.SettingsCategory.About;
+        shell.Libraries[0].CustomizeCommand!.Execute(null);
+        Assert.Same(settings, shell.Pages.Current);
+        Assert.Equal(Features.Settings.SettingsCategory.SideRail, settings.Category);
+        Assert.Same(shell.RailState, settings.Rail); // the switch there and the rail's button agree
+    }
+
+    [Fact]
+    public async Task AClosedShellNoLongerFollowsTheLayout()
+    {
+        _f.Server.Libraries = [MoviesLib];
+        var shell = new ShellViewModel(_f.Context);
+        await shell.StartAsync();
+
+        shell.Close();
+        _f.Context.RailLayout!.Save([new("lib-movies", false)]);
+
+        Assert.Single(shell.Libraries);
+    }
+
+    [Fact]
     public async Task ReloadAllPicksUpANewLibraryAndKeepsThePage()
     {
         _f.Server.Libraries = [MoviesLib];
         var shell = new ShellViewModel(_f.Context);
         await shell.StartAsync();
-        var movies = shell.Rail.Single(r => r.Label == "Movies");
+        var movies = Entries(shell).Single(r => r.Label == "Movies");
         shell.Selected = movies;
         var page = shell.Pages.Current;
 
         _f.Server.Libraries = [MoviesLib, BoxSets];
         await shell.ReloadAllCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Home", "Movies", "Collections", "Search"], shell.Rail.Select(r => r.Label));
+        Assert.Equal(["Movies", "Collections"], Entries(shell).Select(r => r.Label));
         Assert.Same(movies, shell.Selected);
         Assert.True(movies.IsSelected);
         Assert.Same(page, shell.Pages.Current);
@@ -263,7 +373,7 @@ public sealed class ShellViewModelTests : IDisposable
         _f.Server.Throws["GetLibrariesAsync"] = new HttpRequestException("down");
         await shell.ReloadAllCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Home", "Movies", "Shows", "Search"], shell.Rail.Select(r => r.Label));
+        Assert.Equal(["Movies", "Shows"], Entries(shell).Select(r => r.Label));
     }
 
     [Fact]
@@ -276,7 +386,7 @@ public sealed class ShellViewModelTests : IDisposable
         _f.Server.Libraries = [ShowsLib];
         await shell.ReloadAllCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Home", "Shows", "Search"], shell.Rail.Select(r => r.Label));
+        Assert.Equal(["Shows"], Entries(shell).Select(r => r.Label));
     }
 
     [Fact]
@@ -303,14 +413,14 @@ public sealed class ShellViewModelTests : IDisposable
         _f.Server.Libraries = [MoviesLib];
         var shell = new ShellViewModel(_f.Context);
         await shell.StartAsync();
-        var entry = shell.Rail.Single(r => r.Label == "Movies");
+        var entry = Entries(shell).Single(r => r.Label == "Movies");
         shell.Selected = entry;
         var page = shell.Pages.Current;
 
         _f.Server.Libraries = [MoviesLib with { Name = "Films" }];
         await shell.ReloadAllCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Home", "Films", "Search"], shell.Rail.Select(r => r.Label));
+        Assert.Equal(["Films"], Entries(shell).Select(r => r.Label));
         Assert.Same(entry, shell.Selected);
         Assert.Same(page, shell.Pages.Current);
         Assert.Equal("Films", entry.Library!.Name);

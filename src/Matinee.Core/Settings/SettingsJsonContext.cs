@@ -10,5 +10,5 @@ namespace Matinee.Core.Settings;
 [JsonSerializable(typeof(UiStateFile))]
 [JsonSerializable(typeof(Dictionary<string, LibraryQueryFile>))]
 [JsonSerializable(typeof(List<string?>))]
-[JsonSerializable(typeof(HomeLayoutFile))]
+[JsonSerializable(typeof(LayoutFile))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext;

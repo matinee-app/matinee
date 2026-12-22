@@ -65,7 +65,8 @@ public sealed record AppEnvironment(
 /// info, and the account's own stores. Always set and cleared as one, so nothing signed-in can be half there.
 /// A class, not a record: a <c>with</c> would copy <see cref="Images"/> and keep the old account's cache key.</summary>
 public sealed class SignedIn(ServerAccount account, JellyfinSession session, JellyfinServer server, JellyfinClientInfo client,
-    TrackMemoryStore trackMemory, GridStateStore grids, RecentSearchStore recentSearches, HomeLayoutStore homeLayout)
+    TrackMemoryStore trackMemory, GridStateStore grids, RecentSearchStore recentSearches, HomeLayoutStore homeLayout,
+    RailLayoutStore railLayout)
 {
     public ServerAccount Account { get; } = account;
     public JellyfinSession Session { get; } = session;
@@ -75,6 +76,7 @@ public sealed class SignedIn(ServerAccount account, JellyfinSession session, Jel
     public GridStateStore Grids { get; } = grids;
     public RecentSearchStore RecentSearches { get; } = recentSearches;
     public HomeLayoutStore HomeLayout { get; } = homeLayout;
+    public RailLayoutStore RailLayout { get; } = railLayout;
 
     /// <summary>The images' server and cache key, made once per session (the key is a hash).</summary>
     public ImageSource Images { get; } = new(server, account.CacheKey);
@@ -163,6 +165,7 @@ public sealed class AppServices
         _signedIn?.Grids.Flush(FlushTimeout); // a queued grid choice gets a moment to land before the process ends
         _signedIn?.RecentSearches.Flush(FlushTimeout);
         _signedIn?.HomeLayout.Flush(FlushTimeout);
+        _signedIn?.RailLayout.Flush(FlushTimeout);
         if (!sessionEnding && !closingForSetup) Updates?.InstallOnClose();
     }
 
@@ -332,7 +335,7 @@ public sealed class AppServices
         var folder = Profiles.AccountDirectory(account.Id);
         _signedIn = new SignedIn(account, session, new JellyfinServer(Api, session, client), client,
             new TrackMemoryStore(folder), new GridStateStore(folder), new RecentSearchStore(folder),
-            new HomeLayoutStore(folder));
+            new HomeLayoutStore(folder), new RailLayoutStore(folder));
         _signedIn.RecentSearches.PreloadAsync().Forget(); // off the UI thread, long before the search page asks for it
         // A 401 can surface on a pool thread (a page fetch resumed there); the expiry runs on the UI thread, like every
         // other change of session, so it can't race a switch or the UI's reads of the session.
@@ -351,6 +354,7 @@ public sealed class AppServices
         _signedIn?.Grids.Flush(FlushTimeout);
         _signedIn?.RecentSearches.Flush(FlushTimeout);
         _signedIn?.HomeLayout.Flush(FlushTimeout);
+        _signedIn?.RailLayout.Flush(FlushTimeout);
         _signedIn = null;
     }
 
@@ -573,7 +577,8 @@ public sealed class AppServices
             await Profiles.SetServerIdAsync(signedIn.Account.Id, id, CancellationToken.None);
             if (!ReferenceEquals(_signedIn, signedIn)) return;
             _signedIn = new SignedIn(signedIn.Account with { ServerId = id }, signedIn.Session, signedIn.Server, signedIn.Client,
-                signedIn.TrackMemory, signedIn.Grids, signedIn.RecentSearches, signedIn.HomeLayout);
+                signedIn.TrackMemory, signedIn.Grids, signedIn.RecentSearches, signedIn.HomeLayout,
+                signedIn.RailLayout);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -695,7 +700,8 @@ public sealed class AppServices
             signedIn.HomeLayout,
             Root.ConfirmAsync,
             Root.ShowNotice,
-            Shortcuts));
+            Shortcuts,
+            signedIn.RailLayout));
     }
 
     /// <summary>The seek-bar thumbnails Matinee makes, kept between plays (<c>trickplay\</c> in the data directory).</summary>

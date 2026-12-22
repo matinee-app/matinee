@@ -89,7 +89,7 @@ public sealed class HomeLayoutSettingsTests : IDisposable
 
         Assert.Equal(["next-up", "continue-watching", "latest:m", "favorites:m"], Ids(page));
         Assert.Equal([true, true, true, false], page.Rows.Select(r => r.Visible));
-        Assert.Equal(new HomeRowChoice("latest:gone", false), _store.Load()[^1]);
+        Assert.Equal(new LayoutChoice("latest:gone", false), _store.Load()[^1]);
     }
 
     [Fact]

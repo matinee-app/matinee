@@ -97,8 +97,7 @@ public sealed class ProfileSwitcherTests : IDisposable
             _ => c.GetType().Name,
         }).ToList();
         Assert.Equal(["Settings", "RefreshButton", "divider", "ServerButton", "ProfileButton", "divider"], bottomUp);
-        var scroller = Assert.IsType<ScrollViewer>(rail.Children[^1]);
-        Assert.IsType<ItemsControl>(scroller.Content);
+        Assert.IsType<ScrollViewer>(rail.Children[^1]);
 
         var profileButton = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ProfileButton");
         Assert.Equal("Profile: Mate", ToolTip.GetTip(profileButton));

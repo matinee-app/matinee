@@ -30,20 +30,23 @@ public sealed partial class SettingsViewModel : PageViewModel
     private static readonly LanguageOption FileDefault = new(null, "File default");
     private static readonly LanguageOption NoLanguage = new(null, "None");
 
-    /// <param name="libraries">The server's libraries for Settings › Home: the shell's cached list (the one Home uses);
+    /// <param name="libraries">The server's libraries for Settings › Home and Side rail: the shell's cached list (the one Home uses);
     /// the server's own list when null.</param>
+    /// <param name="rail">The shell's side rail, so its button and the switch here agree.</param>
     public SettingsViewModel(ShellContext context, SettingsMemory? memory = null,
-        Func<CancellationToken, Task<IReadOnlyList<MediaLibrary>>>? libraries = null)
+        Func<CancellationToken, Task<IReadOnlyList<MediaLibrary>>>? libraries = null, RailState? rail = null)
     {
         this.context = context;
         _memory = memory;
         _libraries = libraries ?? context.Server.GetLibrariesAsync;
+        Rail = rail ?? new RailState(context.Settings, context.Notify);
         Categories =
         [
             new(SettingsCategory.Playback, "Playback", PersonalHeading, isPersonal: true),
             new(SettingsCategory.AudioAndSubtitles, "Audio & subtitles", null, isPersonal: true),
             new(SettingsCategory.Shortcuts, "Shortcuts", null, isPersonal: true),
             new(SettingsCategory.Home, "Home", null, isPersonal: true),
+            new(SettingsCategory.SideRail, "Side rail", null, isPersonal: true),
             new(SettingsCategory.Accounts, "Accounts", null, isPersonal: true),
             new(SettingsCategory.Player, "Player", ApplicationHeading, isPersonal: false),
             new(SettingsCategory.NetworkAndStorage, "Network & storage", null, isPersonal: false),
@@ -52,7 +55,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         Category = memory?.Category ?? SettingsCategory.Playback;
         Categories.Single(c => c.Category == Category).IsSelected = true;
         UpdatePageNote();
-        LoadHomeIfShown();
+        LoadListIfShown();
         if (context.Accounts is not { } accounts) return;
         _accounts = accounts;
         accounts.PropertyChanged += OnAccountsChanged;
@@ -66,6 +69,15 @@ public sealed partial class SettingsViewModel : PageViewModel
     public HomeLayoutSettings HomeLayout => field ??= new HomeLayoutSettings(context.HomeLayout, _libraries,
         context.ServerName, context.Accounts?.Current?.UserName);
 
+    /// <summary>Settings › Side rail: which libraries it shows, in order; loaded the first time the category shows.</summary>
+    public RailLayoutSettings RailLayout => _railLayout ??= new RailLayoutSettings(context.RailLayout, _libraries,
+        context.ServerName, context.Accounts?.Current?.UserName);
+
+    private RailLayoutSettings? _railLayout;
+
+    /// <summary>Settings › Side rail: open or slim.</summary>
+    public RailState Rail { get; }
+
     /// <summary>Settings › Shortcuts.</summary>
     public ShortcutSettings Shortcuts => _shortcuts ??= new ShortcutSettings(context.Shortcuts ?? new ShortcutService(),
         (title, message, button) => context.Confirm?.Invoke(title, message, button) ?? Task.FromResult(false),
@@ -73,13 +85,20 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     private ShortcutSettings? _shortcuts;
 
-    private bool _homeLoaded;
+    private bool _homeLoaded, _railLoaded;
 
-    private void LoadHomeIfShown()
+    private void LoadListIfShown()
     {
-        if (Category != SettingsCategory.Home || _homeLoaded) return;
-        _homeLoaded = true;
-        HomeLayout.LoadCommand.Execute(null);
+        if (Category == SettingsCategory.Home && !_homeLoaded)
+        {
+            _homeLoaded = true;
+            HomeLayout.LoadCommand.Execute(null);
+        }
+        if (Category == SettingsCategory.SideRail && !_railLoaded)
+        {
+            _railLoaded = true;
+            RailLayout.LoadCommand.Execute(null);
+        }
     }
 
     private const string PersonalHeading = "Personal settings", ApplicationHeading = "Application settings";
@@ -105,7 +124,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         if (_memory is not null) _memory.Category = value;
         _shortcuts?.Cancel();
         UpdatePageNote();
-        LoadHomeIfShown();
+        LoadListIfShown();
     }
 
     [RelayCommand]
@@ -214,6 +233,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         // A reload of this page (Refresh, F5 while typing in a keyword box): keep what was typed, as leaving does.
         if (_shown) CommitKeywords();
+        if (_shown && _railLoaded) RailLayout.LoadCommand.Execute(null); // the server's libraries may have changed
         _shown = true;
         // The Settings page just closed (or this one, just above) may still be saving its keywords: show what it saved.
         await context.Settings.FlushAsync(ct);
@@ -321,6 +341,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         if (_accounts is not null) _accounts.PropertyChanged -= OnAccountsChanged;
         _shortcuts?.Close();
+        _railLayout?.Close();
         CommitKeywords();
     }
 
@@ -387,7 +408,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
 /// <summary>The groups of settings, each its own page: first the personal ones (the profile in use keeps its own), then
 /// the application's (shared by everyone on the PC).</summary>
-public enum SettingsCategory { Playback, AudioAndSubtitles, Shortcuts, Home, Accounts, Player, NetworkAndStorage, About }
+public enum SettingsCategory { Playback, AudioAndSubtitles, Shortcuts, Home, SideRail, Accounts, Player, NetworkAndStorage, About }
 
 /// <summary>One entry in the category list.</summary>
 public sealed partial class SettingsCategoryItem(SettingsCategory category, string label, string? heading, bool isPersonal)

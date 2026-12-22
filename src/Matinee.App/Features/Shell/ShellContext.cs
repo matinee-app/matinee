@@ -37,7 +37,8 @@ public sealed record ShellContext(
     HomeLayoutStore? HomeLayout = null,
     Func<string, string, string, Task<bool>>? Confirm = null,
     Action<string, string, Action>? NotifyAction = null,
-    Shortcuts.ShortcutService? Shortcuts = null);
+    Shortcuts.ShortcutService? Shortcuts = null,
+    RailLayoutStore? RailLayout = null);
 
 /// <summary>A page that talks to the server: 401s go through the session guard, and network failures read
 /// "Can't reach {server}." above Retry.</summary>

@@ -1,13 +1,104 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Matinee.App.Diagnostics;
 
 namespace Matinee.App.Features.Shell;
 
 public partial class ShellView : UserControl
 {
-    public ShellView() => InitializeComponent();
+    /// <summary>How far the list of libraries fades out at an edge with more behind it.</summary>
+    private const double FadeHeight = 24;
+
+    /// <summary>In a shell lower than this, a fixed Home and Search would leave room for fewer than about three
+    /// libraries.</summary>
+    private const double MinFixedTopHeight = 640;
+
+    public ShellView()
+    {
+        InitializeComponent();
+        RailScroller.ScrollChanged += (_, _) => FadeRailEdges();
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        SetWide(e.NewSize.Width >= RailState.MinOpenWidth);
+        ScrollRailTop(e.NewSize.Height < MinFixedTopHeight);
+    }
+
+    /// <summary>A rail that closes or opens because of the window's width does so at once: only the user's own click
+    /// slides it. So it's also in place in the first frame.</summary>
+    private void SetWide(bool wide)
+    {
+        if (DataContext is not ShellViewModel shell) return;
+        if (shell.RailState.IsWide != wide)
+        {
+            RailPanel.Classes.Remove("animated");
+            shell.RailState.IsWide = wide;
+        }
+        if (!RailPanel.Classes.Contains("animated")) RailPanel.Classes.Add("animated");
+    }
+
+    /// <summary>Home and Search scroll with the libraries, or stay fixed above them.</summary>
+    private void ScrollRailTop(bool scroll)
+    {
+        if (scroll == (RailTop.Parent == RailList)) return;
+        if (scroll)
+        {
+            Rail.Children.Remove(RailTop);
+            RailList.Children.Insert(0, RailTop);
+        }
+        else
+        {
+            RailList.Children.Remove(RailTop);
+            Rail.Children.Insert(Rail.Children.IndexOf(RailScroller), RailTop); // the scroller fills what is left, so it stays last
+        }
+    }
+
+    /// <summary>Fades the top or bottom of the libraries while there are more that way.</summary>
+    private void FadeRailEdges()
+    {
+        var (offset, height) = (RailScroller.Offset.Y, RailScroller.Viewport.Height);
+        var (above, below) = (offset > 0.5, offset + height < RailScroller.Extent.Height - 0.5);
+        if (height <= 0 || !(above || below))
+        {
+            RailScroller.OpacityMask = null;
+            return;
+        }
+        var fade = Math.Min(FadeHeight / height, 0.5);
+        RailScroller.OpacityMask = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(above ? Colors.Transparent : Colors.Black, 0),
+                new GradientStop(Colors.Black, fade),
+                new GradientStop(Colors.Black, 1 - fade),
+                new GradientStop(below ? Colors.Transparent : Colors.Black, 1),
+            },
+        };
+    }
+
+    /// <summary>An entry's tooltip is its name, so an open rail shows it only when the name beside the icon is cut
+    /// off.</summary>
+    private void OnRailTipOpening(object? sender, CancelRoutedEventArgs e)
+    {
+        if (sender is not Button button) return;
+        var name = button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("railName"));
+        if (DataContext is ShellViewModel { RailState.ShowsNames: true } && name is not null && !name.TextLayout.TextLines.Any(l => l.HasCollapsed)) e.Cancel = true;
+    }
+
+    /// <summary>Home, Search and Settings always show, so they have no menu.</summary>
+    private void OnRailMenuRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is Button { DataContext: RailItem { HideCommand: null } }) e.Handled = true;
+    }
 
     /// <summary>Choosing a row or Add a server closes the flyout, once the click is done: a button raises Click before it
     /// reads its command, and hiding the flyout here would take the button out of the tree and its bound command with

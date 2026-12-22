@@ -21,6 +21,7 @@ internal static class SettingsMembers
         && a.Volume == b.Volume
         && a.NightMode == b.NightMode
         && a.FillScreen == b.FillScreen
+        && a.RailOpen == b.RailOpen
         && AppSettings.SameShortcuts(a, b);
 
     /// <summary>Whether <paramref name="a"/> and <paramref name="b"/> agree on every application member.</summary>
@@ -52,6 +53,7 @@ internal static class SettingsMembers
             Volume = p.Volume ?? s.Volume,
             NightMode = p.NightMode ?? s.NightMode,
             FillScreen = p.FillScreen ?? s.FillScreen,
+            RailOpen = p.RailOpen ?? s.RailOpen,
             Shortcuts = p.Shortcuts ?? s.Shortcuts,
             HardwareDecoding = s.HardwareDecoding,
             IntroKeywords = s.IntroKeywords,
@@ -94,6 +96,7 @@ internal static class SettingsMembers
         Volume = updated.Volume == inherited.Volume ? null : updated.Volume,
         NightMode = updated.NightMode == inherited.NightMode ? null : updated.NightMode,
         FillScreen = updated.FillScreen == inherited.FillScreen ? null : updated.FillScreen,
+        RailOpen = updated.RailOpen == inherited.RailOpen ? null : updated.RailOpen,
         Shortcuts = AppSettings.SameShortcuts(updated, inherited) ? null : SettingsFile.WriteShortcuts(updated.Shortcuts),
     };
 }

@@ -104,7 +104,7 @@ public sealed partial class HomeViewModel(ShellContext context, ShellViewModel s
 
     /// <summary>The whole layout over the server's libraries, and the items of each shown library row.</summary>
     private async Task<(IReadOnlyList<HomeLayoutRow> layout, Dictionary<string, IReadOnlyList<MediaItem>> items)> LibraryRowsAsync(
-        IReadOnlyList<HomeRowChoice> saved, CancellationToken ct)
+        IReadOnlyList<LayoutChoice> saved, CancellationToken ct)
     {
         var libraries = await shell.GetLibrariesAsync(ct);
         var layout = HomeLayout.Resolve(HomeLayout.Available(libraries), saved);

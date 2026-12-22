@@ -492,6 +492,84 @@
         </Grid>
       </ScrollViewer>
 
+      <ScrollViewer x:Name="SideRailPage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.SideRail}}">
+        <Grid>
+          <!-- Reading width, every card as wide. -->
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="704" /></Grid.ColumnDefinitions>
+          <StackPanel Classes="settingsPage">
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Side rail" />
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Keep the side rail open" />
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="Shows names beside the icons when the window is wide enough" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Rail.IsOpen}" OnContent="" OffContent="" />
+                </Grid>
+              </StackPanel>
+            </Border>
+            <!-- The signed-in account's libraries, in order; each change saved at once. -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Order" />
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding RailLayout.Owner}" />
+                <StackPanel Spacing="4" IsVisible="{Binding RailLayout.Libraries.Rows.Count}">
+                  <TextBlock Classes="muted" Text="Libraries" />
+                  <controls:ReorderList x:Name="RailLibrariesList" ItemsSource="{Binding RailLayout.Libraries.Rows}" Source="{Binding RailLayout.Libraries}">
+                    <controls:ReorderList.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+                    </controls:ReorderList.ItemsPanel>
+                    <controls:ReorderList.ItemTemplate>
+                      <DataTemplate x:DataType="vm:RailLayoutRow">
+                        <!-- The focus highlight goes around the box, as in the Home list. -->
+                        <CheckBox Margin="0,2" VerticalAlignment="Center" Content="{Binding Title}" IsChecked="{Binding Visible}"
+                                  ClipToBounds="False">
+                          <CheckBox.FocusAdorner>
+                            <FocusAdornerTemplate>
+                              <Border Margin="-7,0" BorderThickness="2"
+                                      BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                            </FocusAdornerTemplate>
+                          </CheckBox.FocusAdorner>
+                        </CheckBox>
+                      </DataTemplate>
+                    </controls:ReorderList.ItemTemplate>
+                  </controls:ReorderList>
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding RailLayout.Collections.Rows.Count}">
+                  <TextBlock Classes="muted" Text="Collections and playlists" />
+                  <controls:ReorderList x:Name="RailCollectionsList" ItemsSource="{Binding RailLayout.Collections.Rows}" Source="{Binding RailLayout.Collections}">
+                    <controls:ReorderList.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+                    </controls:ReorderList.ItemsPanel>
+                    <controls:ReorderList.ItemTemplate>
+                      <DataTemplate x:DataType="vm:RailLayoutRow">
+                        <!-- The focus highlight goes around the box, as in the Home list. -->
+                        <CheckBox Margin="0,2" VerticalAlignment="Center" Content="{Binding Title}" IsChecked="{Binding Visible}"
+                                  ClipToBounds="False">
+                          <CheckBox.FocusAdorner>
+                            <FocusAdornerTemplate>
+                              <Border Margin="-7,0" BorderThickness="2"
+                                      BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                            </FocusAdornerTemplate>
+                          </CheckBox.FocusAdorner>
+                        </CheckBox>
+                      </DataTemplate>
+                    </controls:ReorderList.ItemTemplate>
+                  </controls:ReorderList>
+                </StackPanel>
+                <StackPanel Spacing="8" IsVisible="{Binding RailLayout.ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Classes="muted" Text="{Binding RailLayout.ErrorMessage}" />
+                  <Button HorizontalAlignment="Left" Content="Retry" Command="{Binding RailLayout.LoadCommand}" />
+                </StackPanel>
+                <Button HorizontalAlignment="Left" Content="Reset to default" Command="{Binding RailLayout.ResetCommand}"
+                        IsVisible="{Binding RailLayout.HasRows}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
       <ScrollViewer x:Name="AccountsPage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Accounts}}">
         <Grid>
           <!-- Reading width, every card as wide. -->

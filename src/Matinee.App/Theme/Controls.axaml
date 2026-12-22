@@ -173,6 +173,51 @@
   <Style Selector="Button.rail.selected Path.icon">
     <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
   </Style>
+  <!-- The rail, open: names beside the icons, which keep their place in the first 72 pixels. What changes between slim
+       and open slides while the panel is "animated" (ShellView: not while the window is resized). -->
+  <Style Selector="Border.railPanel">
+    <Setter Property="Width" Value="72" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.railPanel.animated">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.railPanel.open">
+    <Setter Property="Width" Value="220" />
+  </Style>
+  <Style Selector="Border.railPanel Button.rail">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <!-- As wide as in the open rail at all times, so the sliding edge uncovers a name instead of cutting it short. -->
+  <Style Selector="TextBlock.railName">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Width" Value="136" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+  <Style Selector="Border.railPanel.open TextBlock.railName">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Border.railPanel.animated TextBlock.railName">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.rail:pointerover TextBlock.railName">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.rail.selected TextBlock.railName">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
   <!-- The rail's server button: a round badge with the server's initials that lights up under the pointer. -->
   <Style Selector="Border.serverBadge">
     <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
@@ -189,19 +234,72 @@
   <Style Selector="Border.railDivider">
     <Setter Property="Width" Value="32" />
     <Setter Property="Height" Value="1" />
-    <Setter Property="Margin" Value="0,8" />
+    <Setter Property="Margin" Value="20,8" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Background" Value="{DynamicResource StrokeBrush}" />
   </Style>
-  <!-- The name under the profile and server buttons. -->
+  <Style Selector="Border.railPanel.open Border.railDivider">
+    <Setter Property="Width" Value="180" />
+  </Style>
+  <Style Selector="Border.railPanel.animated Border.railDivider">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <!-- The name under the profile and server buttons: drawn 6 higher, close under a picture that is centred in a 48 high
+       row, so the line above and the line below stay equally far away. -->
   <Style Selector="TextBlock.railCaption">
+    <Setter Property="RenderTransform" Value="translateY(-6px)" />
     <Setter Property="FontSize" Value="11" />
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
     <Setter Property="MaxWidth" Value="64" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Padding" Value="0,3,0,0" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
+  <!-- Open, the name is beside the picture and the caption takes no room. -->
+  <Style Selector="Border.railPanel.open TextBlock.railCaption">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Height" Value="0" />
+  </Style>
+  <Style Selector="Border.railPanel.animated TextBlock.railCaption">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+        <DoubleTransition Property="Height" Duration="0:0:0.18" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
   <Style Selector="Button.rail:pointerover TextBlock.railCaption">
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+
+  <!-- Back over a page: a solid dark square, since pages scroll under it. At the page's own margins, so its
+       left edge is that of the content below. -->
+  <Style Selector="Button.pageBack">
+    <Setter Property="Width" Value="48" />
+    <Setter Property="Height" Value="48" />
+    <Setter Property="Margin" Value="40,32,0,0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Background" Value="{DynamicResource RailBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.pageBack Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.pageBack:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+  </Style>
+  <!-- The title at the top of a page without a backdrop makes room for Back while it shows, and is as high, to be
+       centred on it. -->
+  <Style Selector="ContentControl.hasBack :is(Control).pageTitle">
+    <Setter Property="Margin" Value="64,0,0,0" />
+    <Setter Property="MinHeight" Value="48" />
   </Style>
 
   <!-- Menu item: a full-width row in a flyout (the server list) that highlights under the pointer. -->

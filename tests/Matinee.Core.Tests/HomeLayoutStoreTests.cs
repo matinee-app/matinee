@@ -35,7 +35,7 @@ public sealed class HomeLayoutStoreTests : IDisposable
     public void SaveRoundTripsThroughANewStore()
     {
         var store = new HomeLayoutStore(_dir);
-        HomeRowChoice[] rows = [new("latest:m", true), new("next-up", false)];
+        LayoutChoice[] rows = [new("latest:m", true), new("next-up", false)];
 
         store.Save(rows);
 
@@ -77,7 +77,7 @@ public sealed class HomeLayoutStoreTests : IDisposable
         Directory.CreateDirectory(_dir);
         File.WriteAllText(FilePath, """{ "rows": [ { "id": " ", "visible": true }, { "visible": true }, { "id": "next-up", "visible": false } ] }""");
 
-        Assert.Equal([new HomeRowChoice("next-up", false)], new HomeLayoutStore(_dir).Load());
+        Assert.Equal([new LayoutChoice("next-up", false)], new HomeLayoutStore(_dir).Load());
     }
 
     [Fact]
@@ -97,6 +97,6 @@ public sealed class HomeLayoutStoreTests : IDisposable
         var store = new HomeLayoutStore(_dir);
         using (new FileStream(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) Assert.Empty(store.Load());
 
-        Assert.Equal([new HomeRowChoice("next-up", false)], store.Load());
+        Assert.Equal([new LayoutChoice("next-up", false)], store.Load());
     }
 }

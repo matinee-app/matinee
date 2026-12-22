@@ -10,52 +10,67 @@
              x:DataType="vm:ShellViewModel"
              s:ShortcutTip.Source="{Binding Shortcuts}">
   <UserControl.DataTemplates>
-    <!-- One rail button: 48×48 hit area, 24-DIP icon, label in the tooltip, accent bar when selected. -->
+    <!-- One rail button: a 24-DIP icon in the slim rail's 72, the name beside it when the rail is open (in the tooltip
+         when it isn't), accent bar when selected. -->
     <DataTemplate x:DataType="vm:RailItem">
       <Button Classes="rail" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Label}"
               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).SelectCommand}"
-              CommandParameter="{Binding}">
-        <Grid Width="72" Height="48">
+              CommandParameter="{Binding}" ContextRequested="OnRailMenuRequested"
+              ToolTip.ToolTipOpening="OnRailTipOpening">
+        <Button.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Hide from rail" Command="{Binding HideCommand}" />
+            <MenuItem Header="Customize rail…" Command="{Binding CustomizeCommand}" />
+          </ContextMenu>
+        </Button.ContextMenu>
+        <Grid ColumnDefinitions="72,*" Height="48">
           <Border Classes="railBar" HorizontalAlignment="Left" Width="3" Margin="0,10" />
           <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center"
                 Data="{Binding IconKey, Converter={x:Static fmt:IconConverter.Instance}}" />
+          <TextBlock Grid.Column="1" Classes="railName" Text="{Binding Label}" />
         </Grid>
       </Button>
     </DataTemplate>
   </UserControl.DataTemplates>
 
-  <Grid ColumnDefinitions="72,*">
-    <Border Grid.Column="0" Background="{DynamicResource RailBrush}">
+  <Grid ColumnDefinitions="Auto,*">
+    <Border x:Name="RailPanel" Grid.Column="0" Classes="railPanel" Classes.open="{Binding RailState.ShowsNames}" Background="{DynamicResource RailBrush}">
       <DockPanel x:Name="Rail" Margin="0,16">
         <ContentControl DockPanel.Dock="Bottom" Content="{Binding SettingsItem}" />
         <!-- Refresh, just above Settings: not a page, so not a RailItem. -->
         <Button x:Name="RefreshButton" DockPanel.Dock="Bottom" Classes="rail" s:ShortcutTip.Actions="App.Refresh" s:ShortcutTip.Tip="Refresh"
                 Command="{Binding ReloadAllCommand}" Margin="0,0,0,4">
-          <Grid Width="72" Height="48">
+          <Grid ColumnDefinitions="72,*" Height="48">
             <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconRefresh}" />
+            <TextBlock Grid.Column="1" Classes="railName" Text="Refresh" />
           </Grid>
         </Button>
         <Border DockPanel.Dock="Bottom" Classes="railDivider" />
         <!-- Who is using it and where: the server (a rounded square with a server mark) under the profile (a round
              avatar), each captioned with its name, so the two read apart at a glance. Absent without their service. -->
-        <Button x:Name="ServerButton" DockPanel.Dock="Bottom" Classes="rail railSlot" Margin="0,0,0,8"
+        <Button x:Name="ServerButton" DockPanel.Dock="Bottom" Classes="rail"
                 DataContext="{Binding Switcher}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                 ToolTip.Tip="{Binding ToolTip}" x:DataType="vm:AccountSwitcherViewModel">
-          <StackPanel Width="72" Spacing="3">
-            <Grid Width="40" Height="40" HorizontalAlignment="Center">
-              <Border Classes="serverBadge" Width="36" Height="36" CornerRadius="10" HorizontalAlignment="Center"
-                      VerticalAlignment="Center">
-                <TextBlock Text="{Binding Initials}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
-                           VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
-              </Border>
-              <Border Width="16" Height="16" CornerRadius="8" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                      Background="{DynamicResource RailBrush}">
-                <Path Classes="icon" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.5"
-                      HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconServer}" />
-              </Border>
-            </Grid>
-            <TextBlock Classes="railCaption" Text="{Binding ServerName}" />
-          </StackPanel>
+          <Grid ColumnDefinitions="72,*">
+            <StackPanel>
+              <Grid Width="40" Height="40" Margin="0,4" HorizontalAlignment="Center">
+                <Border Classes="serverBadge" Width="36" Height="36" CornerRadius="10" HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Initials}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
+                             VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+                </Border>
+                <Border Width="16" Height="16" CornerRadius="8" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                        Background="{DynamicResource RailBrush}">
+                  <Path Classes="icon" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.5"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconServer}" />
+                </Border>
+              </Grid>
+              <TextBlock Classes="railCaption" Text="{Binding ServerName}" />
+            </StackPanel>
+            <Panel Grid.Column="1" Height="48" VerticalAlignment="Top">
+              <TextBlock Classes="railName" Text="{Binding ServerName}" />
+            </Panel>
+          </Grid>
           <Button.Flyout>
             <Flyout Placement="RightEdgeAlignedBottom">
               <StackPanel Spacing="4" MinWidth="220" Button.Click="OnServerFlyoutClick">
@@ -87,13 +102,18 @@
             </Flyout>
           </Button.Flyout>
         </Button>
-        <Button x:Name="ProfileButton" DockPanel.Dock="Bottom" Classes="rail railSlot" Margin="0,0,0,8"
+        <Button x:Name="ProfileButton" DockPanel.Dock="Bottom" Classes="rail" Margin="0,0,0,4"
                 DataContext="{Binding ProfileSwitcher}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                 ToolTip.Tip="{Binding ToolTip}" x:DataType="vm:ProfileSwitcherViewModel">
-          <StackPanel Width="72" Spacing="3">
-            <prof:AvatarView Size="36" ColorKey="{Binding ColorKey}" Picture="{Binding Picture}" HorizontalAlignment="Center" />
-            <TextBlock Classes="railCaption" Text="{Binding Name}" />
-          </StackPanel>
+          <Grid ColumnDefinitions="72,*">
+            <StackPanel>
+              <prof:AvatarView Size="36" Margin="0,6" ColorKey="{Binding ColorKey}" Picture="{Binding Picture}" HorizontalAlignment="Center" />
+              <TextBlock Classes="railCaption" Text="{Binding Name}" />
+            </StackPanel>
+            <Panel Grid.Column="1" Height="48" VerticalAlignment="Top">
+              <TextBlock Classes="railName" Text="{Binding Name}" />
+            </Panel>
+          </Grid>
           <Button.Flyout>
             <Flyout Placement="RightEdgeAlignedBottom">
               <StackPanel Spacing="4" MinWidth="220" Button.Click="OnProfileFlyoutClick">
@@ -126,26 +146,39 @@
           </Button.Flyout>
         </Button>
         <Border DockPanel.Dock="Bottom" Classes="railDivider" />
-        <!-- Back, at the top of the rail, whenever there's somewhere to go back to. -->
-        <Button x:Name="RailBackButton" DockPanel.Dock="Top" Classes="rail" ToolTip.Tip="Back (Esc)" Margin="0,0,0,8"
-                Command="{Binding $parent[Window].((nav:RootViewModel)DataContext).GoBackCommand}"
-                IsVisible="{Binding $parent[Window].((nav:RootViewModel)DataContext).CanGoBack, FallbackValue=False}">
-          <Grid Width="72" Height="48">
-            <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconBack}" />
+        <!-- Opens and closes the rail; in a window too narrow for an open one it is off, and its tooltip says why. -->
+        <Button x:Name="RailToggle" DockPanel.Dock="Top" Classes="rail" Margin="0,0,0,4" Command="{Binding RailState.ToggleCommand}"
+                ToolTip.Tip="{Binding RailState.ToggleTip}" ToolTip.ShowOnDisabled="True">
+          <Grid ColumnDefinitions="72,*" Height="48">
+            <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconMenu}" />
           </Grid>
         </Button>
-        <!-- The pages fill the rest; on a short window they scroll rather than push the bottom section off. -->
-        <ScrollViewer VerticalScrollBarVisibility="Hidden">
-          <ItemsControl ItemsSource="{Binding Rail}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
+        <!-- Fixed above the libraries; in a short window the view moves it to the top of the scrolling list. -->
+        <StackPanel x:Name="RailTop" DockPanel.Dock="Top">
+          <ContentControl Content="{Binding Home}" Margin="0,0,0,4" />
+          <ContentControl Content="{Binding Search}" />
+          <Border Classes="railDivider" IsVisible="{Binding Libraries.Count}" />
+        </StackPanel>
+        <!-- The libraries fill the rest; with many of them, or on a short window, they scroll. -->
+        <ScrollViewer x:Name="RailScroller" VerticalScrollBarVisibility="Hidden">
+          <StackPanel x:Name="RailList">
+            <ItemsControl ItemsSource="{Binding Libraries}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <Border Classes="railDivider" IsVisible="{Binding Collections.Count}" />
+            <ItemsControl ItemsSource="{Binding Collections}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </StackPanel>
         </ScrollViewer>
       </DockPanel>
     </Border>
 
-    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+    <Grid Grid.Column="1" RowDefinitions="Auto,*" KeyboardNavigation.TabNavigation="Local">
       <!-- The update banner: its own row above the page, so it pushes the page (not the rail) down instead of covering
            its top; the row takes no room while it is hidden. -->
       <ContentControl x:Name="ShellUpdateHost" Grid.Row="0" HorizontalAlignment="Center" Margin="16,12,16,12"
@@ -155,7 +188,15 @@
           <DataTemplate x:DataType="upd:UpdateBannerViewModel"><upd:UpdateBanner /></DataTemplate>
         </ContentControl.DataTemplates>
       </ContentControl>
-      <ContentControl x:Name="PageHost" Grid.Row="1" Content="{Binding Pages.Current}" />
+      <ContentControl x:Name="PageHost" Grid.Row="1" Classes.hasBack="{Binding CanGoBack}" Content="{Binding Pages.Current}" />
+      <!-- Back, whenever there's somewhere to go back to: over the page's top left corner. It doesn't scroll with the page.
+           Drawn over the page, but before it in the Tab order. -->
+      <Button x:Name="PageBackButton" Grid.Row="1" Classes="pageBack" TabIndex="0" ToolTip.Tip="Back (Esc)"
+              HorizontalAlignment="Left" VerticalAlignment="Top"
+              Command="{Binding $parent[Window].((nav:RootViewModel)DataContext).GoBackCommand}"
+              IsVisible="{Binding $parent[Window].((nav:RootViewModel)DataContext).CanGoBack, FallbackValue=False}">
+        <Path Classes="icon" Width="24" Height="24" Data="{StaticResource IconBack}" />
+      </Button>
       <!-- A thin line along the top while the page loads, so a slow server doesn't look like a hang. -->
       <ProgressBar x:Name="PageLoading" Grid.Row="1" Classes="thin" IsIndeterminate="True" VerticalAlignment="Top"
                    IsHitTestVisible="False" IsVisible="{Binding Pages.Current.IsLoading, FallbackValue=False}" />
