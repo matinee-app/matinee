@@ -167,6 +167,7 @@ update their hashes: Inno Setup (`INNO_URL` and `INNO_SHA256` in `release-please
 | `build/libmpv` | The libmpv capability baseline that a newer libmpv is checked against. |
 | `Directory.Packages.props` | Every NuGet package version (projects reference packages without one). CI's NuGet cache is keyed on it. |
 | `tests/` | xUnit (v3) tests for each project; `tests/Shared` holds helpers every test project compiles in (`[WindowsFact]`, `Wait.Until`). |
+| `docs/guide.md` | The user guide: every feature, shortcut and gamepad button. Update it when one changes; the README only has the highlights. |
 | `docs/superpowers/` | Designs, implementation plans, spike verdicts and notes (the spikes' code is in git history). |
 
 The original design is in [docs/superpowers/specs/2026-11-17-matinee-design.md](docs/superpowers/specs/2026-11-17-matinee-design.md).
