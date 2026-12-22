@@ -1,7 +1,5 @@
-using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Matinee.App.Navigation;
 using Matinee.Core.Account;
 using Matinee.Jellyfin.Tests;
@@ -386,30 +384,6 @@ public sealed class StartupTests : IDisposable
 
         Assert.Equal("Something went wrong.", services.Root.Notice);
         Assert.Contains("[unhandled] System.InvalidOperationException: boom", File.ReadAllText(services.Log.FilePath));
-    }
-
-    [AvaloniaFact]
-    public async Task RailBackButtonAppearsOnPushedPages()
-    {
-        SeedLegacyAccount(_dir.Path);
-        var services = Create(new InMemorySecretStore("tok-abc"), new StubHttpHandler());
-        var window = new MainWindow { DataContext = services.Root };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        // The system draws the title bar: no extended client area, the window title is the caption.
-        Assert.False(window.ExtendClientAreaToDecorationsHint);
-        Assert.Equal("Matinee", window.Title);
-        var back = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RailBackButton");
-        Assert.False(back.IsVisible);
-
-        var shell = Assert.IsType<Features.Shell.ShellViewModel>(services.Root.Current);
-        shell.Open(new Core.MediaItem("m1", "Film", Core.MediaItemKind.Movie, null, null, null, null, null, null, false));
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(back.IsVisible);
-
-        back.Command!.Execute(null);
-        Dispatcher.UIThread.RunJobs();
-        Assert.False(back.IsVisible);
     }
 
     [AvaloniaFact]

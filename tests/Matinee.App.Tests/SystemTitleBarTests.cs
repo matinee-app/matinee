@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
@@ -9,7 +10,7 @@ using Matinee.App.Navigation;
 
 namespace Matinee.App.Tests;
 
-/// <summary>The system draws the title bar: the window title says what's playing, back is in the rail and the player.</summary>
+/// <summary>The system draws the title bar: the window title says what's playing, back is over the page and in the player.</summary>
 public sealed class SystemTitleBarTests
 {
     private static (PlayerFixture Fixture, MainWindow Window) Open()
@@ -43,22 +44,25 @@ public sealed class SystemTitleBarTests
     }
 
     [AvaloniaFact]
-    public async Task RailBackButtonGoesBack()
+    public async Task PageBackButtonShowsOnPushedPagesAndMovesNothingInTheRail()
     {
         var (f, window) = Open();
         using (f)
         {
             await f.OpenDetailsAsync();
             Dispatcher.UIThread.RunJobs();
-
-            var back = Named<Button>(window, "RailBackButton");
+            var back = Named<Button>(window, "PageBackButton");
+            var toggle = Named<Button>(window, "RailToggle");
+            var home = window.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is Features.Shell.RailItem { Label: "Home" });
+            var rail = (toggle.TranslatePoint(default, window), home.TranslatePoint(default, window));
             Assert.True(back.IsVisible);
-            Assert.False(Named<Button>(window, "WindowBackButton").IsVisible); // the shell has the rail's
+            Assert.False(Named<Button>(window, "WindowBackButton").IsVisible); // the shell has its own
             back.Command!.Execute(back.CommandParameter);
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(f.Root.CanGoBack);
             Assert.False(back.IsVisible);
+            Assert.Equal(rail, (toggle.TranslatePoint(default, window), home.TranslatePoint(default, window)));
         }
     }
 

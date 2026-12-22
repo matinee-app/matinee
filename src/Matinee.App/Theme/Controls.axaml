@@ -238,6 +238,23 @@
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
   </Style>
 
+  <!-- Back over a page: a small round button on a dark, half see-through circle, so it shows on any backdrop. -->
+  <Style Selector="Button.pageBack">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Background" Value="#99000000" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.pageBack Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.pageBack:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#E6000000" />
+  </Style>
+
   <!-- Menu item: a full-width row in a flyout (the server list) that highlights under the pointer. -->
   <Style Selector="Button.menuItem">
     <Setter Property="Background" Value="Transparent" />

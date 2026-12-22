@@ -189,7 +189,7 @@ public sealed partial class RootViewModel(
     public partial bool CanGoBack { get; private set; }
 
     /// <summary>The window's own back button, for the screens without the rail (login, "Who's watching?"); the shell has
-    /// the rail's back button and the player its top bar's.</summary>
+    /// its own over the page and the player its top bar's.</summary>
     public bool ShowsWindowBackButton => CanGoBack && Player is null && Screen != RootScreen.Shell;
 
     public bool TryGoBack()
