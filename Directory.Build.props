@@ -45,6 +45,6 @@
   <PropertyGroup Condition="$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').StartsWith('src'))">
     <IsAotCompatible>true</IsAotCompatible>
     <Product>Matinee</Product>
-    <Version>0.24.0</Version> <!-- x-release-please-version -->
+    <Version>0.25.0</Version> <!-- x-release-please-version -->
   </PropertyGroup>
 </Project>
