@@ -1,7 +1,15 @@
 namespace Matinee.Core.UserData;
 
 /// <summary>A watched or favorite change for one item. Null means that flag didn't change.</summary>
-public sealed record UserDataChange(string ItemId, bool? Played, bool? IsFavorite);
+public sealed record UserDataChange(string ItemId, bool? Played, bool? IsFavorite)
+{
+    /// <summary><paramref name="items"/> as they are after this change. A season or show marked watched marks every
+    /// episode in it (the server does the same), and a show its seasons; a favorite is the item's own.</summary>
+    public IReadOnlyList<MediaItem> ApplyTo(IReadOnlyList<MediaItem> items) => [.. items.Select(item =>
+        item.Id == ItemId ? item with { Played = Played ?? item.Played, IsFavorite = IsFavorite ?? item.IsFavorite }
+        : Played is { } played && (item.SeasonId == ItemId || item.SeriesId == ItemId) ? item with { Played = played }
+        : item)];
+}
 
 /// <summary>
 /// Marks items watched or favorite and tells every open page. The change is announced before the server replies, so the
@@ -10,15 +18,27 @@ public sealed record UserDataChange(string ItemId, bool? Played, bool? IsFavorit
 /// </summary>
 public sealed class UserDataHub(IMediaServer server)
 {
-    private long _version;
+    private long _version, _invalidations;
 
     public event Action<UserDataChange>? Changed;
 
-    /// <summary>Counts every announced change, reverts included, so a page can tell it went stale.</summary>
+    /// <summary>Counts every announced change, reverts included, and every <see cref="Invalidate"/>, so a page can tell
+    /// it went stale.</summary>
     public long Version => Interlocked.Read(ref _version);
 
+    /// <summary>Counts only the calls of <see cref="Invalidate"/>, for what follows the announced changes itself.</summary>
+    public long Invalidations => Interlocked.Read(ref _invalidations);
+
+    /// <summary>The watched state on the server may have changed without an announcement (something was played): what
+    /// pages loaded before is stale.</summary>
+    public void Invalidate()
+    {
+        Interlocked.Increment(ref _invalidations);
+        Interlocked.Increment(ref _version);
+    }
+
     public Task SetPlayedAsync(MediaItem item, bool played) => ApplyAsync(
-        new UserDataChange(item.Id, played, null), new UserDataChange(item.Id, item.Played, null),
+        item, new UserDataChange(item.Id, played, null), new UserDataChange(item.Id, item.Played, null),
         () => server.SetPlayedAsync(item.Id, played, CancellationToken.None));
 
     /// <summary>Marks several items ("Mark watched up to here"): all are announced at once, then the server is called
@@ -42,10 +62,10 @@ public sealed class UserDataHub(IMediaServer server)
     }
 
     public Task SetFavoriteAsync(MediaItem item, bool favorite) => ApplyAsync(
-        new UserDataChange(item.Id, null, favorite), new UserDataChange(item.Id, null, item.IsFavorite),
+        item, new UserDataChange(item.Id, null, favorite), new UserDataChange(item.Id, null, item.IsFavorite),
         () => server.SetFavoriteAsync(item.Id, favorite, CancellationToken.None));
 
-    private async Task ApplyAsync(UserDataChange change, UserDataChange revert, Func<Task> call)
+    private async Task ApplyAsync(MediaItem item, UserDataChange change, UserDataChange revert, Func<Task> call)
     {
         Announce(change);
         try
@@ -55,6 +75,8 @@ public sealed class UserDataHub(IMediaServer server)
         catch
         {
             Announce(revert);
+            // Putting back one flag can't tell which of its episodes were watched before.
+            if (change.Played is not null && item.Kind is MediaItemKind.Season or MediaItemKind.Series) Invalidate();
             throw;
         }
     }

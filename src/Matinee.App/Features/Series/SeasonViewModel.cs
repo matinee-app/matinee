@@ -33,20 +33,14 @@ public sealed partial class SeasonViewModel(
     protected override void OnUserDataChanged(Core.UserData.UserDataChange change)
     {
         UserState.Apply(change);
+        if (_loadedEpisodes is not null) _loadedEpisodes = change.ApplyTo(_loadedEpisodes);
+        if (_loadedSeasons is not null) _loadedSeasons = change.ApplyTo(_loadedSeasons);
         if (change.Played is not { } played) return;
-        _playedNow[change.ItemId] = played;
         if (change.ItemId == Season.Id)
-            foreach (var card in Episodes)
-            {
-                card.Apply(new Core.UserData.UserDataChange(card.Item.Id, played, null));
-                _playedNow[card.Item.Id] = played;
-            }
+            foreach (var card in Episodes) card.Apply(new Core.UserData.UserDataChange(card.Item.Id, played, null));
         else if (Episodes.All(c => c.Item.Id != change.ItemId)) return;
         NextToWatch = Episodes.FirstOrDefault(c => !c.Played)?.Item;
     }
-
-    /// <summary>Watched changes since the episodes were loaded, by item (episodes of other seasons have no card).</summary>
-    private readonly Dictionary<string, bool> _playedNow = [];
 
     /// <summary>"Mark watched up to here": this episode and every one before it in aired order, earlier seasons
     /// included (specials not placed in a season are left out, as autoplay does). In the Specials season it's the
@@ -60,7 +54,6 @@ public sealed partial class SeasonViewModel(
         var index = order.FindIndex(e => e.Id == episode.Id);
         if (index < 0) return Task.CompletedTask;
         var unwatched = order.Take(index + 1)
-            .Select(e => _playedNow.TryGetValue(e.Id, out var played) ? e with { Played = played } : e)
             .Where(e => !e.Played).ToList();
         return unwatched.Count == 0 ? Task.CompletedTask : UserDataCommands.SetPlayedAsync(Context, unwatched, true);
     }
@@ -115,8 +108,10 @@ public sealed partial class SeasonViewModel(
 
     protected override IEnumerable<MediaCardViewModel> Cards => Episodes.Concat(SiblingSeasons);
 
+    // What the last load brought, kept up with every watched and favorite change since (also in the other seasons).
     private IReadOnlyList<MediaItem>? _loadedEpisodes;
     private IReadOnlyList<MediaItem>? _loadedSeasons;
+    private long _loadedAt; // UserData.Invalidations when they were asked for
     private int _generation;
 
     /// <summary>The season list's source: the one this page was given, else the show's seasons from the server.</summary>
@@ -125,14 +120,14 @@ public sealed partial class SeasonViewModel(
 
     /// <summary>What this page already loaded, handed to a season page opened from its row so the hop fetches nothing.
     /// Used once: a later reload of that page (after playback) goes back to the real source. Nothing loaded yet (or the
-    /// load failed) falls back to the source.</summary>
-    private static Func<CancellationToken, Task<IReadOnlyList<MediaItem>>> OnceFrom(
+    /// load failed), or something played since, falls back to the source.</summary>
+    private Func<CancellationToken, Task<IReadOnlyList<MediaItem>>> OnceFrom(
         Func<IReadOnlyList<MediaItem>?> loaded, Func<CancellationToken, Task<IReadOnlyList<MediaItem>>> source)
     {
         var used = false;
         return ct =>
         {
-            if (!used && loaded() is { } list)
+            if (!used && _loadedAt == Context.UserData.Invalidations && loaded() is { } list)
             {
                 used = true;
                 return Task.FromResult(list);
@@ -170,13 +165,22 @@ public sealed partial class SeasonViewModel(
     [ObservableProperty]
     public partial bool HasNoEpisodes { get; private set; }
 
+    /// <summary>Back from a page over this one: marks made there are already shown, but after playback or a refresh the
+    /// episodes have to come from the server again.</summary>
+    protected internal override void OnRevealed()
+    {
+        if (_loadedEpisodes is not null && _loadedAt != Context.UserData.Invalidations) RetryCommand.Execute(null);
+    }
+
     protected override async Task LoadAsync(CancellationToken ct)
     {
+        var loadedAt = Context.UserData.Invalidations;
         var generation = ++_generation;
         var allEpisodes = await seriesEpisodes(ct);
         if (generation != _generation) return; // a newer load has taken over
         _loadedEpisodes = allEpisodes;
-        _playedNow.Clear(); // the server's list is fresh
+        _loadedSeasons = null; // from the load before
+        _loadedAt = loadedAt;
         var episodes = AiredOrder.Season(allEpisodes, Season.SeasonNumber);
 
         Episodes.Clear();
@@ -219,6 +223,7 @@ public sealed partial class SeasonViewModel(
             HasSiblingSeasons = SiblingSeasons.Count >= 2;
             var current = seasons.ToList().FindIndex(x => x.Id == Season.Id);
             CurrentSeasonIndex = current >= 0 ? current : null;
+            if (current >= 0) UserState.Reset(seasons[current]);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

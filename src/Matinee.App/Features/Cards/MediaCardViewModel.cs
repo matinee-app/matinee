@@ -102,7 +102,7 @@ public sealed partial class MediaCardViewModel : ObservableObject
     private MediaItem Shown => Item with { Played = Played, IsFavorite = IsFavorite };
 
     [RelayCommand]
-    private void Open() => _actions.Open(Item);
+    private void Open() => _actions.Open(Shown);
 
     [RelayCommand]
     private Task PlayAsync() => _actions.PlayAsync(Item);
