@@ -24,17 +24,19 @@ public sealed class PageFocus
 
     private readonly FocusNavigator _navigator;
     private readonly ContentControl _pageHost;
-    private readonly Func<bool> _focusOutside;
+    private readonly Func<bool> _focusOutside, _returnOutside;
     private readonly ConditionalWeakTable<PageViewModel, Place> _places = [];
 
     private PageViewModel? _page;
     private Want _want;
     private bool _keyboard, _settling;
+    private bool _wasInPage; // where the focus was last: on the page or beside it
 
     /// <param name="focusOutside">Focuses something beside the page, for a page with nothing to focus.</param>
-    public PageFocus(FocusNavigator navigator, ContentControl pageHost, Func<bool> focusOutside)
+    /// <param name="returnOutside">Focuses again what had the focus beside the page, once it is gone from there.</param>
+    public PageFocus(FocusNavigator navigator, ContentControl pageHost, Func<bool> focusOutside, Func<bool> returnOutside)
     {
-        (_navigator, _pageHost, _focusOutside) = (navigator, pageHost, focusOutside);
+        (_navigator, _pageHost, _focusOutside, _returnOutside) = (navigator, pageHost, focusOutside, returnOutside);
         pageHost.AddHandler(InputElement.GotFocusEvent, (_, e) => Remember(e.Source as Control), RoutingStrategies.Bubble, true);
         pageHost.LayoutUpdated += (_, _) => Settle();
     }
@@ -54,6 +56,11 @@ public sealed class PageFocus
     private Control? View => _pageHost.Presenter?.Child is { } view && view.DataContext == _page ? view : null;
 
     private bool IsInPage(Control? control) => control is not null && View is { } view && (control == view || view.IsVisualAncestorOf(control));
+
+    public bool IsKeyboard => _keyboard;
+
+    /// <summary>The focus is beside the page now (in the rail).</summary>
+    public void LeftPage() => _wasInPage = false;
 
     /// <summary>What the user last used. A click also ends any wait: the focus must not jump afterwards.</summary>
     public void InputWas(bool keyboard)
@@ -92,9 +99,13 @@ public sealed class PageFocus
         return true;
     }
 
+    /// <summary>From the rail to where the user was on the page; once it has loaded, when it hasn't yet.</summary>
+    public void GoToPage() => Reveal(NavAction.Right);
+
     private void Remember(Control? focused)
     {
         if (focused is null || _page is null || !IsInPage(focused)) return;
+        _wasInPage = true;
         var stops = PageStops();
         var order = stops.FindIndex(s => s.Element == focused || s.Element.IsVisualAncestorOf(focused));
         if (order < 0) return;
@@ -110,7 +121,7 @@ public sealed class PageFocus
         if (_want == Want.Nothing)
         {
             // What had the focus went away: hidden, removed, or replaced by a reload.
-            if (!_keyboard || _navigator.Focused is not null || !_places.TryGetValue(_page, out _)) return;
+            if (!_keyboard || _navigator.Focused is not null || (!_wasInPage && _returnOutside()) || !_places.TryGetValue(_page, out _)) return;
             _want = Want.Return;
         }
         _settling = true; // scrolling to an item lays out, and that comes here again

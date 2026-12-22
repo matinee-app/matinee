@@ -31,7 +31,12 @@ public partial class ShellView : UserControl
     {
         InitializeComponent();
         Keyboard = new FocusNavigator(this, RailPanel, PageHost);
-        PageFocus = new PageFocus(Keyboard, PageHost, FocusBesidePage);
+        PageFocus = new PageFocus(Keyboard, PageHost, FocusBesidePage, ReturnToRail);
+        Keyboard.LeavingLeft += () => FocusRail();
+        Keyboard.LeavingRail += PageFocus.GoToPage;
+        RailPanel.AddHandler(GotFocusEvent, OnRailFocused, RoutingStrategies.Bubble, handledEventsToo: true);
+        RailPanel.AddHandler(LostFocusEvent, (_, _) => CloseRailTip(), RoutingStrategies.Bubble, handledEventsToo: true);
+        RailPanel.AddHandler(Button.ClickEvent, OnRailClick);
         RailScroller.ScrollChanged += (_, _) => FadeRailEdges();
     }
 
@@ -46,8 +51,62 @@ public partial class ShellView : UserControl
         return Keyboard.Handle(action, isRepeat);
     }
 
-    private bool FocusBesidePage() => FocusNavigator.Focus(PageBackButton)
-        || (Keyboard.Stops().Find(s => s.IsRail) is { } rail && Keyboard.Enter(rail, null, NavAction.Left));
+    private bool FocusBesidePage() => FocusNavigator.Focus(PageBackButton) || FocusRail();
+
+    // ---- The rail with the keyboard ----
+
+    private Control? _railFocus; // what had the focus in the rail last
+    private object? _railItem;
+    private Control? _railTip;
+
+    /// <summary>Goes to the open page's entry.</summary>
+    private bool FocusRail() => Keyboard.Stops().Find(s => s.IsRail) is { } rail && Keyboard.Enter(rail, null, NavAction.Left);
+
+    /// <summary>Esc with no page to go back to: to the rail, and from there to the page.</summary>
+    public bool SwitchBetweenRailAndPage()
+    {
+        if (IsInRail(Keyboard.Focused)) PageFocus.GoToPage();
+        else if (!FocusRail()) return false;
+        return true;
+    }
+
+    public bool IsInRail(Control? control) => control is not null && RailPanel.IsVisualAncestorOf(control);
+
+    /// <summary>The focus went away with its entry: a refresh may have moved it, or the server has it no longer.</summary>
+    private bool ReturnToRail()
+    {
+        if (_railFocus is null) return false;
+        if (_railFocus.IsAttachedToVisualTree() && FocusNavigator.Focus(_railFocus)) return true;
+        return (RailPanel.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => _railItem is not null && b.DataContext == _railItem) is { } entry
+            && FocusNavigator.Focus(entry)) || FocusRail();
+    }
+
+    private void OnRailFocused(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.Source is not Control control) return;
+        PageFocus.LeftPage();
+        (_railFocus, _railItem) = (control, control.DataContext as RailItem);
+        // The closed rail shows icons only, and a tooltip waits for the mouse.
+        if (e.NavigationMethod is not (NavigationMethod.Directional or NavigationMethod.Tab)
+            || DataContext is not ShellViewModel { RailState.ShowsNames: false }) return;
+        _railTip = control;
+        ToolTip.SetPlacement(control, PlacementMode.Right); // not at the mouse
+        ToolTip.SetIsOpen(control, true);
+    }
+
+    private void CloseRailTip()
+    {
+        if (_railTip is not { } control) return;
+        _railTip = null;
+        ToolTip.SetIsOpen(control, false);
+        control.ClearValue(ToolTip.PlacementProperty);
+    }
+
+    /// <summary>Enter on the entry of the page that is open already: no page change will move the focus.</summary>
+    private void OnRailClick(object? sender, RoutedEventArgs e)
+    {
+        if (PageFocus.IsKeyboard && e.Source is Button { DataContext: RailItem { IsSelected: true } } && _pages is { CanGoBack: false }) PageFocus.GoToPage();
+    }
 
     private Navigator? _pages;
 

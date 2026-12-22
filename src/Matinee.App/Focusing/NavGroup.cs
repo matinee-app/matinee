@@ -33,7 +33,8 @@ public static class NavGroup
     public static readonly AttachedProperty<bool> IsPageProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("IsPage", typeof(NavGroup));
 
-    /// <summary>Where the focus is when the page opens. Of several, the first that shows and can be used.</summary>
+    /// <summary>Where the focus is when the page opens; of several, the first that shows and can be used. In a list, where
+    /// entering it always goes: the entry of the open page.</summary>
     public static readonly AttachedProperty<bool> IsStartProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("IsStart", typeof(NavGroup));
 

@@ -14,7 +14,7 @@
     <!-- One rail button: a 24-DIP icon in the slim rail's 72, the name beside it when the rail is open (in the tooltip
          when it isn't), accent bar when selected. -->
     <DataTemplate x:DataType="vm:RailItem">
-      <Button Classes="rail" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Label}"
+      <Button Classes="rail" Classes.selected="{Binding IsSelected}" focus:NavGroup.IsStart="{Binding IsSelected}" ToolTip.Tip="{Binding Label}"
               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).SelectCommand}"
               CommandParameter="{Binding}" ContextRequested="OnRailMenuRequested"
               ToolTip.ToolTipOpening="OnRailTipOpening">
@@ -74,12 +74,12 @@
           </Grid>
           <Button.Flyout>
             <Flyout Placement="RightEdgeAlignedBottom">
-              <StackPanel Spacing="4" MinWidth="220" Button.Click="OnServerFlyoutClick">
+              <StackPanel Spacing="4" MinWidth="220" Button.Click="OnServerFlyoutClick" focus:MenuFocus.IsMenu="True">
                 <TextBlock Classes="caption" Margin="8,2,8,4" Text="Servers" />
                 <ItemsControl ItemsSource="{Binding Rows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:AccountEntry">
-                      <Button Classes="menuItem" HorizontalContentAlignment="Stretch"
+                      <Button Classes="menuItem" HorizontalContentAlignment="Stretch" focus:NavGroup.IsStart="{Binding IsCurrent}"
                               Command="{Binding $parent[ItemsControl].((vm:AccountSwitcherViewModel)DataContext).PickCommand}"
                               CommandParameter="{Binding}">
                         <Grid ColumnDefinitions="*,Auto">
@@ -117,12 +117,12 @@
           </Grid>
           <Button.Flyout>
             <Flyout Placement="RightEdgeAlignedBottom">
-              <StackPanel Spacing="4" MinWidth="220" Button.Click="OnProfileFlyoutClick">
+              <StackPanel Spacing="4" MinWidth="220" Button.Click="OnProfileFlyoutClick" focus:MenuFocus.IsMenu="True">
                 <TextBlock Classes="caption" Margin="8,2,8,4" Text="Who's watching?" />
                 <ItemsControl ItemsSource="{Binding Rows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="prof:ProfileTileViewModel">
-                      <Button Classes="menuItem" HorizontalContentAlignment="Stretch"
+                      <Button Classes="menuItem" HorizontalContentAlignment="Stretch" focus:NavGroup.IsStart="{Binding IsCurrent}"
                               Command="{Binding $parent[ItemsControl].((vm:ProfileSwitcherViewModel)DataContext).PickCommand}"
                               CommandParameter="{Binding}">
                         <Grid ColumnDefinitions="Auto,*,Auto">

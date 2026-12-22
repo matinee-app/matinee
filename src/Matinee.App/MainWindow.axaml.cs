@@ -122,10 +122,11 @@ public partial class MainWindow : Window
 
     // Avalonia doesn't say which presses are repeats of a held key.
     private readonly HashSet<Key> _heldKeys = [];
+    private bool _isRepeat; // the press being handled
 
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
-        var isRepeat = !_heldKeys.Add(e.Key);
+        _isRepeat = !_heldKeys.Add(e.Key);
         if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin))
             Shell?.PageFocus.InputWas(keyboard: true);
         if (Root?.Dialog is { } dialog)
@@ -144,14 +145,14 @@ public partial class MainWindow : Window
             if (player.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
             return;
         }
-        if (RunShortcut(e, beatsTextEditing: true) || Navigate(e, isRepeat)) e.Handled = true;
+        if (RunShortcut(e, beatsTextEditing: true) || Navigate(e)) e.Handled = true;
     }
 
     /// <summary>Tab and the arrows move the focus. On the way down, before the controls: a scroll viewer would scroll with the
     /// arrow, and take the focused card out of the list with it.</summary>
-    private bool Navigate(KeyEventArgs e, bool isRepeat) =>
+    private bool Navigate(KeyEventArgs e) =>
         Root?.Shortcuts.IsRecording == false && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } action
-        && Shell?.HandleKey(action, isRepeat) == true;
+        && Shell?.HandleKey(action, _isRepeat) == true;
 
     private ShellView? Shell => ShellHost.Presenter?.Child as ShellView;
 
@@ -168,7 +169,14 @@ public partial class MainWindow : Window
     private void OnKeyDownBubble(object? sender, KeyEventArgs e)
     {
         if (e.Handled || Root is not { Player: null, Dialog: null } root) return;
-        if (RunShortcut(e, beatsTextEditing: false) || (e.Key == Key.Escape && !root.Shortcuts.IsRecording && root.TryGoBack())) e.Handled = true;
+        if (RunShortcut(e, beatsTextEditing: false) || (e.Key == Key.Escape && !root.Shortcuts.IsRecording && Escape(root))) e.Handled = true;
+    }
+
+    /// <summary>Back; where there is nothing to go back to, between the page and the rail. Held, only back.</summary>
+    private bool Escape(RootViewModel root)
+    {
+        if (Shell is { } shell && shell.IsInRail(shell.Keyboard.Focused)) return _isRepeat || shell.SwitchBetweenRailAndPage();
+        return root.TryGoBack() || (!_isRepeat && Shell?.SwitchBetweenRailAndPage() == true);
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)

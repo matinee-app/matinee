@@ -1,0 +1,46 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+
+namespace Matinee.App.Focusing;
+
+/// <summary>A flyout that is a menu of buttons: it opens on the current choice (<see cref="NavGroup.IsStartProperty"/>), and
+/// the arrows and Tab go up and down. Set on what is in the flyout.</summary>
+public static class MenuFocus
+{
+    public static readonly AttachedProperty<bool> IsMenuProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("IsMenu", typeof(MenuFocus));
+
+    static MenuFocus() => IsMenuProperty.Changed.AddClassHandler<Control>((menu, e) =>
+    {
+        if (e.NewValue is true) Attach(menu);
+    });
+
+    public static bool GetIsMenu(Control control) => control.GetValue(IsMenuProperty);
+    public static void SetIsMenu(Control control, bool value) => control.SetValue(IsMenuProperty, value);
+
+    private static void Attach(Control menu)
+    {
+        NavGroup.SetKind(menu, NavGroupKind.List);
+        var navigator = new FocusNavigator(menu);
+        var opening = false;
+        menu.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            if (NavKeys.ActionOf(e.Key, e.KeyModifiers) is not { } action) return;
+            action = action switch { NavAction.NextGroup => NavAction.Down, NavAction.PreviousGroup => NavAction.Up, _ => action };
+            if (navigator.Handle(action, isRepeat: false)) e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+
+        // Opened by the keyboard, Avalonia focuses the first button, to be seen: the current one is the place to start.
+        menu.AddHandler(InputElement.GotFocusEvent, (_, e) =>
+        {
+            if (!opening || e.Source is not Control { IsFocused: true } first) return;
+            opening = false;
+            if (menu.GetVisualDescendants().OfType<Control>().FirstOrDefault(NavGroup.GetIsStart) is { } current && current != first)
+                current.Focus(e.NavigationMethod);
+        });
+        menu.AttachedToVisualTree += (_, _) => opening = true;
+    }
+}

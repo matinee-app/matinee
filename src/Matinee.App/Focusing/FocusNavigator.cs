@@ -42,6 +42,9 @@ public sealed class FocusNavigator
     /// <summary>A fresh press of Left with nothing further left on the page.</summary>
     public event Action? LeavingLeft;
 
+    /// <summary>Right in the rail.</summary>
+    public event Action? LeavingRail;
+
     private bool PageTakesPart => _pageHost is null || (_pageHost.Presenter?.Child is { } page && NavGroup.GetIsPage(page));
 
     internal Control? Focused => TopLevel.GetTopLevel(_root)?.FocusManager?.GetFocusedElement() as Control;
@@ -79,6 +82,7 @@ public sealed class FocusNavigator
             NavAction.PageDown => NavAction.Down,
             _ => action,
         };
+        if (stop.IsRail && direction == NavAction.Right) LeavingRail?.Invoke();
         if (direction is NavAction.First or NavAction.Last || stop.IsRail) return true;
         if (Leave(stops, stop, place, direction)) return true;
         if (direction == NavAction.Left && !isRepeat) LeavingLeft?.Invoke();
@@ -199,15 +203,16 @@ public sealed class FocusNavigator
     /// <summary>What can have the focus in a group whose controls all exist.</summary>
     private static List<Control> Members(Control group)
     {
+        // A column goes by what is above what, not by the tree: a docked bottom comes first there. Level by level, so what
+        // is scrolled out of sight keeps its place too.
+        var byPlace = NavGroup.GetKind(group) == NavGroupKind.List;
         var members = new List<Control>();
         Collect(group);
-        return NavGroup.GetKind(group) == NavGroupKind.List
-            ? [.. members.OrderBy(m => m.TranslatePoint(default, group)?.Y ?? 0)]
-            : members;
+        return members;
 
         void Collect(Visual visual)
         {
-            foreach (var child in visual.GetVisualChildren())
+            foreach (var child in byPlace ? visual.GetVisualChildren().OrderBy(c => c.Bounds.Y) : visual.GetVisualChildren())
             {
                 if (!child.IsVisible || child is Control { IsEnabled: false } or ScrollBar) continue;
                 if (child is Control control && TakesFocus(control)) members.Add(control);
@@ -297,6 +302,7 @@ public sealed class FocusNavigator
 
             case NavGroupKind.List or NavGroupKind.Cluster:
                 var members = Members(stop.Element);
+                if (members.Find(NavGroup.GetIsStart) is { } start) return Focus(start);
                 if (NavGroup.GetLastMember(stop.Element) is { } weak && weak.TryGetTarget(out var member) && members.Contains(member))
                     return Focus(member);
                 return members.Count > 0 && Focus(members[Near([.. members.Select(BoundsOf)])]);
