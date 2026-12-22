@@ -76,7 +76,7 @@ public sealed class SystemTitleBarTests
     [InlineData(Core.MediaItemKind.Season)]
     [InlineData(Core.MediaItemKind.Collection)]
     [InlineData(Core.MediaItemKind.Playlist)]
-    public async Task BackCoversNothingAtTheTopOfAPage(Core.MediaItemKind kind)
+    public async Task BackLinesUpWithThePageAndCoversNothing(Core.MediaItemKind kind)
     {
         var (f, window) = Open();
         using (f)
@@ -87,9 +87,15 @@ public sealed class SystemTitleBarTests
 
             var back = BoundsIn(Named<Button>(window, "PageBackButton"));
             var page = Named<ContentControl>(window, "PageHost").GetVisualDescendants();
-            var shown = page.Where(v => v is TextBlock { Text: not (null or "") } or Button && v.IsEffectivelyVisible).ToList();
+            var shown = page.Where(v => v is TextBlock { Text: not (null or "") } or Button or ComboBox && v.IsEffectivelyVisible).ToList();
             Assert.Contains(shown, v => v is TextBlock { Text: "Title" });
             Assert.DoesNotContain(shown, v => BoundsIn(v).Intersects(back));
+
+            // Its left edge is that of what stands below it, and the title beside it (a season's has two lines) is centred on it.
+            Assert.Equal(back.X, shown.Select(BoundsIn).Where(b => b.Y >= back.Bottom).Min(b => b.X));
+            var title = shown.Where(v => v is TextBlock && v.GetVisualAncestors().Append(v).OfType<Control>().Any(c => c.Classes.Contains("pageTitle")))
+                .Select(BoundsIn).Aggregate((a, b) => a.Union(b));
+            Assert.Equal(back.Center.Y, title.Center.Y, tolerance: 1);
 
             Rect BoundsIn(Visual v) => new(v.TranslatePoint(default, window)!.Value, v.Bounds.Size);
         }

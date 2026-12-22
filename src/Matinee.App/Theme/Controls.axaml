@@ -277,11 +277,12 @@
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
   </Style>
 
-  <!-- Back over a page: a solid dark square, since pages scroll under it. As far from the left as from the top. -->
+  <!-- Back over a page: a solid dark square, since pages scroll under it. At the page's own margins, so its
+       left edge is that of the content below. -->
   <Style Selector="Button.pageBack">
     <Setter Property="Width" Value="48" />
     <Setter Property="Height" Value="48" />
-    <Setter Property="Margin" Value="24,24,0,0" />
+    <Setter Property="Margin" Value="40,32,0,0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
     <Setter Property="Background" Value="{DynamicResource RailBrush}" />
@@ -294,10 +295,11 @@
   <Style Selector="Button.pageBack:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
   </Style>
-  <!-- The title at the top of a page without a backdrop makes room for Back while it shows: pages start 40 in, and Back
-       ends at 72. -->
+  <!-- The title at the top of a page without a backdrop makes room for Back while it shows, and is as high, to be
+       centred on it. -->
   <Style Selector="ContentControl.hasBack :is(Control).pageTitle">
-    <Setter Property="Margin" Value="48,0,0,0" />
+    <Setter Property="Margin" Value="64,0,0,0" />
+    <Setter Property="MinHeight" Value="48" />
   </Style>
 
   <!-- Menu item: a full-width row in a flyout (the server list) that highlights under the pointer. -->

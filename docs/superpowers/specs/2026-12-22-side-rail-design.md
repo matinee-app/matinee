@@ -81,10 +81,11 @@ direction. A group with nothing to show has no divider.
 
 ### Back
 
-- One 48 px button with the app's usual rounded corners, drawn by the shell over the page area, 24 px from its left and top.
+- One 48 px button with the app's usual rounded corners, drawn by the shell over the page area, at the pages' own
+  margins: 40 px from its left, in line with the content below, and 32 px from its top.
 - It shows only when there is a page to go back to, also while a page loads or shows an error, always in the same place. It
   doesn't scroll: on season and playlist pages the list passes under it.
-- On pages without a backdrop the title starts to the right of it.
+- On pages without a backdrop the title starts to the right of it and is centred on it.
 - It is a solid dark colour, lighter under the pointer, so text that scrolls under it never shows through.
 - The library header moves its sort and filter tools to a second row when they don't fit beside the title.
 - The update banner pushes it down together with the page.
