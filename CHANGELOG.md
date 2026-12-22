@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.1](https://github.com/matinee-app/matinee/compare/v0.27.0...v0.27.1) (2026-12-22)
+
+
+### Bug fixes
+
+* check for updates at Matinee's new address ([#170](https://github.com/matinee-app/matinee/issues/170)) ([d2eb286](https://github.com/matinee-app/matinee/commit/d2eb286ab87cc5d60e1dbd28d1e00febdf485ed3))
+
 ## [0.27.0](https://github.com/mtfarkas/matinee/compare/v0.26.0...v0.27.0) (2026-12-22)
 
 
