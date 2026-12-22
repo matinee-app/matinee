@@ -60,6 +60,60 @@ public sealed class TrackMemoryStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task FileLockedAtTheFirstReadKeepsItsChoicesWhenANewOneIsSaved()
+    {
+        await SaveToFileAsync(("series-1", EngFull), ("series-2", EngFull));
+        var store = new TrackMemoryStore(_dir);
+        using (Lock()) Assert.Null(store.Get("series-1"));
+
+        store.Set("series-2", JpnForced);
+        await store.SaveAsync(CancellationToken.None);
+
+        var reloaded = new TrackMemoryStore(_dir);
+        Assert.Equal(EngFull, reloaded.Get("series-1"));
+        Assert.Equal(JpnForced, reloaded.Get("series-2"));
+    }
+
+    [Fact]
+    public async Task SavingWhileTheFileIsStillLockedFailsAndTheNextSaveKeepsBothOldAndNewChoices()
+    {
+        await SaveToFileAsync(("series-1", EngFull), ("series-2", EngFull));
+        var store = new TrackMemoryStore(_dir);
+        using (Lock())
+        {
+            store.Set("series-2", JpnForced);
+            Assert.False(await store.TrySaveAsync());
+            Assert.Equal(JpnForced, store.Get("series-2"));
+        }
+
+        Assert.True(await store.TrySaveAsync());
+
+        var reloaded = new TrackMemoryStore(_dir);
+        Assert.Equal(EngFull, reloaded.Get("series-1"));
+        Assert.Equal(JpnForced, reloaded.Get("series-2"));
+    }
+
+    [Fact]
+    public async Task SubtitlesTurnedOffWhileTheFileIsLockedKeepTheLanguageInTheFile()
+    {
+        await SaveToFileAsync(("series-1", EngFull));
+        var store = new TrackMemoryStore(_dir);
+        using (Lock()) store.RememberPick("series-1", new AudioTrack(1, "jpn", "Japanese", true), null);
+
+        Assert.Equal(new TrackPreference("jpn", SubtitleMode.Off, "eng"), store.Get("series-1"));
+    }
+
+    private async Task SaveToFileAsync(params (string SeriesId, TrackPreference Preference)[] entries)
+    {
+        var store = new TrackMemoryStore(_dir);
+        foreach (var (seriesId, preference) in entries) store.Set(seriesId, preference);
+        await store.SaveAsync(CancellationToken.None);
+    }
+
+    /// <summary>Holds the file as antivirus or a sync client does: nobody else can read it.</summary>
+    private FileStream Lock() => new(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+    [Fact]
     public async Task SaveLeavesNoTmpFile()
     {
         var store = new TrackMemoryStore(_dir);
