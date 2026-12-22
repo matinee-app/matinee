@@ -244,6 +244,8 @@ public partial class ShellView : UserControl
     private void OnProfileFlyoutClick(object? sender, RoutedEventArgs e) =>
         Dispatcher.UIThread.Post(() => ProfileButton.Flyout?.Hide());
 
+    private void OnCloseAppClick(object? sender, RoutedEventArgs e) => (TopLevel.GetTopLevel(this) as Window)?.Close();
+
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);

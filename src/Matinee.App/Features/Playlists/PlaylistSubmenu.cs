@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Matinee.App.Diagnostics;
 using Matinee.App.Features.Cards;
+using Matinee.App.Focusing;
 
 namespace Matinee.App.Features.Playlists;
 
@@ -34,5 +36,11 @@ public static class PlaylistSubmenu
     {
         await card.LoadPlaylistMenuAsync();
         item.ItemsSource = card.PlaylistMenu.Select(entry => new MenuItem { Header = entry.Label, Command = entry.Command }).ToList();
+        // Opened with a key, the submenu had only the disabled line, and the focus stayed on the item itself.
+        if (!item.IsSubMenuOpen || !item.IsFocused || !MenuFocus.OpenedWithKeys(item)) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (item.IsSubMenuOpen && item.IsFocused) item.ContainerFromIndex(0)?.Focus();
+        }, DispatcherPriority.Loaded); // once they are laid out
     }
 }

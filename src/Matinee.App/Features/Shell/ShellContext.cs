@@ -39,7 +39,8 @@ public sealed record ShellContext(
     Action<string, string, Action>? NotifyAction = null,
     Shortcuts.ShortcutService? Shortcuts = null,
     RailLayoutStore? RailLayout = null,
-    Theming.ThemeService? Theme = null);
+    Theming.ThemeService? Theme = null,
+    Action<bool>? UseGamepad = null);
 
 /// <summary>A page that talks to the server: 401s go through the session guard, and network failures read
 /// "Can't reach {server}." above Retry.</summary>

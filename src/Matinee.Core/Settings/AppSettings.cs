@@ -77,6 +77,9 @@ public sealed record AppSettings
     /// Settings: then setup's "Check for updates automatically" box decides (on without a setup).</summary>
     public bool? AutomaticUpdateChecks { get; init; }
 
+    /// <summary>Use the gamepads connected to this PC.</summary>
+    public bool UseGamepad { get; init; } = true;
+
     /// <summary>The keyboard shortcuts this person changed, by action: each action's keys ("U", "Ctrl+Z"; none for an
     /// empty list). Every other action has its default keys. Core only keeps them: the app says what they mean.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Shortcuts { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
@@ -109,10 +112,11 @@ public sealed record AppSettings
         && MaxResolution == other.MaxResolution
         && PreferSdr == other.PreferSdr
         && AutomaticUpdateChecks == other.AutomaticUpdateChecks
+        && UseGamepad == other.UseGamepad
         && SameShortcuts(this, other);
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, ShowTimeLeft, RailOpen, Theme, Shortcuts.Count));
+        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, (AutomaticUpdateChecks, UseGamepad), MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, ShowTimeLeft, RailOpen, Theme, Shortcuts.Count));
 }
 
 /// <summary>The app's colours: the operating system's choice of light or dark, or a theme of the profile's own. Saved by

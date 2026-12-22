@@ -147,17 +147,35 @@ public sealed class SettingsFocusTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task ADropdownIsOpenedAndPickedFromWithEnter()
+    {
+        await OpenAsync(SettingsCategory.AudioAndSubtitles);
+        _nav.Press(Key.Right);
+        var dropdown = Assert.IsType<ComboBox>(_nav.Focused);
+        var before = dropdown.SelectedIndex;
+
+        foreach (var key in new[] { Key.Enter, Key.Down, Key.Enter })
+        {
+            _nav.Press(key);
+            await _nav.SettleAsync();
+        }
+
+        Assert.Equal((false, before + 1), (dropdown.IsDropDownOpen, dropdown.SelectedIndex));
+        if (Settings.PendingSave is { } save) await save;
+    }
+
+    [AvaloniaFact]
     public async Task SeveralButtonsInARowAreASideStepEach()
     {
         await OpenAsync(SettingsCategory.Shortcuts);
         _nav.Press(Key.Right);
-        var first = Focused;
+        _nav.Press(Key.Down); // past the gamepad's switch, to the end of a row
+        var last = Focused;
+        _nav.Press(Key.Left);
+        Assert.NotEqual(last, Focused);
         _nav.Press(Key.Right);
-        Assert.NotEqual(first, Focused);
-        Assert.Same(((Control)_nav.Focused!).DataContext, _nav.Focused!.DataContext);
-        _nav.Press(Key.Left);
-        Assert.Equal(first, Focused);
-        _nav.Press(Key.Left);
+        Assert.Equal(last, Focused);
+        for (var i = 0; i < 5; i++) _nav.Press(Key.Left); // two keys, each with its remove button
         Assert.Equal("Shortcuts", Focused);
     }
 
@@ -212,8 +230,7 @@ public sealed class SettingsFocusTests : IDisposable
         await OpenAsync(SettingsCategory.Shortcuts);
         var row = Settings.Shortcuts.Sections[0].Rows[0];
         var key = _nav.Window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("key") && b.IsEffectivelyVisible);
-        _nav.Press(Key.Right);
-        Assert.Same(key, _nav.Focused);
+        key.Focus(NavigationMethod.Directional);
         if (keyboard) _nav.Press(Key.Enter);
         else _nav.Click(key);
         await _nav.SettleAsync();

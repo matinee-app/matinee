@@ -15,6 +15,8 @@ third-party components below. Each one's full licence text is in the `licenses` 
 | `libHarfBuzzSharp.dll` | HarfBuzz | MIT ("Old MIT") | `licenses/SkiaSharp-HarfBuzzSharp-THIRD-PARTY-NOTICES.txt` |
 | `MicroCom.Runtime.dll` | MicroCom | MIT | `licenses/MicroCom-MIT.txt` |
 | `Tmds.DBus.Protocol.dll` | Tmds.DBus | MIT | `licenses/Tmds.DBus-MIT.txt` |
+| `SDL3.dll` | SDL | zlib | `licenses/SDL3-LICENSE.txt` |
+| `SDL3-CS.dll` | SDL3-CS | MIT | `licenses/SDL3-CS-MIT.txt` |
 | `msquic.dll` | MsQuic (part of the .NET runtime) | MIT | `licenses/dotnet-THIRD-PARTY-NOTICES.txt` |
 | `System.*.dll`, `Microsoft.*.dll`, `coreclr.dll`, … | .NET runtime | MIT | `licenses/dotnet-LICENSE.txt`, `licenses/dotnet-THIRD-PARTY-NOTICES.txt` |
 
@@ -56,6 +58,15 @@ Copyright 2018 The ANGLE Project Authors. BSD-3-Clause, `licenses/ANGLE.txt`. Sh
 
 (c) .NET Foundation and Contributors. MIT License, `licenses/CommunityToolkit.Mvvm-License.md`, plus
 `licenses/CommunityToolkit.Mvvm-ThirdPartyNotices.txt`.
+
+## SDL
+
+Copyright (C) 1997-2026 Sam Lantinga. zlib License, `licenses/SDL3-LICENSE.txt`. Reads gamepads; built by the SDL3-CS
+project.
+
+## SDL3-CS
+
+Copyright (c) 2024 ppy Pty Ltd. MIT License, `licenses/SDL3-CS-MIT.txt`.
 
 ## SkiaSharp
 

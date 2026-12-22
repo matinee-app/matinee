@@ -22,6 +22,7 @@
         "Avalonia.Desktop",
         "Avalonia.Themes.Fluent",
         "CommunityToolkit.Mvvm",
+        "ppy.SDL3-CS",
         "SkiaSharp",
         "System.Security.Cryptography.ProtectedData",
         "dotnet-sdk"

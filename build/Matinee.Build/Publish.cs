@@ -22,7 +22,7 @@ internal static class Publish
         ("Avalonia*.dll", "Avalonia"), ("av_libglesv2.dll", "ANGLE"), ("CommunityToolkit.Mvvm.dll", "CommunityToolkit.Mvvm"),
         ("SkiaSharp.dll", "SkiaSharp"), ("libSkiaSharp.dll", "Skia"), ("HarfBuzzSharp.dll", "HarfBuzzSharp"),
         ("libHarfBuzzSharp.dll", "HarfBuzz"), ("MicroCom.Runtime.dll", "MicroCom"), ("Tmds.DBus.Protocol.dll", "Tmds.DBus"),
-        ("msquic.dll", "MsQuic"), ("libmpv-2.dll", "libmpv"),
+        ("msquic.dll", "MsQuic"), ("libmpv-2.dll", "libmpv"), ("SDL3.dll", "SDL"), ("SDL3-CS.dll", "SDL3-CS"),
     ];
 
     private static readonly Regex Framework = new(

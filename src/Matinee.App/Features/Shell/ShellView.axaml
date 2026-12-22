@@ -142,6 +142,10 @@
                 <Button Classes="menuItem" HorizontalContentAlignment="Left" Command="{Binding ManageCommand}">
                   <TextBlock Text="Manage profiles…" />
                 </Button>
+                <!-- A gamepad has no other way out. -->
+                <Button x:Name="CloseAppButton" Classes="menuItem" HorizontalContentAlignment="Left" Click="OnCloseAppClick">
+                  <TextBlock Text="Close Matinee" />
+                </Button>
               </StackPanel>
             </Flyout>
           </Button.Flyout>

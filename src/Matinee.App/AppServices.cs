@@ -119,11 +119,14 @@ public sealed class AppServices
         }
     }
 
-    private readonly Platform.IKeepAwake? _keepAwake = OperatingSystem.IsWindows() ? new Platform.Windows.WindowsKeepAwake() : null;
+    public Platform.IKeepAwake? KeepAwake { get; } = OperatingSystem.IsWindows() ? new Platform.Windows.WindowsKeepAwake() : null;
 
     /// <summary>The system's media controls (media flyout, media keys, taskbar buttons), set by the app once the main
     /// window exists; null in tests. Each player started afterwards drives them.</summary>
     public Platform.IMediaControls? MediaControls { get; set; }
+
+    /// <summary>Starts or stops reading gamepads, set by the app once the main window exists; null in tests.</summary>
+    public Action<bool>? UseGamepad { get; set; }
 
     /// <summary>The system's picture picker for the profile editor, set by the app once the main window exists; null in
     /// tests.</summary>
@@ -609,7 +612,7 @@ public sealed class AppServices
             settings, Time, shortcuts: Shortcuts)
         {
             PlayerFactory = CreateMpvPlayer,
-            KeepAwake = _keepAwake,
+            KeepAwake = KeepAwake,
             TrickplayFactory = (r, p) => CreatePreviews(server, serverKey, r, p),
         };
         player.Failed += message => Log.Write("playback", message);
@@ -707,7 +710,8 @@ public sealed class AppServices
             Root.ShowNotice,
             Shortcuts,
             signedIn.RailLayout,
-            Theme));
+            Theme,
+            on => UseGamepad?.Invoke(on)));
     }
 
     /// <summary>The seek-bar thumbnails Matinee makes, kept between plays (<c>trickplay\</c> in the data directory).</summary>

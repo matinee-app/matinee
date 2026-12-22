@@ -55,6 +55,9 @@ public sealed class FocusNavigator
     /// <summary>Whether the focused control needs an action itself.</summary>
     public Func<Control, NavAction, bool> Keeps { get; init; } = KeepsFor;
 
+    /// <summary>What asks for the move doesn't move the caret of a text box (a gamepad).</summary>
+    internal bool LeavesTextBoxes { get; set; }
+
     private bool PageTakesPart => _pageHost is null || (_pageHost.Presenter?.Child is { } page && NavGroup.GetIsPage(page));
 
     internal Control? Focused => TopLevel.GetTopLevel(_root)?.FocusManager?.GetFocusedElement() as Control;
@@ -67,7 +70,7 @@ public sealed class FocusNavigator
         if (action is NavAction.Select or NavAction.Back or NavAction.Menu) return false;
         var focused = Focused;
         if (_wanted is null && (focused is null || (!_root.IsVisualAncestorOf(focused) && focused != Below))) return false;
-        if (focused is not null && Keeps(focused, action)) return false;
+        if (focused is not null && !(LeavesTextBoxes && focused is TextBox) && Keeps(focused, action)) return false;
         var stops = Stops();
         var from = stops.FindIndex(s => s.Element == _wanted?.Group);
         if (from < 0 && focused is not null) from = stops.FindIndex(s => s.Element == focused || s.Element.IsVisualAncestorOf(focused));

@@ -49,6 +49,17 @@ public partial class App : Application
                     if (OperatingSystem.IsWindows()) mediaControls.Dispose();
                 };
             }
+            var gamepads = new Gamepads.SdlGamepads(services.Log.Write);
+            window.UseGamepads(gamepads, services.KeepAwake);
+#if DEBUG
+            gamepads.TakeMadeUpPresses(window);
+#endif
+            services.UseGamepad = on =>
+            {
+                if (on) gamepads.Start();
+                else gamepads.Stop();
+            };
+            window.Closed += (_, _) => gamepads.Dispose();
             services.Exit = () => desktop.Shutdown();
             if (OperatingSystem.IsWindows())
             {
@@ -70,6 +81,7 @@ public partial class App : Application
                     // After the first frame, never before: it sends a request.
                     Dispatcher.UIThread.Post(() => services.FillServerIdAsync().Forget(), DispatcherPriority.Background);
                     Dispatcher.UIThread.Post(() => services.FillProfileColorsAsync().Forget(), DispatcherPriority.Background);
+                    if (services.Settings.Load().UseGamepad) services.UseGamepad(true);
                 });
                 // Started once: it waits for Home (or reports that there's no session, or that Home never loaded).
                 if (StartupTrace.PerfProbeRequested) new PerfProbe(services, window).StartAsync(TimeSpan.FromSeconds(60)).Forget();

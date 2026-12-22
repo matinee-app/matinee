@@ -33,7 +33,8 @@ internal static class SettingsMembers
         && a.OutroKeywords.SequenceEqual(b.OutroKeywords)
         && a.CacheMiB == b.CacheMiB
         && a.PreviewStorageMiB == b.PreviewStorageMiB
-        && a.AutomaticUpdateChecks == b.AutomaticUpdateChecks;
+        && a.AutomaticUpdateChecks == b.AutomaticUpdateChecks
+        && a.UseGamepad == b.UseGamepad;
 
     /// <summary>A copy of the shared file with each personal member the profile's file sets put over it. Application
     /// members in a profile's file are ignored.</summary>
@@ -65,6 +66,7 @@ internal static class SettingsMembers
             CacheMiB = s.CacheMiB,
             PreviewStorageMiB = s.PreviewStorageMiB,
             AutomaticUpdateChecks = s.AutomaticUpdateChecks,
+            UseGamepad = s.UseGamepad,
         };
     }
 
@@ -80,6 +82,7 @@ internal static class SettingsMembers
         s.CacheMiB = from.CacheMiB;
         s.PreviewStorageMiB = from.PreviewStorageMiB;
         s.AutomaticUpdateChecks = from.AutomaticUpdateChecks;
+        s.UseGamepad = from.UseGamepad;
         return s;
     }
 

@@ -23,6 +23,7 @@ public sealed class PlayerReconnectTests : IDisposable
     {
         public bool Last { get; private set; }
         public void Set(bool awake) => Last = awake;
+        public void Touch() { }
     }
 
     public PlayerReconnectTests() => _server.Sources = Source;

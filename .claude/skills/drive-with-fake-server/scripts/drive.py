@@ -8,6 +8,8 @@ WORK is the folder server.py was given: the app runs on WORK\\data. Steps are do
   stop                    ends the app this script started
   size:1280,760           sizes the window
   key:tab  key:shift+tab  one press; "hold:enter,2" holds it for 2 seconds
+  pad:a  pad:x+down       a made-up controller's button (Debug builds), alone or while the first is held; "padhold:left,2" holds
+                          it for 2 seconds. up down left right a b x y lb rb lt rt menu volup voldown
   type:some text          into what has the focus
   click:x,y  move:x,y     in pixels of the last picture
   shot:C:/path/a.png      the whole window and its menus. The video itself is black.
@@ -60,6 +62,12 @@ def key(keys,hold=0):
     for _ in range(int(hold/.033)): time.sleep(.033); u.PostMessageW(h,down,k,lp|(1<<30))
     u.PostMessageW(h,up,k,(lp|(3<<30))-(1<<32))
     if mods: time.sleep(.2); u.SetKeyboardState(old); u.AttachThreadInput(me,it,False)
+PAD=dict(a=0,b=1,x=2,y=3,menu=6,lb=9,rb=10,up=11,down=12,left=13,right=14,lt=104,rt=105,volup=203,voldown=103)
+def pad(buttons,hold=.06):
+    h=main()[0]; codes=[PAD[b] for b in buttons.split("+")]
+    for c in codes: u.PostMessageW(h,0x8000+77,c,1); time.sleep(.05)
+    time.sleep(hold)
+    for c in codes[::-1]: u.PostMessageW(h,0x8000+77,c,0); time.sleep(.03)
 def mouse(x,y,press):
     l,t,*_=main()[3]; X,Y=int(l+x),int(t+y)
     h=next((w[0] for w in windows() if w[3][0]<=X<w[3][2] and w[3][1]<=Y<w[3][3]),None)
@@ -114,6 +122,8 @@ def start(configuration):
     if not os.path.exists(exe): sys.exit(f"No build at {exe}")
     if not os.path.exists(os.path.join(data,"profiles.json")): sys.exit(f"No data in {data}: start server.py first")
     si=SI(cb=C.sizeof(SI),desktop=DESKTOP); pi=PI(); os.environ["MATINEE_DATA_DIR"]=data
+    # The user's own controllers are theirs.
+    for off in ("SDL_XINPUT_ENABLED","SDL_DIRECTINPUT_ENABLED","SDL_JOYSTICK_HIDAPI","SDL_JOYSTICK_RAWINPUT","SDL_JOYSTICK_WGI","SDL_JOYSTICK_GAMEINPUT"): os.environ[off]="0"
     if not k32.CreateProcessW(exe,None,None,None,False,0,None,os.path.dirname(exe),C.byref(si),C.byref(pi)): sys.exit("Couldn't start it")
     PID=pi.pid; json.dump([PID,start_time(pi.process)],open(STATE,"w"))
     end=time.time()+30
@@ -145,6 +155,8 @@ if __name__=="__main__":
         if not PID: sys.exit("The app isn't running: start it first")
         if c=="key": key(v); time.sleep(.25)
         elif c=="hold": name,s=v.split(","); key(name,float(s)); time.sleep(.25)
+        elif c=="pad": pad(v); time.sleep(.25)
+        elif c=="padhold": name,s=v.split(","); pad(name,float(s)); time.sleep(.25)
         elif c=="type":
             for ch in v: u.PostMessageW(main()[0],0x102,ord(ch),1)
             time.sleep(.25)

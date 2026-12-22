@@ -33,7 +33,7 @@ public sealed class ShellFixture : IDisposable
     public List<string> Notices { get; } = [];
     public TrackMemoryStore Memory { get; }
     public SettingsStore Settings { get; }
-    public ShellContext Context { get; }
+    public ShellContext Context { get; set; }
     public Matinee.App.Shortcuts.ShortcutService Shortcuts { get; } = new();
     public string DataDirectory => _dir.Path;
 

@@ -59,17 +59,17 @@ public sealed class PlayerInput(PlayerViewModel player)
         {
             case NavAction.Up or NavAction.Down or NavAction.NextGroup or NavAction.PreviousGroup:
                 return Controls?.Enter(action) == true;
+            // A card over a video that has ended or stopped: there is nothing to seek in, and its buttons are side by side.
+            case NavAction.Left or NavAction.Right when player.UpNextTitle is not null || player.IsConnectionLost:
+                return Controls?.Enter(action) == true;
             case NavAction.Left:
                 player.Execute(PlayerCommand.SeekBack);
                 return true;
             case NavAction.Right:
                 player.Execute(PlayerCommand.SeekForward);
                 return true;
-            case NavAction.PageUp:
-                player.Execute(PlayerCommand.PreviousChapter);
-                return true;
-            case NavAction.PageDown:
-                player.Execute(PlayerCommand.NextChapter);
+            case NavAction.PageUp or NavAction.PageDown:
+                ChangeChapter(action);
                 return true;
             case NavAction.Select:
                 player.Execute(player.CanSkip ? PlayerCommand.Skip : PlayerCommand.TogglePause);
@@ -80,6 +80,12 @@ public sealed class PlayerInput(PlayerViewModel player)
             default:
                 return false;
         }
+    }
+
+    /// <summary>Not under the end screen: the video is over there.</summary>
+    internal void ChangeChapter(NavAction action)
+    {
+        if (player.UpNextTitle is null) player.Execute(action == NavAction.PageUp ? PlayerCommand.PreviousChapter : PlayerCommand.NextChapter);
     }
 
     /// <summary>A key pressed in any of the player's windows.</summary>
