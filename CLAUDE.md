@@ -29,8 +29,10 @@ give such work to. A design or plan lists the behaviours to prove, not ready-mad
 
 ## Already decided
 
-Don't propose these again unless the owner brings them up: a Linux or macOS version, an SVG library or converter
-(artwork is drawn by hand in `Theme/Branding.axaml`), our own libmpv build.
+Don't propose these again unless the owner brings them up: a macOS version, an SVG library or converter (artwork is
+drawn by hand in `Theme/Branding.axaml`), our own libmpv build.
+
+Emby, Plex and Linux support are planned for later, with no dates.
 
 ## Spend tokens where they matter
 

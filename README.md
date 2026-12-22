@@ -1,7 +1,8 @@
 # Matinee
 
-A calm, fast Windows player for your [Jellyfin](https://jellyfin.org) server. It always direct-plays through
-[mpv](https://mpv.io) and never asks the server to transcode.
+A calm, fast player for your own media server. For [Jellyfin](https://jellyfin.org), on Windows 10 and 11.
+
+It always direct-plays through [mpv](https://mpv.io) and never asks the server to transcode.
 
 Matinee is for people whose server can't, or shouldn't, transcode (a small home server, say), and who want watching
 to feel like a good native app: quick to open, light on resources, out of the way while you watch.
@@ -216,8 +217,7 @@ Security problems: see [SECURITY.md](SECURITY.md) rather than opening a public i
 
 ## Known limits
 
-- Windows only. Linux may come if there's demand; macOS isn't planned.
-- Jellyfin only (the code keeps the server behind an interface, but no other server is supported).
+- Jellyfin on Windows for now; Emby, Plex and Linux are planned. macOS isn't.
 - No transcoding, by design: a file your PC can't decode won't play.
 
 ## Contributing
