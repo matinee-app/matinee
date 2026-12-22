@@ -9,6 +9,7 @@ public static class Wait
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>Polls <paramref name="condition"/> until it holds; fails the test after the timeout.</summary>
+#pragma warning disable RS0030 // the one place that polls in real time
     public static async Task Until(Func<bool> condition, string what, TimeSpan? timeout = null)
     {
         var limit = timeout ?? DefaultTimeout;
@@ -19,4 +20,8 @@ public static class Wait
             await Task.Delay(10);
         }
     }
+
+    /// <summary>Work that never ends by itself, only when <paramref name="ct"/> cancels it.</summary>
+    public static Task Forever(CancellationToken ct) => Task.Delay(Timeout.Infinite, ct);
+#pragma warning restore RS0030
 }

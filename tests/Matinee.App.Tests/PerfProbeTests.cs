@@ -44,11 +44,11 @@ public sealed class PerfProbeTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         var probe = new PerfProbe(services, window).StartAsync(TimeSpan.FromMilliseconds(300));
-        while (!probe.IsCompleted)
+        await Wait.Until(() =>
         {
             Dispatcher.UIThread.RunJobs();
-            await Task.Delay(20);
-        }
+            return probe.IsCompleted;
+        }, "the probe to give up");
         await probe;
 
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(_dir.Path, "perf-probe.json")));

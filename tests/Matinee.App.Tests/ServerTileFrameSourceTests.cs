@@ -86,7 +86,7 @@ public sealed class ServerTileFrameSourceTests
     {
         var source = Create();
         await source.GetAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
-        _server.BeforeCall = (_, ct) => Task.Delay(Timeout.Infinite, ct); // the next sheet never arrives
+        _server.BeforeCall = (_, ct) => Wait.Forever(ct); // the next sheet never arrives
         var pending = source.GetAsync(TimeSpan.FromSeconds(45), CancellationToken.None);
 
         await source.DisposeAsync().AsTask().WaitAsync(Wait.DefaultTimeout);

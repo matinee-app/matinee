@@ -37,6 +37,9 @@ Matinee keeps its local data in `%LOCALAPPDATA%\Matinee`: settings, the account 
 memory, the token encrypted with DPAPI, the image cache, seek-bar previews and the error log. mpv never writes a log
 file.
 
+What makes a good test here, and which waits the build refuses, is in [tests/CLAUDE.md](tests/CLAUDE.md). It is written
+for coding agents, but the rules are the same for people.
+
 ### Tests on Linux
 
 Matinee ships for Windows only, but most tests also run on Linux, and CI runs them there (see

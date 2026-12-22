@@ -1,0 +1,7 @@
+M:System.Threading.Thread.Sleep(System.Int32);Tests don't wait in real time: use FakeTimeProvider, a signal, or Wait.Until (see tests/CLAUDE.md)
+M:System.Threading.Thread.Sleep(System.TimeSpan);Tests don't wait in real time: use FakeTimeProvider, a signal, or Wait.Until (see tests/CLAUDE.md)
+M:System.Threading.Tasks.Task.Delay(System.Int32);Tests don't wait in real time: use FakeTimeProvider, a signal, or Wait.Until (see tests/CLAUDE.md)
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan);Tests don't wait in real time: use FakeTimeProvider, a signal, or Wait.Until (see tests/CLAUDE.md)
+M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken);Tests don't wait in real time: use FakeTimeProvider, a signal, or Wait.Until; for work that never ends, Wait.Forever (see tests/CLAUDE.md)
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken);Tests don't wait in real time: use FakeTimeProvider, a signal, or Wait.Until; for work that never ends, Wait.Forever (see tests/CLAUDE.md)
+T:System.Diagnostics.Stopwatch;Tests don't measure real time, a slow CI runner fails them: use FakeTimeProvider or a signal (see tests/CLAUDE.md)
