@@ -10,6 +10,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Matinee.App.Focusing;
 
 namespace Matinee.App.Controls;
 
@@ -24,7 +25,7 @@ namespace Matinee.App.Controls;
 [TemplatePart("PART_Ghost", typeof(Image))]
 [TemplatePart("PART_Lifted", typeof(Border))]
 [TemplatePart("PART_LiftedImage", typeof(Image))]
-public sealed class ReorderList : ItemsControl
+public sealed class ReorderList : ItemsControl, INavItems
 {
     /// <summary>How close to the scroll viewer's top or bottom a drag starts scrolling, and how far per tick at most.</summary>
     private const double EdgeSize = 48, MaxStep = 14;
@@ -507,4 +508,38 @@ public sealed class ReorderList : ItemsControl
 
     private static List<InputElement> Focusables(Visual row) =>
         [.. row.GetVisualDescendants().OfType<InputElement>().Where(c => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible)];
+
+    // ---- The page's keyboard navigation, where the list is one of its groups ----
+
+    /// <summary>Tells a row apart after a reload has made it anew.</summary>
+    public Func<object, string?>? IdOf { get; set; }
+
+    int INavItems.Count => ItemCount;
+    int INavItems.Columns => 1;
+
+    int INavItems.LinesPerPage =>
+        GetRealizedContainers().Select(c => c.Bounds.Height).FirstOrDefault(h => h > 0) is > 0 and var height
+        && this.FindAncestorOfType<ScrollViewer>() is { } scroller
+            ? Math.Max(1, (int)(scroller.Viewport.Height / height))
+            : 1;
+
+    IEnumerable<(int Index, InputElement Control)> INavItems.InView => GetRealizedContainers()
+        .Where(c => this.FindAncestorOfType<ScrollViewer>() is not { } scroller
+            || (c.TranslatePoint(default, scroller) is { } at && at.Y >= -1 && at.Y < scroller.Viewport.Height))
+        .Select(c => (Index: IndexFromContainer(c), Control: Focusables(c).FirstOrDefault()))
+        .Where(c => c.Control is not null)
+        .OrderBy(c => c.Index)
+        .Select(c => (c.Index, c.Control!));
+
+    int INavItems.IndexOf(Visual control) => RowOf(control) is { } row ? IndexFromContainer(row) : -1;
+
+    string? INavItems.IdAt(int index) => ItemsView[index] is { } row ? IdOf?.Invoke(row) : null;
+
+    int INavItems.IndexOfId(string id) => ItemsView.ToList().FindIndex(r => r is not null && IdOf?.Invoke(r) == id);
+
+    InputElement? INavItems.Build(int index)
+    {
+        ScrollIntoView(index);
+        return ContainerFromIndex(index) is { } row ? Focusables(row).FirstOrDefault() : null;
+    }
 }

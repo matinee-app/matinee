@@ -57,6 +57,12 @@ public sealed class NavWindow : IDisposable
 
     public void Focus(string id) => Card(id).Focus(NavigationMethod.Directional);
 
+    public Task UntilFocusedAsync(string id) => Wait.Until(() =>
+    {
+        Dispatcher.UIThread.RunJobs();
+        return FocusedId == id;
+    }, $"focus on {id}");
+
     public Button Card(string id) => Window.GetVisualDescendants().OfType<Button>()
         .First(b => b.Classes.Contains("card") && b.IsEffectivelyVisible && (b.DataContext as MediaCardViewModel)?.Item.Id == id);
 

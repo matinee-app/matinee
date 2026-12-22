@@ -647,6 +647,9 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         return slot;
     }
 
+    /// <summary>Where a title whose card has been made is; -1: not (or no longer) here.</summary>
+    internal int IndexOfLoaded(string id) => _slots.Values.FirstOrDefault(s => s.Card?.Item.Id == id)?.Index ?? -1;
+
     private void Fill(int start, int count)
     {
         for (var i = start; i < start + count; i++)

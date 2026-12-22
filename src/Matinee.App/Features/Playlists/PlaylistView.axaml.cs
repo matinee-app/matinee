@@ -8,6 +8,7 @@ public partial class PlaylistView : UserControl
     public PlaylistView()
     {
         InitializeComponent();
+        RowsList.IdOf = row => ((PlaylistRowViewModel)row).Key;
         VirtualizedPage.KeepScrollWhenShownAgain(this, Scroller);
     }
 }

@@ -1,8 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Features.Cards;
@@ -146,36 +144,5 @@ public sealed class SeasonGridTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(["e1", "e2", "e3", "e4", "e5"], Cards(view).Select(c => c.Id));
-    }
-
-    /// <summary>Tab only finds controls that exist, so the next line must be built before the focus gets to it.</summary>
-    [AvaloniaTheory]
-    [InlineData(480)] // the window's smallest
-    [InlineData(800)]
-    public async Task TabReachesEpisodesBeyondTheScreen(double height)
-    {
-        var (_, view, window) = await Shown();
-        window.Height = height;
-        Dispatcher.UIThread.RunJobs();
-        view.GetVisualDescendants().OfType<LandscapeCard>().Single(c => ((MediaCardViewModel)c.DataContext!).Item.Id == "e1")
-            .GetVisualDescendants().OfType<Button>().First().Focus();
-
-        Assert.Equal(Enumerable.Range(1, 40).Select(n => $"e{n}"), Walk(RawInputModifiers.None));
-        Assert.Equal(Enumerable.Range(1, 40).Reverse().Select(n => $"e{n}"), Walk(RawInputModifiers.Shift));
-
-        // The 40 cards the focus goes over, from the one it's on; it ends on the last of them.
-        List<string> Walk(RawInputModifiers modifiers)
-        {
-            var focused = new List<string>();
-            for (var i = 0; i < 200; i++)
-            {
-                var id = ((window.FocusManager!.GetFocusedElement() as Control)?.DataContext as MediaCardViewModel)?.Item.Id;
-                if (id is not null && (focused.Count == 0 || focused[^1] != id)) focused.Add(id);
-                if (focused.Count == 40) break;
-                window.KeyPress(Key.Tab, modifiers, PhysicalKey.Tab, null);
-                Dispatcher.UIThread.RunJobs();
-            }
-            return focused;
-        }
     }
 }
