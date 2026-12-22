@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.23.2](https://github.com/mtfarkas/matinee/compare/v0.23.1...v0.23.2) (2026-12-22)
+
+
+### Bug fixes
+
+* keep remembered tracks, Home layout and recent searches when their file is locked ([#140](https://github.com/mtfarkas/matinee/issues/140)) ([33d1d6b](https://github.com/mtfarkas/matinee/commit/33d1d6b733ccbe7a5a79aa01f68bbf828f7091bf))
+* show the right watched marks on season pages after playing or marking episodes ([#150](https://github.com/mtfarkas/matinee/issues/150)) ([520b61a](https://github.com/mtfarkas/matinee/commit/520b61a810f10dc86e754ba83efec2dd4ede532a))
+* skip one episode per press of Next, and fix five smaller player, season and update bugs ([#151](https://github.com/mtfarkas/matinee/issues/151)) ([879f3fc](https://github.com/mtfarkas/matinee/commit/879f3fcb6b5f584f69583798575d54bf6707997c))
+
 ## [0.23.1](https://github.com/mtfarkas/matinee/compare/v0.23.0...v0.23.1) (2026-12-21)
 
 
