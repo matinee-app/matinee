@@ -65,11 +65,8 @@ public sealed class PlayerInput(PlayerViewModel player)
             case NavAction.Right:
                 player.Execute(PlayerCommand.SeekForward);
                 return true;
-            case NavAction.PageUp:
-                player.Execute(PlayerCommand.PreviousChapter);
-                return true;
-            case NavAction.PageDown:
-                player.Execute(PlayerCommand.NextChapter);
+            case NavAction.PageUp or NavAction.PageDown:
+                ChangeChapter(action);
                 return true;
             case NavAction.Select:
                 player.Execute(player.CanSkip ? PlayerCommand.Skip : PlayerCommand.TogglePause);
@@ -80,6 +77,12 @@ public sealed class PlayerInput(PlayerViewModel player)
             default:
                 return false;
         }
+    }
+
+    /// <summary>Not under the end screen: the video is over there.</summary>
+    internal void ChangeChapter(NavAction action)
+    {
+        if (player.UpNextTitle is null) player.Execute(action == NavAction.PageUp ? PlayerCommand.PreviousChapter : PlayerCommand.NextChapter);
     }
 
     /// <summary>A key pressed in any of the player's windows.</summary>

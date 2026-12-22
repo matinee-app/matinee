@@ -479,7 +479,34 @@
         <Grid>
           <!-- Reading width, every card as wide. -->
           <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="704" /></Grid.ColumnDefinitions>
-          <vm:ShortcutsPage Margin="32" DataContext="{Binding Shortcuts}" />
+          <StackPanel Margin="32" Spacing="20">
+            <!-- Every PC's own: what a controller's buttons do can't be changed, so they are only listed. -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Gamepad" />
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Use a gamepad" />
+                    <TextBlock Classes="caption" TextWrapping="Wrap"
+                               Text="Turn this off if every press counts twice: Steam then sends the controller as a keyboard too." />
+                  </StackPanel>
+                  <ToggleSwitch x:Name="UseGamepadSwitch" Grid.Column="1" IsChecked="{Binding UseGamepad}" OnContent="" OffContent="" />
+                </Grid>
+                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                  <TextBlock Grid.Row="0" Text="D-pad, left stick" /><TextBlock Grid.Row="0" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="Move. In a video: seek, or go to the buttons above and below" />
+                  <TextBlock Grid.Row="1" Text="A" /><TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="Select. In a video: play, pause or skip" />
+                  <TextBlock Grid.Row="2" Text="B" /><TextBlock Grid.Row="2" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="Back" />
+                  <TextBlock Grid.Row="3" Text="X" /><TextBlock Grid.Row="3" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="Held with up or down: move a row in a list you can sort. On a recent search: remove it" />
+                  <TextBlock Grid.Row="4" Text="Y" /><TextBlock Grid.Row="4" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="Search. In a video: fullscreen" />
+                  <TextBlock Grid.Row="5" Text="LB, RB" /><TextBlock Grid.Row="5" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="Previous or next part of the page" />
+                  <TextBlock Grid.Row="6" Text="LT, RT" /><TextBlock Grid.Row="6" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="Page up or down. In a video: previous or next chapter" />
+                  <TextBlock Grid.Row="7" Text="Menu (≡)" /><TextBlock Grid.Row="7" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="The menu of a title" />
+                  <TextBlock Grid.Row="8" Text="Right stick" /><TextBlock Grid.Row="8" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="In a video: volume" />
+                </Grid>
+              </StackPanel>
+            </Border>
+            <vm:ShortcutsPage DataContext="{Binding Shortcuts}" />
+          </StackPanel>
         </Grid>
       </ScrollViewer>
 

@@ -19,6 +19,8 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <!-- Already brought in by Avalonia 12.1.6; named here because preview thumbnails are JPEG-encoded with it. -->
     <PackageReference Include="SkiaSharp" />
+    <!-- Gamepads. Brings SDL3 for Windows, Linux and macOS; a package only takes its own platform's. -->
+    <PackageReference Include="ppy.SDL3-CS" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
 

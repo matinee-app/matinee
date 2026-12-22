@@ -30,7 +30,7 @@ public sealed class SettingsStoreTests : IDisposable
         SubtitleScale = 1.25, SubtitleStyle = SubtitleStyle.Default with { Position = 90 },
         CacheMiB = 500, PreviewStorageMiB = 500, Volume = 140, NightMode = true, FillScreen = true, ShowTimeLeft = true, RailOpen = false,
         IntroKeywords = ["op"], OutroKeywords = ["ed"], AutoSkip = AutoSkipMode.IntroAndCredits,
-        MaxResolution = Playback.MaxResolution.FullHd, PreferSdr = true, AutomaticUpdateChecks = false, Theme = AppTheme.Light,
+        MaxResolution = Playback.MaxResolution.FullHd, PreferSdr = true, AutomaticUpdateChecks = false, UseGamepad = false, Theme = AppTheme.Light,
         Shortcuts = new Dictionary<string, IReadOnlyList<string>> { ["ToggleMute"] = ["U"] },
     };
 

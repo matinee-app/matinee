@@ -18,4 +18,6 @@ public sealed class WindowsKeepAwake : IKeepAwake
             ? Win32.ES_CONTINUOUS | Win32.ES_SYSTEM_REQUIRED | Win32.ES_DISPLAY_REQUIRED
             : Win32.ES_CONTINUOUS);
     }
+
+    public void Touch() => _ = Win32.SetThreadExecutionState(Win32.ES_SYSTEM_REQUIRED | Win32.ES_DISPLAY_REQUIRED);
 }

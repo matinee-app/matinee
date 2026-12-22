@@ -870,6 +870,7 @@ public sealed class PlayerViewModelTests : IDisposable
         public List<bool> Calls { get; } = [];
         public bool? Last => Calls.Count == 0 ? null : Calls[^1];
         public void Set(bool awake) => Calls.Add(awake);
+        public void Touch() { }
     }
 
     private PlayerViewModel Vm(RecordingKeepAwake keepAwake, MediaItem? item = null)

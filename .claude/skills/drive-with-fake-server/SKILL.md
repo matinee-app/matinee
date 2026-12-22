@@ -40,6 +40,8 @@ python $K/drive.py $WORK key:down key:enter wait:1.5 key:enter wait:3 key:space 
 That opens the page of Next Up's episode from Home, plays it, pauses it and enters the controls. `click:x,y` takes pixels of
 the last picture, at its full size.
 
+- `pad:a`, `pad:x+down` and `padhold:left,2` press a made-up controller, through SDL as a real one. Debug builds only. The
+  controllers connected to the PC aren't read meanwhile.
 - The player's controls hide while it plays, and `move:` doesn't bring them back: `key:space` (pause) keeps them up, and
   `key:tab` shows them. Pause before you click them.
 - `key:esc` leaves the controls, then the player, then the page. A click on a Next Up card plays at once; Enter on it, or a click

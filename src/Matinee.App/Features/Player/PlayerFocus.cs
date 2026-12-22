@@ -94,6 +94,11 @@ internal sealed class PlayerFocus : IPlayerControls
             if (action != NavAction.Select) FocusNeighbour();
             return true;
         }
+        if (action is NavAction.PageUp or NavAction.PageDown)
+        {
+            vm.Input.ChangeChapter(action);
+            return true;
+        }
         if (action == NavAction.Select)
         {
             if (focused == _view.SeekBarControl) vm.TogglePauseCommand.Execute(null);

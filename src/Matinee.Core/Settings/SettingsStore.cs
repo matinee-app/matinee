@@ -159,6 +159,7 @@ internal sealed class SettingsFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Playback.MaxResolution? MaxResolution { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? PreferSdr { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AutomaticUpdateChecks { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? UseGamepad { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] [JsonConverter(typeof(ShortcutsConverter))]
     public Dictionary<string, List<string?>?>? Shortcuts { get; set; }
 
@@ -197,6 +198,7 @@ internal sealed class SettingsFile
             MaxResolution = s.MaxResolution == d.MaxResolution ? null : s.MaxResolution,
             PreferSdr = s.PreferSdr == d.PreferSdr ? null : s.PreferSdr,
             AutomaticUpdateChecks = s.AutomaticUpdateChecks, // its default is null (not picked yet)
+            UseGamepad = s.UseGamepad == d.UseGamepad ? null : s.UseGamepad,
             Shortcuts = s.Shortcuts.Count == 0 ? null : WriteShortcuts(s.Shortcuts),
         };
     }
@@ -231,6 +233,7 @@ internal sealed class SettingsFile
             MaxResolution = MaxResolution is { } max && Enum.IsDefined(max) ? max : d.MaxResolution,
             PreferSdr = PreferSdr ?? d.PreferSdr,
             AutomaticUpdateChecks = AutomaticUpdateChecks,
+            UseGamepad = UseGamepad ?? d.UseGamepad,
             Shortcuts = Shortcuts is null ? d.Shortcuts : ReadShortcuts(Shortcuts),
         };
     }

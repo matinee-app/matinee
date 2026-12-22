@@ -75,6 +75,25 @@ through Jellyfin.</sub>
 - **Light on the server**: images are requested resized, cached, and downloaded a few at a time.
 - **Fast**: an interactive Home in under a second on a fast PC, using about 70 MB of memory while browsing.
 
+## Gamepad
+
+Xbox-style controllers work on every screen and in the player: connect one and press a button. Typing still needs a keyboard.
+
+| Button | Browsing | In a video |
+|---|---|---|
+| D-pad, left stick | Move | Left and right seek; up and down go to the buttons above and below |
+| A | Select | Play or pause; skip, or play what's next, when that's offered |
+| B | Back | Back |
+| X | Held with up or down: move a row in a list you can sort. On a recent search: remove it | |
+| Y | Search | Fullscreen |
+| LB / RB | Previous / next part of the page | The same |
+| LT / RT | Page up / down | Previous / next chapter |
+| Menu (≡) | The menu of a title | |
+| Right stick | | Volume |
+
+To close Matinee, open the profile menu at the side. If every press counts twice, Steam is sending the controller as a
+keyboard too: turn off **Settings → Shortcuts → Use a gamepad**, or Steam's desktop layout for it.
+
 ## Shortcuts
 
 These are the defaults on a US keyboard; change them in **Settings → Shortcuts**, where each profile has its own. They

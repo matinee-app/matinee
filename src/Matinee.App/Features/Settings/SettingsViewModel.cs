@@ -221,6 +221,16 @@ public sealed partial class SettingsViewModel : PageViewModel
         context.Updates?.SetAutomaticChecks(value);
     }
 
+    /// <summary>For this PC, whoever is watching. Applied at once.</summary>
+    [ObservableProperty] public partial bool UseGamepad { get; set; }
+
+    partial void OnUseGamepadChanged(bool value)
+    {
+        if (_loading) return;
+        Save(s => s with { UseGamepad = value });
+        context.UseGamepad?.Invoke(value);
+    }
+
     /// <summary>The result of the last "Check for updates", or null (an available update shows in the banner instead).</summary>
     [ObservableProperty]
     public partial string? UpdateResult { get; private set; }
@@ -280,6 +290,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             FillScreen = s.FillScreen;
             ShowTimeLeft = s.ShowTimeLeft;
             Theme = Themes.Of(s.Theme);
+            UseGamepad = s.UseGamepad;
             AutomaticUpdateChecks = context.Updates?.AutomaticChecks(s.AutomaticUpdateChecks) ?? false;
         }
         finally

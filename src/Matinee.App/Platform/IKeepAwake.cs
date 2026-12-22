@@ -4,4 +4,7 @@ namespace Matinee.App.Platform;
 public interface IKeepAwake
 {
     void Set(bool awake);
+
+    /// <summary>Someone is here: the screen's timer starts again, once. Windows doesn't see a gamepad being used.</summary>
+    void Touch();
 }

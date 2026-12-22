@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Matinee.App.Features.Shell;
 using Matinee.App.Controls;
 using Matinee.App.Focusing;
+using Matinee.App.Gamepads;
 using Matinee.App.Navigation;
 using Matinee.App.Diagnostics;
 using Matinee.App.Platform;
@@ -139,6 +140,7 @@ public partial class MainWindow : Window
     static MainWindow()
     {
         DropdownWheel.ScrollsThePage();
+        WatchActivation();
         KeyDownEvent.AddClassHandler<PopupRoot>(OnKeyDownInPopup, RoutingStrategies.Tunnel, handledEventsToo: true);
         KeyDownEvent.AddClassHandler<OverlayPopupHost>(OnKeyDownInPopup, RoutingStrategies.Tunnel, handledEventsToo: true);
         PointerPressedEvent.AddClassHandler<PopupRoot>((popup, _) => WindowOf(popup)?.InputWas(keyboard: false), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -148,7 +150,9 @@ public partial class MainWindow : Window
         static void OnKeyDownInPopup(Visual popup, KeyEventArgs e)
         {
             if (WindowOf(popup) is not { } window) return;
-            if (window.KeyIsDown(e.Key) && e.Key == Key.Enter) e.Handled = true; // held since it opened the menu
+            // A dropdown is part of its page, and the window has seen the key: asked again, it would take it for held.
+            var isRepeat = e == window._press ? window._isRepeat : window.KeyIsDown(e.Key);
+            if (isRepeat && e.Key == Key.Enter) e.Handled = true; // held since it opened the menu
             if (window.Root?.Player is null && NavKeys.ActionOf(e.Key, e.KeyModifiers) is not null) window.InputWas(keyboard: true);
         }
 
@@ -162,7 +166,8 @@ public partial class MainWindow : Window
 
     // Avalonia doesn't say which presses are repeats of a held key.
     private readonly HashSet<Key> _heldKeys = [];
-    private bool _isRepeat; // the press being handled
+    private KeyEventArgs? _press; // the last one that came through this window
+    private bool _isRepeat; // whether that is a held key's
     private bool _escGoesBack; // what the Esc that is down now began with
 
     /// <returns>True when it was down already.</returns>
@@ -190,6 +195,8 @@ public partial class MainWindow : Window
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
         _isRepeat = KeyIsDown(e.Key);
+        _press = e;
+        _screenFocus.Navigator.LeavesTextBoxes = _dialogFocus.Navigator.LeavesTextBoxes = e is PadKeyEventArgs;
         // Only a key that is about the focus: volume, a shortcut or pausing say nothing about how someone finds their way.
         if (Root?.Player is null && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } way
             && (way is not (NavAction.Select or NavAction.Menu) || FocusManager?.GetFocusedElement() is not null))
@@ -229,6 +236,7 @@ public partial class MainWindow : Window
     {
         if (Root?.Shortcuts.IsRecording != false || NavKeys.ActionOf(e.Key, e.KeyModifiers) is not { } action) return false;
         if (Shell is not { } shell) return _screenFocus.HandleKey(action, _isRepeat);
+        shell.Keyboard.LeavesTextBoxes = e is PadKeyEventArgs;
         shell.Keyboard.Below = NoticeButton; // the notice is the window's, over any screen
         return shell.HandleKey(action, _isRepeat);
     }
@@ -239,7 +247,7 @@ public partial class MainWindow : Window
     /// beat text editing run on the way down; the others once the focused control has passed on the key.</summary>
     private bool RunShortcut(KeyEventArgs e, bool beatsTextEditing)
     {
-        if (Root is not { Shortcuts: { IsRecording: false } shortcuts } root) return false;
+        if (e is PadKeyEventArgs || Root is not { Shortcuts: { IsRecording: false } shortcuts } root) return false;
         var chord = KeyChord.From(e.Key, e.KeyModifiers, e.PhysicalKey);
         if (chord.BeatsTextEditing != beatsTextEditing || shortcuts.Set.Find(ShortcutGroup.App, chord)?.App is not { } command) return false;
         return command == AppCommand.Back ? root.TryGoBack() : root.Current is ShellViewModel shell && shell.Run(command);
@@ -313,6 +321,7 @@ public partial class MainWindow : Window
     {
         var (before, now) = (_playerInput, _root?.Player?.Input);
         if (before == now) return;
+        _gamepad?.LetGo(); // first: what is held here is passed on below
         _playerInput = now;
         if (before is not null)
         {
