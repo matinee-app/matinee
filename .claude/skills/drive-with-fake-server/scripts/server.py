@@ -7,7 +7,7 @@ data folder with a profile that is signed in to this server. "READY" is printed 
 GET /ctl?drop=1 cuts the connection, streams included; /ctl?drop=0 brings it back; /ctl?stop=1 ends the server. Playback reports and requests it doesn't
 know ("??") are printed.
 """
-import argparse,ctypes,json,os,re,socket,struct,subprocess,sys,time,zlib
+import argparse,json,matinee_data,os,re,socket,struct,subprocess,sys,time,zlib
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse,parse_qs
 A=argparse.ArgumentParser(); A.add_argument("work"); A.add_argument("--port",type=int,default=18096); A=A.parse_args()
@@ -29,18 +29,10 @@ def video(name,seconds,chapters):
     os.replace(part,out)
 
 def data():
-    """A data folder signed in here, as Matinee would write it (ProfileStore, DpapiSecretStore)."""
-    d=os.path.join(D,"data"); f=os.path.join(d,"profiles.json")
-    if os.path.exists(f): return
-    pid,aid,sid,dev=(c*32 for c in "abcd")
-    class Blob(ctypes.Structure): _fields_=[("n",ctypes.c_uint),("p",ctypes.c_char_p)]
-    out=Blob(); entropy=Blob(10,b"Matinee.v1")
-    if not ctypes.windll.crypt32.CryptProtectData(ctypes.byref(Blob(4,b"fake")),None,ctypes.byref(entropy),None,None,1,ctypes.byref(out)): sys.exit("CryptProtectData failed")
-    os.makedirs(os.path.join(d,"secrets"),exist_ok=True)
-    open(os.path.join(d,"secrets",sid+".bin"),"wb").write(ctypes.string_at(ctypes.c_void_p.from_buffer(out,Blob.p.offset),out.n))
-    account=dict(id=aid,serverType="jellyfin",serverId="fake1",serverName="Fake",serverUri=f"http://127.0.0.1:{A.port}/",userId="u1",userName="tester",
-        signInId=sid,deviceId=dev,lastUsed="2026-01-01T00:00:00+00:00")
-    json.dump(dict(version=1,lastProfileId=pid,profiles=[dict(id=pid,name="tester",lastAccountId=aid,color="blue",accounts=[account])]),open(f,"w"),indent=2)
+    """A data folder signed in here."""
+    d=os.path.join(D,"data")
+    if os.path.exists(os.path.join(d,"profiles.json")): return
+    matinee_data.write(d,"fake",dict(serverId="fake1",serverName="Fake",serverUri=f"http://127.0.0.1:{A.port}/",userId="u1",userName="tester"),[("tester","blue")])
 
 def png(c):
     w,h=32,48; raw=b''.join(b'\0'+bytes(c)*w for _ in range(h))

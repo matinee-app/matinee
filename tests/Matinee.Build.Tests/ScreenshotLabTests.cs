@@ -78,7 +78,7 @@ public class ScreenshotLabTests
         var linked = Regex.Matches(readme, @"docs/screenshots/[\w-]+\.png").Select(m => m.Value).Distinct().ToList();
 
         Assert.Equal(
-            ["collection.png", "home.png", "player.png", "seek-preview.png", "series.png", "settings-1.png", "settings-2.png"],
+            ["home.png", "keyboard.png", "library.png", "movie.png", "player.png", "profiles.png"],
             linked.Select(Path.GetFileName).Order(StringComparer.Ordinal));
         Assert.All(linked, path => Assert.True(File.Exists(Repo.PathOf(path)), path));
         Assert.Contains("Video frame from *Sol Levante* © Netflix, CC BY 4.0. Posters and artwork belong to their owners " +

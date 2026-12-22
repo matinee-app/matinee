@@ -27,31 +27,30 @@ container, the library and the settings. The demo user's password is in `<LabRoo
 
 ## Take the shots
 
-1. Start a throwaway Matinee and sign in to `http://localhost:8096` as `demo`. `MATINEE_DATA_DIR` gives it its own
-   sign-in, settings and caches in the lab folder, so your everyday Matinee is untouched (both can run at once):
+```powershell
+dotnet build src/Matinee.App -c Debug
+python build/screenshots/shots.py 'D:\matinee-screenshot-lab'
+```
 
-   ```powershell
-   $env:MATINEE_DATA_DIR = 'D:\matinee-screenshot-lab\app'
-   dotnet run --project src/Matinee.App
-   ```
+This needs Python, ffmpeg on the PATH, `lib/mpv` in the checkout and a display at 100 % scaling. In about two minutes it
+writes all six pictures to `docs/screenshots/`. `--only home,player` takes some of them, `--out` puts them elsewhere.
 
-   The lab prints these two lines with your paths when it's ready.
-2. Size the window to 1600×1000 with `.\build\screenshots\size-window.ps1` (it only touches a Matinee run from this
-   repo, never an installed one, and sizes the frame a window capture keeps). Matinee remembers the size in the
-   throwaway's data folder, so this is once per lab. Stay out of fullscreen (F, double-click) for the player shots.
-3. Capture the window (Alt+PrtScn, or Snipping Tool's window mode) and save each shot as a PNG in
-   `docs/screenshots/`:
+| File | Screen |
+|---|---|
+| `home.png` | Home, with the side rail open |
+| `library.png` | The movie library, in the light theme |
+| `movie.png` | A movie's page |
+| `player.png` | The player, paused, with its controls and a seek preview |
+| `profiles.png` | "Who's watching?", in Windows' own theme |
+| `keyboard.png` | Search, with the on-screen keyboard |
 
-   | File | Screen |
-   |---|---|
-   | `home.png` | Home, with Continue Watching and Next Up |
-   | `series.png` | A show's page (series or season) |
-   | `player.png` | The player, paused on a colourful frame, with its controls showing |
-   | `seek-preview.png` | The player with the mouse over the seek bar, showing a preview |
-   | `settings-1.png` | Settings, on the Playback page |
-   | `settings-2.png` | Settings, on Audio & subtitles with the subtitle preview |
+Matinee runs on a Windows desktop of its own that nobody sees, so nothing appears on yours and your own Matinee is
+untouched. It signs in as `demo` on a throwaway data folder, `<LabRoot>\app`, made anew for each picture. A picture is the
+window alone, with round corners, a thin outline and a shadow, on transparency.
 
-4. Check that no shot shows anything personal (it should be `localhost` and `demo` everywhere).
+The video is black in a capture there, so the player's picture is put together from the window, mpv's own frame and the
+controls (`PlayerPicture.Debug.cs`). Look at the pictures before you commit them: the script presses fixed places and
+waits fixed times, so a changed layout or a slow server shows as a wrong page.
 
 ## Remove it
 

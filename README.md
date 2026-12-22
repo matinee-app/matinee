@@ -24,9 +24,9 @@ at home on Windows, and out of the way while you watch.
 
 | | |
 |---|---|
-| ![A movie library's poster grid, with sort, filters and the A–Z jump bar](docs/screenshots/collection.png) | ![A show's page with its seasons](docs/screenshots/series.png) |
-| ![The player, playing Sol Levante](docs/screenshots/player.png) | ![The player's controls, with a seek-bar preview](docs/screenshots/seek-preview.png) |
-| ![Settings, with its categories beside the page](docs/screenshots/settings-1.png) | ![Subtitle style settings, with the preview beside them](docs/screenshots/settings-2.png) |
+| ![A movie library's poster grid in the light theme, with sort, filters and the A–Z jump bar](docs/screenshots/library.png) | ![A movie's page, with its ratings, tracks and cast](docs/screenshots/movie.png) |
+| ![The player, paused in Sol Levante, with a seek-bar preview](docs/screenshots/player.png) | ![Who's watching? The profiles to choose from](docs/screenshots/profiles.png) |
+| ![Search, typed with a gamepad on the on-screen keyboard](docs/screenshots/keyboard.png) | |
 
 <sub>Video frame from *Sol Levante* © Netflix, CC BY 4.0. Posters and artwork belong to their owners and come from TMDB
 through Jellyfin.</sub>

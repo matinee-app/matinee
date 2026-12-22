@@ -60,8 +60,10 @@ for a clean start use a new WORK.
 
 ## What this can't show
 
-- The video: it is black in the pictures. The controls over it are real.
-- Hovering: the real pointer is elsewhere, so what shows only under it goes at once.
+- The video: it is black in the pictures. The controls over it are real. `player:DIR` saves the video's frame and the controls
+  apart (Debug builds).
+- Hovering: the real pointer is elsewhere, so what shows only under it goes at once. `hover:0.6` shows the seek preview (Debug
+  builds).
 - Exactly what Alt+Tab does. `away:1.5` takes the focus from the app's window and gives it back, but no window here is ever
   "in front" as on the owner's desktop.
 

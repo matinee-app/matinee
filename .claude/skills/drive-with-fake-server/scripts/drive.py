@@ -14,6 +14,9 @@ WORK is the folder server.py was given: the app runs on WORK\\data. Steps are do
   type:some text          into what has the focus
   click:x,y  move:x,y     in pixels of the last picture
   shot:C:/path/a.png      the whole window and its menus. The video itself is black.
+  player:C:/path/folder   the player's controls.png, with their transparency, and frame.png, the video (Debug builds)
+  hover:0.6               the seek bar's preview, as if the pointer was that far along it (Debug builds); any real move ends it
+  client                  prints the part of a picture inside the window's frame: x y width height
   away:1.5                another window has the focus for that long
   wait:1.5  windows
 Keys: a-z 0-9 f1-f24 tab enter esc space left right up down home end pgup pgdn menu, with shift ctrl alt.
@@ -105,6 +108,20 @@ def grab(h,w,t):
     dc=u.GetWindowDC(h); m=g.CreateCompatibleDC(dc); b=g.CreateCompatibleBitmap(dc,w,t); g.SelectObject(m,b); u.PrintWindow(h,m,2)
     hd=C.create_string_buffer(struct.pack("<IiiHHIIiiII",40,w,-t,1,32,0,0,0,0,0,0),64); buf=C.create_string_buffer(w*t*4)
     g.GetDIBits(m,b,0,t,buf,hd,0); g.DeleteObject(b); g.DeleteDC(m); u.ReleaseDC(h,dc); return buf.raw
+def client():
+    """The part of a picture inside the window's frame: x, y, width, height."""
+    h,_,_,(l,t,*_)=main(); rc=W.RECT(); o=W.POINT(0,0); u.GetClientRect(h,C.byref(rc)); u.ClientToScreen(h,C.byref(o))
+    return o.x-l,o.y-t,rc.right,rc.bottom
+def player(folder):
+    """What a capture lacks here: controls.png, with its transparency, and frame.png, the video."""
+    made=os.path.join(WORK,"data","picture"); frame=os.path.join(made,"frame.png")
+    if os.path.exists(frame): os.remove(frame)
+    u.PostMessageW(main()[0],0x8000+78,0,0); end=time.time()+20
+    while not os.path.exists(frame):
+        if time.time()>end: sys.exit("No picture of the player after 20 seconds: is a video open, in a Debug build?")
+        time.sleep(.1)
+    os.makedirs(folder,exist_ok=True)
+    for n in ("controls.png","frame.png"): os.replace(os.path.join(made,n),os.path.join(folder,n))
 def shot(out):
     l,t,r,b=main()[3]; X,Y=r-l,b-t
     all_=bytearray(X*Y*4)
@@ -177,6 +194,9 @@ if __name__=="__main__":
             for ch in v: u.PostMessageW(main()[0],0x102,ord(ch),1)
             time.sleep(.25)
         elif c in ("click","move"): mouse(*pos(v),c=="click"); time.sleep(.25)
+        elif c=="hover": u.PostMessageW(main()[0],0x8000+78,1,int(float(v)*1000)); time.sleep(.25)
+        elif c=="player": player(v)
+        elif c=="client": print(*client())
         elif c=="shot": shot(v)
         elif c=="size": x,y=map(int,v.split(",")); u.SetWindowPos(main()[0],0,60,60,x,y,0x14); time.sleep(.3)
         elif c=="away": away(float(v or 1))
