@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.26.0](https://github.com/mtfarkas/matinee/compare/v0.25.0...v0.26.0) (2026-12-22)
+
+
+### Features
+
+* move around Home, libraries, details and search with the arrow keys ([#162](https://github.com/mtfarkas/matinee/issues/162)) ([44e45ea](https://github.com/mtfarkas/matinee/commit/44e45ea207c36496639c8b2d2a0185f149333606))
+* **player:** keep the controls readable over bright pictures ([#161](https://github.com/mtfarkas/matinee/issues/161)) ([e39178a](https://github.com/mtfarkas/matinee/commit/e39178af57a6b9ee6d6c91b6d2bd8cedd3bb295e))
+* **player:** see the time left and when a video ends, with shortcuts in groups and names for screen readers ([#159](https://github.com/mtfarkas/matinee/issues/159)) ([e8919a8](https://github.com/mtfarkas/matinee/commit/e8919a82fa42535d0d660543b7ee1b4c9f6a878f))
+* type with a gamepad on an on-screen keyboard ([#166](https://github.com/mtfarkas/matinee/issues/166)) ([39f8d65](https://github.com/mtfarkas/matinee/commit/39f8d657283417a95827775437a7a148d0764615))
+* use Matinee with a gamepad ([#165](https://github.com/mtfarkas/matinee/issues/165)) ([ed43a6b](https://github.com/mtfarkas/matinee/commit/ed43a6b7d2e0251a3a621fc7e205240cc2aa30f8))
+* use Settings, sign-in, profiles, dialogs and filters with the arrow keys ([#163](https://github.com/mtfarkas/matinee/issues/163)) ([85c3664](https://github.com/mtfarkas/matinee/commit/85c3664faa21bcaa804e5d4a65e486624d13706b))
+* use the player's controls, cards and menus with the keyboard ([#164](https://github.com/mtfarkas/matinee/issues/164)) ([0d8ce59](https://github.com/mtfarkas/matinee/commit/0d8ce591a160a5ca4ffdd8f376c412ac28d42670))
+
 ## [0.25.0](https://github.com/mtfarkas/matinee/compare/v0.24.0...v0.25.0) (2026-12-22)
 
 
