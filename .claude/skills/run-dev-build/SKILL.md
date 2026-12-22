@@ -46,5 +46,5 @@ removing a profile that has accounts, in the dev build ends those sign-ins for t
   running app is usually the owner's. Never stop it. Use the other configuration instead (`-Configuration Release`),
   and build and test in Release too (`dotnet test -c Release`) while it runs.
 - Stop only the process the script started: it prints that process id.
-- A screen past sign-in (the shell, Settings, the player) needs a Jellyfin server. With `-Fresh` there is none, so you
-  can only reach the picker, the profile editor and sign-in. Say so rather than signing in to the owner's server.
+- To check something yourself, use the `drive-with-fake-server` skill: it has a server to sign in to, for everything past
+  sign-in, and doesn't get in the owner's way. Never sign in to the owner's server.

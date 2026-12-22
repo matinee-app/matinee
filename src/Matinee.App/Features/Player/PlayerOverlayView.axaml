@@ -4,6 +4,7 @@
              xmlns:d="using:Matinee.App.Features.Details"
              xmlns:img="using:Matinee.App.Images"
              xmlns:s="using:Matinee.App.Shortcuts"
+             xmlns:nav="using:Matinee.App.Focusing"
              x:Class="Matinee.App.Features.Player.PlayerOverlayView"
              x:DataType="p:PlayerViewModel"
              s:ShortcutTip.Source="{Binding Shortcuts}"
@@ -32,11 +33,10 @@
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
-    <!-- Flat icon buttons on video: no fill until hovered. Never focusable (Space must not "click" them). -->
+    <!-- Flat icon buttons on video: no fill until hovered. -->
     <Style Selector="Button.player">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Padding" Value="8" />
-      <Setter Property="Focusable" Value="False" />
       <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
     </Style>
     <Style Selector="Button.player:pointerover /template/ ContentPresenter">
@@ -55,9 +55,6 @@
     <Style Selector="Button.player.pinned Path.icon">
       <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
     </Style>
-    <Style Selector="Button.accent, Button.plain">
-      <Setter Property="Focusable" Value="False" />
-    </Style>
     <!-- Episode menu: seasons fold flat on the dark flyout; rows are a thumbnail beside code, name and overview. -->
     <Style Selector="Expander.season">
       <Setter Property="Background" Value="Transparent" />
@@ -71,7 +68,6 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="MinHeight" Value="40" />
       <Setter Property="Padding" Value="12,0" />
-      <Setter Property="Focusable" Value="False" />
     </Style>
     <!-- Fluent fills the header near-black on hover and boxes the chevron; here a faint wash, no box. -->
     <Style Selector="Expander.season /template/ ToggleButton#ExpanderHeader /template/ Border#ToggleButtonBackground">
@@ -106,6 +102,10 @@
       <Setter Property="MaxWidth" Value="600" />
       <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
     </Style>
+    <!-- The menu opens on its episode, or on the season itself while that is folded. -->
+    <Style Selector="Expander.season.current:not(:expanded) /template/ ToggleButton#ExpanderHeader">
+      <Setter Property="nav:NavGroup.IsStart" Value="True" />
+    </Style>
     <Style Selector="Expander.season TextBlock.seasonTitle">
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -114,13 +114,13 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-      <Setter Property="Focusable" Value="False" />
       <Setter Property="Padding" Value="12,6" />
       <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
     </Style>
     <!-- The current episode: a faint accent tint (Accent #F0B44C at about 15%) as well as its "Now playing" tag. -->
     <Style Selector="Button.episode.current">
       <Setter Property="Background" Value="#26F0B44C" />
+      <Setter Property="nav:NavGroup.IsStart" Value="True" />
     </Style>
     <Style Selector="Button.episode.current:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#33F0B44C" />
@@ -167,8 +167,39 @@
     <Style Selector="ListBox.tracks">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="MaxHeight" Value="360" />
+      <Setter Property="nav:NavGroup.Kind" Value="List" />
+      <!-- Every row exists, so the arrows can reach it. -->
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+      </Setter>
       <!-- No sideways scroll, so a long track name wraps to the column. -->
       <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="ListBox.tracks ListBoxItem:selected">
+      <Setter Property="nav:NavGroup.IsStart" Value="True" />
+    </Style>
+    <!-- Nothing over the video takes the focus until the keyboard goes into the controls (PlayerFocus): a click must not make
+         Space press a button. In a menu everything does. -->
+    <Style Selector="Button, Slider, p|SeekBar">
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="p|PlayerOverlayView.keys Button, p|PlayerOverlayView.keys Slider, p|PlayerOverlayView.keys p|SeekBar, FlyoutPresenter Button">
+      <Setter Property="Focusable" Value="True" />
+    </Style>
+    <!-- A menu's rows and steps fill it from edge to edge: around them the ring would be cut off. -->
+    <Style Selector="FlyoutPresenter :is(Button)">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" CornerRadius="6" BorderBrush="{DynamicResource AccentLineBrush}" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="p|SeekBar">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border Margin="-6,-2" BorderThickness="2" CornerRadius="8" BorderBrush="{DynamicResource AccentLineBrush}" />
+        </FocusAdornerTemplate>
+      </Setter>
     </Style>
   </UserControl.Styles>
 
@@ -200,7 +231,8 @@
     </Border>
 
     <!-- Top bar: what's playing, then help, pin, info and the video options. -->
-    <Grid x:Name="TopBar" VerticalAlignment="Top" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ControlsVisible}">
+    <Grid x:Name="TopBar" VerticalAlignment="Top" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ControlsVisible}"
+          nav:NavGroup.Kind="Cluster">
       <!-- Only the bars' content (here, the buttons and the seek bar) holds the controls up, not the faded strips around it. -->
       <!-- Back to where playback started from (the way out with the mouse, in a window or fullscreen). -->
       <Button x:Name="PlayerBackButton" Grid.Column="0" Classes="player" Margin="16,14,0,0" VerticalAlignment="Top"
@@ -231,7 +263,7 @@
           <Path Classes="icon" Data="{StaticResource IconVideo}" />
           <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="tracks">
-              <Grid ColumnDefinitions="140,240" RowDefinitions="Auto,*">
+              <Grid ColumnDefinitions="140,240" RowDefinitions="Auto,*" nav:MenuFocus.IsPanel="True">
                 <TextBlock Grid.Column="0" Classes="caption" Text="Aspect ratio" Margin="12,8" />
                 <TextBlock Grid.Column="1" Classes="caption" Text="Picture" Margin="12,8" />
                 <ListBox x:Name="AspectList" Grid.Row="1" Grid.Column="0" Classes="tracks"
@@ -241,19 +273,19 @@
                     <DataTemplate x:DataType="p:AspectOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
                   </ListBox.ItemTemplate>
                 </ListBox>
-                <StackPanel Grid.Row="1" Grid.Column="1" Margin="12,0,12,8" Spacing="4">
+                <StackPanel Grid.Row="1" Grid.Column="1" Margin="12,0,12,8" Spacing="4" nav:NavGroup.Kind="List">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Fill screen" VerticalAlignment="Center" />
-                    <ToggleSwitch x:Name="FillScreenSwitch" Grid.Column="1" OnContent="" OffContent="" Focusable="False"
+                    <ToggleSwitch x:Name="FillScreenSwitch" AutomationProperties.Name="Fill screen" Grid.Column="1" OnContent="" OffContent=""
                                   IsChecked="{Binding FillScreenSwitch, Mode=TwoWay}" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="Deinterlace" VerticalAlignment="Center" />
-                    <ToggleSwitch x:Name="DeinterlaceSwitch" Grid.Column="1" OnContent="" OffContent="" Focusable="False"
+                    <ToggleSwitch x:Name="DeinterlaceSwitch" AutomationProperties.Name="Deinterlace" Grid.Column="1" OnContent="" OffContent=""
                                   IsChecked="{Binding DeinterlaceSwitch, Mode=TwoWay}" />
                   </Grid>
                   <Button x:Name="SaveFrameButton"
-                          s:ShortcutTip.Actions="SaveFrame" s:ShortcutTip.Text="Save frame" Focusable="False" Margin="0,8,0,0"
+                          s:ShortcutTip.Actions="SaveFrame" s:ShortcutTip.Text="Save frame" Margin="0,8,0,0"
                           HorizontalAlignment="Stretch" Command="{Binding SaveFrameCommand}" />
                 </StackPanel>
               </Grid>
@@ -326,8 +358,8 @@
             <SolidColorBrush x:Key="ProgressTrackBrush" Color="#40FFFFFF" />
           </p:SeekBar.Resources>
         </p:SeekBar>
-        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto">
-          <Button Grid.Column="0" Classes="player" Command="{Binding TogglePauseCommand}"
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" nav:NavGroup.Kind="Cluster">
+          <Button x:Name="PlayPauseButton" Grid.Column="0" Classes="player" Command="{Binding TogglePauseCommand}"
                   s:ShortcutTip.Actions="TogglePause" s:ShortcutTip.Tip="Play/pause">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconPlay}" IsVisible="{Binding IsPaused}" />
@@ -379,12 +411,12 @@
               <Path Classes="icon" Data="{StaticResource IconEpisodes}" />
               <Button.Flyout>
                 <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="episodes">
-                  <ScrollViewer x:Name="EpisodesScroll" MaxHeight="480" Width="460" HorizontalScrollBarVisibility="Disabled">
+                  <ScrollViewer x:Name="EpisodesScroll" MaxHeight="480" Width="460" HorizontalScrollBarVisibility="Disabled" nav:MenuFocus.IsMenu="True">
                     <!-- Right gutter: the scroll bar draws over the content, so keep the rows clear of it. -->
                     <ItemsControl ItemsSource="{Binding EpisodeMenu}" Margin="0,0,14,0">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="p:SeasonGroup">
-                          <Expander Classes="season" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                          <Expander Classes="season" Classes.current="{Binding IsCurrent}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
                             <Expander.Header>
                               <TextBlock Classes="seasonTitle" Text="{Binding Title}" />
                             </Expander.Header>
@@ -435,7 +467,7 @@
               <Button.Flyout>
                 <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="tracks">
                   <!-- Track names can be long (release groups, mixes): they wrap rather than cut off. -->
-                  <Grid ColumnDefinitions="260,260" RowDefinitions="Auto,*,Auto">
+                  <Grid ColumnDefinitions="260,260" RowDefinitions="Auto,*,Auto" nav:MenuFocus.IsPanel="True">
                     <TextBlock Grid.Column="0" Classes="caption" Text="Audio" Margin="12,8" />
                     <TextBlock Grid.Column="1" Classes="caption" Text="Subtitles" Margin="12,8" />
                     <ListBox x:Name="AudioList" Grid.Row="1" Grid.Column="0" Classes="tracks" ItemsSource="{Binding Tracks.AudioOptions}"
@@ -451,11 +483,11 @@
                       </ListBox.ItemTemplate>
                     </ListBox>
                     <Border Grid.Row="2" Grid.ColumnSpan="2" Height="1" Margin="12,0" VerticalAlignment="Top" Background="#26FFFFFF" />
-                    <StackPanel Grid.Row="2" Grid.Column="0" Classes="steps">
+                    <StackPanel Grid.Row="2" Grid.Column="0" Classes="steps" nav:NavGroup.Kind="Cluster">
                       <ContentControl Content="{Binding AudioDelay}" ContentTemplate="{StaticResource StepRow}" />
                     </StackPanel>
                     <!-- Nothing to move or resize while subtitles are off. -->
-                    <StackPanel x:Name="SubtitleSteps" Grid.Row="2" Grid.Column="1" Classes="steps"
+                    <StackPanel x:Name="SubtitleSteps" Grid.Row="2" Grid.Column="1" Classes="steps" nav:NavGroup.Kind="Cluster"
                                 IsEnabled="{Binding Tracks.SelectedSubtitle.Subtitle, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
                       <ContentControl Content="{Binding SubtitleDelay}" ContentTemplate="{StaticResource StepRow}" />
                       <ContentControl Content="{Binding SubtitleSize}" ContentTemplate="{StaticResource StepRow}" />
@@ -470,7 +502,7 @@
               <TextBlock Classes="onVideo" FontFeatures="+tnum" Text="{Binding SpeedLabel}" />
               <Button.Flyout>
                 <Flyout Placement="TopEdgeAlignedRight">
-                  <ListBox x:Name="SpeedList" Classes="tracks" Width="120"
+                  <ListBox x:Name="SpeedList" Classes="tracks" Width="120" nav:MenuFocus.IsMenu="True"
                            ItemsSource="{x:Static p:PlayerViewModel.SpeedOptions}"
                            SelectedItem="{Binding SelectedSpeed, Mode=TwoWay}">
                     <ListBox.ItemTemplate>
@@ -495,7 +527,7 @@
           </Button>
           <!-- Above 100 is a software boost; the tick marks normal level. A drag sticks to it (Shift drags freely),
                a double-click resets to it, the wheel steps by 5: see the code-behind. -->
-          <Slider x:Name="VolumeSlider" Grid.Column="11" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}" Focusable="False"
+          <Slider x:Name="VolumeSlider" Grid.Column="11" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}"
                   AutomationProperties.Name="Volume" VerticalAlignment="Center" Ticks="100" TickPlacement="BottomRight"
                   ToolTip.Tip="{Binding Volume, StringFormat={}{0}% · double-click for 100%}"
                   Value="{Binding Volume, Mode=TwoWay}" Margin="4,0,12,0" />
@@ -518,7 +550,7 @@
           <Arc Classes="spinner" Width="24" Height="24" VerticalAlignment="Center" />
           <TextBlock Classes="title" Text="Connection lost. Reconnecting…" VerticalAlignment="Center" />
         </StackPanel>
-        <Button Content="Close" HorizontalAlignment="Right" Background="{DynamicResource SurfaceHoverBrush}" ToolTip.Tip="Close (Esc)"
+        <Button nav:NavGroup.IsStart="True" Content="Close" HorizontalAlignment="Right" Background="{DynamicResource SurfaceHoverBrush}" ToolTip.Tip="Close (Esc)"
                 Command="{Binding CloseCommand}" />
       </StackPanel>
     </Border>
@@ -529,22 +561,22 @@
       <StackPanel Spacing="8">
         <TextBlock Classes="title" Text="{Binding ConnectionError}" />
         <TextBlock Classes="caption" Text="{Binding StoppedAtLabel}" />
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-          <Button Classes="accent" Content="Try again" ToolTip.Tip="Try again (Enter)" Command="{Binding TryAgainCommand}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" nav:NavGroup.Kind="Cluster">
+          <Button nav:NavGroup.IsStart="True" Classes="accent" Content="Try again" ToolTip.Tip="Try again (Enter)" Command="{Binding TryAgainCommand}" />
           <Button Content="Close" Background="{DynamicResource SurfaceHoverBrush}" ToolTip.Tip="Close (Esc)" Command="{Binding CloseCommand}" />
         </StackPanel>
       </StackPanel>
     </Border>
 
     <!-- End screen: up next, with the countdown when autoplay is on. -->
-    <Border HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource SurfaceBrush}"
+    <Border x:Name="UpNextCard" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource SurfaceBrush}"
             CornerRadius="{DynamicResource CardRadius}" Padding="28,24" MinWidth="360"
             IsVisible="{Binding UpNextTitle, Converter={x:Static ObjectConverters.IsNotNull}}">
       <StackPanel Spacing="8">
         <TextBlock Classes="caption" Text="{Binding UpNextLabel}" />
         <TextBlock Classes="title" Text="{Binding UpNextTitle}" TextTrimming="CharacterEllipsis" MaxWidth="480" />
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-          <Button Classes="accent" Content="Play now" ToolTip.Tip="Play now (Enter)" Command="{Binding PlayNextNowCommand}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" nav:NavGroup.Kind="Cluster">
+          <Button nav:NavGroup.IsStart="True" Classes="accent" Content="Play now" ToolTip.Tip="Play now (Enter)" Command="{Binding PlayNextNowCommand}" />
           <Button Classes="plain" Content="Cancel" Command="{Binding CancelUpNextCommand}" IsVisible="{Binding HasCountdown}" />
           <Button Classes="plain" Content="Close" Command="{Binding CloseCommand}" />
         </StackPanel>

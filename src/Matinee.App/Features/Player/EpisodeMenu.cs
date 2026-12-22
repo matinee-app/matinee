@@ -12,6 +12,9 @@ public sealed partial class SeasonGroup(string title, IReadOnlyList<EpisodeEntry
     public string Title { get; } = title;
     public IReadOnlyList<EpisodeEntry> Episodes { get; } = episodes;
 
+    /// <summary>The season the episode now playing is watched in.</summary>
+    public bool IsCurrent { get; init; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Rows))]
     public partial bool IsExpanded { get; set; } = isExpanded;
@@ -63,12 +66,13 @@ public static class EpisodeMenuBuilder
             .Select(season =>
             {
                 var title = season switch { null => "Other", 0 => "Specials", { } n => $"Season {n}" };
+                var isCurrent = current is not null && season == currentSeason;
                 return new SeasonGroup(
                     title,
                     AiredOrder.Season(episodes, season)
                         .Select(e => new EpisodeEntry(e, e.Id == currentId, AiredOrder.IsPlacedIn(e, season)))
                         .ToList(),
-                    kept.TryGetValue(title, out var expanded) ? expanded : current is not null && season == currentSeason);
+                    kept.TryGetValue(title, out var expanded) ? expanded : isCurrent) { IsCurrent = isCurrent };
             })
             .ToList();
     }

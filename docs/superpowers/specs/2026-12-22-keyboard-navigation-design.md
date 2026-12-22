@@ -174,7 +174,8 @@ Two states. **Watching** is as today: arrows seek and set the volume, and every 
   its main button.
 - Left and Right move along the bar. Up and Down move between the top buttons, the skip or undo button when shown, the
   seek bar and the bottom row. Tab moves between those groups.
-- On the seek bar, Left and Right seek by the usual step. On the volume slider they change the volume by the usual step.
+- On the seek bar, Left and Right seek by the usual step, and Enter plays or pauses. On the volume slider Up and Down change
+  the volume by the usual step, and Left and Right go on along the bar: Fullscreen is beyond it.
 - Enter presses the focused control. This state takes only the plain arrows, Tab, Shift+Tab, Enter and Esc, whatever
   the user has set the arrows to. Every other key keeps its shortcut: Space is play/pause, Page Up/Down change chapter
   *(call)*.
@@ -183,7 +184,11 @@ Two states. **Watching** is as today: arrows seek and set the volume, and every 
   the cases they do now, such as while paused or in a menu.
 - Focus on a card, or on the skip or undo button, doesn't time out: it stays until that goes away, even if the bars hide.
   Otherwise Enter on Cancel, pressed a little late, would play the next episode *(call)*.
-- Clicking a control never enters this state, so Space and the arrows keep their meaning for mouse users.
+- Clicking a control never enters this state, and any click leaves it, so Space and the arrows keep their meaning for mouse
+  users.
+- A card that comes up doesn't take the focus. When the focused card, skip or undo button goes away, focus goes to a card
+  that is up now, else back to watching. When a button in a bar goes away, its neighbour gets the focus.
+- Over the keyboard shortcuts panel, Up and Down scroll it, Enter and Esc close it.
 
 While a menu is open, by mouse or keyboard, those same keys belong to it, and Space is still play/pause. It opens with the current choice focused. In the
 episode menu Enter on a season folds it and on an episode plays it. Esc closes the menu and returns to its button if it was
@@ -191,11 +196,29 @@ opened by keyboard, else to watching.
 
 Enter with nothing focused still skips an intro or plays what's next.
 
+**Actions without a key.** The player takes actions apart from keys, for a gamepad. In the controls, cards and menus an action
+does the same whichever device sent it, and nothing there needs Tab or a letter key. While watching, the keyboard's arrows
+stay shortcuts, and an action sent by something else does this:
+
+| Action | While watching |
+|---|---|
+| Up | Shows the controls and focuses the first of the top-right buttons |
+| Down | Shows the controls and focuses Play/Pause |
+| Up or Down with a card up | Focuses the card's main button |
+| Left, Right | Seek by the usual step |
+| Select | Skips, plays what's next or tries again when that is on offer; else plays or pauses |
+| Back | The same as Esc |
+| Page up, page down | Previous, next chapter |
+| Next group | The same as Tab |
+
+After the player closes, focus shows on the page if the player was closed with a key, or if the last thing in it was a
+navigation key or a gamepad's action, not a click.
+
 ## Risks to settle first
 
 - The player's controls are in a second window that is never activated, while keys often arrive in the main one. Focus and
   its ring must work there without breaking what `OverlayLink` does for activation and fullscreen. Try this on real
-  Windows before building the player part.
+  Windows before building the player part. *(Tried on 2026-12-22: they work. The part 3 plan has the details.)*
 - Focusing a card that isn't built yet: it must be scrolled to and built first, also while keys repeat quickly.
 - The card that leaves the tree on Right on Home: find the cause before working around it.
 

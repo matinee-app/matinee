@@ -48,7 +48,7 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnKeyDownBubble, RoutingStrategies.Bubble);
         AddHandler(KeyUpEvent, (_, e) => _heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
         Deactivated += (_, _) => _heldKeys.Clear(); // the release goes to another window
-        AddHandler(KeyUpEvent, (_, e) => Root?.Player?.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => Root?.Player?.Input.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
         Deactivated += (_, _) => Features.Player.PlayerOverlayWindow.ForgetHeldKeyOnceInactive(this, Root?.Player);
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, (_, _) => InputWas(keyboard: false), RoutingStrategies.Tunnel);
@@ -217,7 +217,7 @@ public partial class MainWindow : Window
         if (Root?.Player is { } player)
         {
             // The player has a shortcut of its own for closing it (Alt+Left too), from either window.
-            if (player.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
+            if (player.Input.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
             return;
         }
         if (RunShortcut(e, beatsTextEditing: true) || Navigate(e)) e.Handled = true;
@@ -289,6 +289,7 @@ public partial class MainWindow : Window
         }
         if (e.PropertyName is nameof(RootViewModel.Player) or nameof(RootViewModel.Dialog))
         {
+            TakeOverFromPlayer();
             SuspendPageFocus();
             return;
         }
@@ -302,6 +303,24 @@ public partial class MainWindow : Window
         {
             WindowState = _stateBeforeFullscreen;
         }
+    }
+
+    private Features.Player.PlayerInput? _playerInput; // of the player that is open
+
+    /// <summary>A player opened or closed. Its controls have a window of their own, so what was pressed there, and how it was
+    /// used, only the player knows.</summary>
+    private void TakeOverFromPlayer()
+    {
+        var (before, now) = (_playerInput, _root?.Player?.Input);
+        if (before == now) return;
+        _playerInput = now;
+        if (before is not null)
+        {
+            _heldKeys.Clear();
+            _heldKeys.UnionWith(before.HeldKeys);
+            if (before.UsedKeyboard is { } keyboard) InputWas(keyboard);
+        }
+        now?.AreHeld(_heldKeys);
     }
 
     /// <summary>From a screen without the rail, with the keyboard: the shell doesn't know yet how the user got there.</summary>
