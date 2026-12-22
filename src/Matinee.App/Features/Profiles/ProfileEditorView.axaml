@@ -29,7 +29,7 @@
 
       <StackPanel Spacing="8">
         <TextBlock Classes="caption" Text="Name" />
-        <TextBox x:Name="NameBox" Text="{Binding Name}" MaxLength="30" controls:OnEnter.Command="{Binding SaveCommand}" />
+        <TextBox x:Name="NameBox" AutomationProperties.Name="Name" Text="{Binding Name}" MaxLength="30" controls:OnEnter.Command="{Binding SaveCommand}" />
         <TextBlock x:Name="NameError" Classes="caption" Foreground="{DynamicResource DangerBrush}" Text="{Binding NameError}"
                    IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>

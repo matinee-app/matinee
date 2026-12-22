@@ -2,12 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Features.Player;
 using Matinee.App.Features.Shell;
 using Matinee.App.Focusing;
 using Matinee.App.Gamepads;
+using Matinee.App.Navigation;
 using Matinee.App.Platform;
 using Matinee.App.Shortcuts;
 
@@ -25,10 +27,20 @@ public partial class MainWindow
     private IKeepAwake? _keepAwake;
     private bool _xIsHeld;
 
-    public void UseGamepads(IGamepadSource source, IKeepAwake? keepAwake = null)
+    private ScreenKeyboard? _screenKeyboard;
+
+    private bool _gamepadWasLast; // of all that Matinee can be used with
+    private ConfirmDialogViewModel? _typedIn; // the popup whose box had the focus already
+
+    private bool TypesOnScreen => _screenKeyboard is { IsOpen: true };
+
+    public void UseGamepads(IGamepadSource source, IKeepAwake? keepAwake = null, TimeProvider? time = null)
     {
         _keepAwake = keepAwake;
-        _gamepad = new GamepadInput(TimeProvider.System, work => Dispatcher.UIThread.Post(work, DispatcherPriority.Input));
+        _gamepad = new GamepadInput(time ?? TimeProvider.System, work => Dispatcher.UIThread.Post(work, DispatcherPriority.Input))
+        {
+            Repeats = button => TypesOnScreen ? ScreenKeyboard.Repeats(button) : GamepadInput.RepeatsOnAPage(button),
+        };
         _gamepad.Attach(source);
         _gamepad.Pressed += OnPad;
         _gamepad.Released += OnPadReleased;
@@ -50,10 +62,16 @@ public partial class MainWindow
     {
         if (Root is not { } root) return;
         _keepAwake?.Touch();
+        _gamepadWasLast = true;
         if (button == PadButton.X) _xIsHeld = true;
         if (root is { Player: { } player, Dialog: null })
         {
             PressInPlayer(player, button, isRepeat);
+            return;
+        }
+        if (TypesOnScreen)
+        {
+            _screenKeyboard!.Handle(button);
             return;
         }
         if (root.Shortcuts.IsRecording)
@@ -75,12 +93,42 @@ public partial class MainWindow
                 PressKey(PadButton.Down); // shows where the user is
                 ReleaseKey(PadButton.Down);
                 break;
+            case PadButton.A when focused is TextBox { IsReadOnly: false } box:
+                TypeOnScreen(box);
+                break;
             case PadButton.A or PadButton.X when focused is TextBox:
                 break; // Enter would send the form, and Delete a letter
             default:
                 PressKey(button, isRepeat);
                 break;
         }
+    }
+
+    /// <summary>A popup that asks for a name is there to be typed in: opened with the gamepad, it brings the keyboard along.
+    /// Once: closed again, the keyboard waits for A as anywhere.</summary>
+    private void OnBoxFocused(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is not TextBox box || Root?.Dialog is not { HasInput: true } dialog || dialog == _typedIn) return;
+        _typedIn = dialog;
+        if (!_gamepadWasLast) return;
+        Dispatcher.UIThread.Post(() => // the popup selects its text first
+        {
+            if (Root?.Dialog == dialog && box.IsFocused && !TypesOnScreen) TypeOnScreen(box);
+        });
+    }
+
+    private void TypeOnScreen(TextBox box)
+    {
+        if (_screenKeyboard is null)
+        {
+            _screenKeyboard = new ScreenKeyboard();
+            Grid.SetRowSpan(_screenKeyboard, 2);
+            Layers.Children.Add(_screenKeyboard);
+            // What is held as it opens or closes was pressed for the other: B held to close it mustn't leave the page too.
+            _screenKeyboard.IsOpenChanged += () => _gamepad?.LetGo();
+        }
+        InputWas(keyboard: true);
+        _screenKeyboard.Open(box);
     }
 
     private static void PressInPlayer(PlayerViewModel player, PadButton button, bool isRepeat)
@@ -125,7 +173,7 @@ public partial class MainWindow
     }
 
     /// <summary>To what has the focus, as Avalonia gives it a real key: in an open menu too, which is a window of its own.</summary>
-    private void Raise(Avalonia.Interactivity.RoutedEvent<KeyEventArgs> what, (Key Key, KeyModifiers Modifiers) key)
+    private void Raise(RoutedEvent<KeyEventArgs> what, (Key Key, KeyModifiers Modifiers) key)
     {
         var target = FocusManager?.GetFocusedElement() as InputElement ?? this;
         target.RaiseEvent(new PadKeyEventArgs { RoutedEvent = what, Source = target, Key = key.Key, KeyModifiers = key.Modifiers });

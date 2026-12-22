@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Matinee.App.Gamepads.ScreenKeyboard">
+  <UserControl.Styles>
+    <Style Selector="Button.key">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.key.current">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentLineBrush}" />
+    </Style>
+    <Style Selector="Button.hint">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="8,4" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Over everything: a click beside the keyboard closes it, and does only that. -->
+  <Grid x:Name="Beside" Background="Transparent">
+    <Border x:Name="Panel" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16" Padding="20,16,20,12" Width="672"
+            Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource CardRadius}"
+            BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
+      <StackPanel Spacing="10">
+        <!-- The keyboard may cover the box, so it shows the text itself. -->
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="BoxName" Classes="caption" />
+          <Border Background="{DynamicResource BgBrush}" CornerRadius="{DynamicResource ControlRadius}" Padding="12,8">
+            <ScrollViewer x:Name="TextScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+              <StackPanel Orientation="Horizontal" MinHeight="24">
+                <TextBlock x:Name="Before" FontSize="17" VerticalAlignment="Center" />
+                <Border x:Name="Selected" Background="{DynamicResource AccentBrush}">
+                  <TextBlock x:Name="SelectedText" FontSize="17" VerticalAlignment="Center" Foreground="{DynamicResource OnAccentBrush}" />
+                </Border>
+                <Border x:Name="Caret" Width="2" Height="22" VerticalAlignment="Center" Background="{DynamicResource AccentLineBrush}" />
+                <TextBlock x:Name="After" FontSize="17" VerticalAlignment="Center" />
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+        </StackPanel>
+        <UniformGrid x:Name="KeyGrid" Columns="10" HorizontalAlignment="Center" ColumnSpacing="6" RowSpacing="6" />
+        <WrapPanel x:Name="Hints" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

@@ -29,7 +29,9 @@ public sealed class GamepadInput(TimeProvider time, Action<Action> post)
     public event Action<PadButton>? Released;
 
     /// <summary>Which buttons repeat while held.</summary>
-    public Func<PadButton, bool> Repeats { get; set; } = button => button is PadButton.Up or PadButton.Down or PadButton.Left
+    public Func<PadButton, bool> Repeats { get; set; } = RepeatsOnAPage;
+
+    public static bool RepeatsOnAPage(PadButton button) => button is PadButton.Up or PadButton.Down or PadButton.Left
         or PadButton.Right or PadButton.LT or PadButton.RT or PadButton.VolumeUp or PadButton.VolumeDown;
 
     /// <summary>Off while Matinee isn't in front, or is told not to use gamepads. What is down when it goes on again belongs to

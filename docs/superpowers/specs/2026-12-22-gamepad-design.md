@@ -109,7 +109,8 @@ line or two. In the owner's trial on 2026-12-22 no press came twice.
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- **Opens** with A on any text box that can be edited, in a dialog too. It never opens by itself, nor for the keyboard or mouse. If
+- **Opens** with A on any text box that can be edited, in a dialog too. It never opens for the keyboard or mouse, and by
+  itself only with a popup that asks for a name and was opened with the gamepad (the owner, after trying it). If
   a text box gets the focus on arrival, as in search, A is still needed *(call)*.
 - **Place:** at the bottom centre, over everything, in Matinee's own look, light and dark. It may cover the box, so it shows the
   box's name and text itself, with the caret; a password as dots *(call)*.
@@ -120,8 +121,8 @@ line or two. In the owner's trial on 2026-12-22 no press came twice.
   |---|---|---|---|
   | `1234567890` | `!"#$%&'()*` | `áàâäãåąæçć` | `ăāčďđðēėğģ` |
   | `qwertyuiop` | `+,-./:;<=>` | `éèêëęěíìîï` | `īįıķļľĺłņō` |
-  | `asdfghjkl-` | `` ?@[\]^_`{ `` | `ñńňóòôöõőø` | `œřŕșšśşťțţ` |
-  | `zxcvbnm._@` | `\|}~€£§°«»…` | `úùûüűůýžźż` | `þūųÿŵŷßŋ¿¡` |
+  | `asdfghjkl-` | `` ?@[\]^_`{\| `` | `ñńňóòôöõőø` | `œřŕșšśşťțţ` |
+  | `zxcvbnm._@` | `}~€£§°«»…–` | `úùûüűůýžźż` | `þūųÿŵŷßŋ¿¡` |
 
 - **Buttons:** A types, X deletes, Y is a space, LB and RB move the caret. Menu is done: it closes and does what Enter does in
   that box (connect, sign in, save, confirm). On the sign-in's user name it goes on to the password instead, still open

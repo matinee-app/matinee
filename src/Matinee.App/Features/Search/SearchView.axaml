@@ -8,7 +8,7 @@
              x:DataType="vm:SearchViewModel">
   <Grid RowDefinitions="Auto,Auto,*" Margin="40,32,0,0">
     <TextBox x:Name="QueryBox" Grid.Row="0" nav:NavGroup.IsStart="True" nav:NavGroup.Down="{Binding #RecentRows}" MaxWidth="560" HorizontalAlignment="Left" Width="560"
-             Text="{Binding Query}" PlaceholderText="Movies, shows, episodes, people" />
+             Text="{Binding Query}" AutomationProperties.Name="Search" PlaceholderText="Movies, shows, episodes, people" />
 
     <ItemsControl x:Name="ChipRow" Grid.Row="1" nav:NavGroup.Kind="Cluster" Margin="0,16,0,0" ItemsSource="{Binding Chips}" IsVisible="{Binding ShowChips}">
       <ItemsControl.ItemsPanel>

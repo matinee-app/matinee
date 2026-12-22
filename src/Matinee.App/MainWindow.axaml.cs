@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnKeyDownTunnel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKeyDownBubble, RoutingStrategies.Bubble);
         AddHandler(KeyUpEvent, (_, e) => _heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(GotFocusEvent, OnBoxFocused);
         Deactivated += (_, _) => _heldKeys.Clear(); // the release goes to another window
         AddHandler(KeyUpEvent, (_, e) => Root?.Player?.Input.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
         Deactivated += (_, _) => Features.Player.PlayerOverlayWindow.ForgetHeldKeyOnceInactive(this, Root?.Player);
@@ -167,13 +168,13 @@ public partial class MainWindow : Window
     private readonly HashSet<Key> _heldKeys = [];
     private KeyEventArgs? _press; // the last one
     private bool _isRepeat; // whether that is a held key's
-    private bool _escGoesBack; // what the Esc that is down now began with
+    private bool _escGoesBack, _escClosedKeyboard; // what the Esc that is down now began with
 
     /// <returns>True when it was down already.</returns>
     private bool KeyIsDown(Key key)
     {
         var isRepeat = !_heldKeys.Add(key);
-        if (key == Key.Escape && !isRepeat) _escGoesBack = false;
+        if (key == Key.Escape && !isRepeat) (_escGoesBack, _escClosedKeyboard) = (false, false);
         return isRepeat;
     }
 
@@ -183,6 +184,7 @@ public partial class MainWindow : Window
     {
         if (press == _press) return;
         _press = press;
+        _gamepadWasLast = press is PadKeyEventArgs;
         _isRepeat = KeyIsDown(press.Key);
     }
 
@@ -194,6 +196,7 @@ public partial class MainWindow : Window
     private void InputWas(bool keyboard)
     {
         _keyboard = keyboard;
+        if (!keyboard) _gamepadWasLast = false;
         SetValue(MenuFocus.UsesKeyboardProperty, keyboard);
         Shell?.PageFocus.InputWas(keyboard);
         _screenFocus.InputWas(keyboard);
@@ -212,6 +215,12 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter && _isRepeat && Root is { Player: null } or { Dialog: not null })
         {
             e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && (TypesOnScreen || (_isRepeat && _escClosedKeyboard)))
+        {
+            _screenKeyboard?.Close(); // and nothing else, however long it is held
+            _escClosedKeyboard = e.Handled = true;
             return;
         }
         if (Root?.Dialog is { } dialog)
@@ -304,6 +313,7 @@ public partial class MainWindow : Window
         }
         if (e.PropertyName is nameof(RootViewModel.Player) or nameof(RootViewModel.Dialog))
         {
+            _screenKeyboard?.Close();
             TakeOverFromPlayer();
             SuspendPageFocus();
             return;

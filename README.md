@@ -77,7 +77,8 @@ through Jellyfin.</sub>
 
 ## Gamepad
 
-Xbox-style controllers work on every screen and in the player: connect one and press a button. Typing still needs a keyboard.
+Xbox-style controllers work on every screen and in the player: connect one and press a button. A on a text box opens a
+keyboard on the screen, with its buttons shown below the keys.
 
 | Button | Browsing | In a video |
 |---|---|---|
