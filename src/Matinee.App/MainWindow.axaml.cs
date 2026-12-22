@@ -42,6 +42,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _screenFocus = new ScreenFocus(Layers, () => Shell is null && _root is { Player: null, Dialog: null });
+        _dialogFocus = new ScreenFocus(DialogHost, () => _root?.Dialog is not null);
         AddHandler(KeyDownEvent, OnKeyDownTunnel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKeyDownBubble, RoutingStrategies.Bubble);
         AddHandler(KeyUpEvent, (_, e) => _heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -49,7 +51,7 @@ public partial class MainWindow : Window
         AddHandler(KeyUpEvent, (_, e) => Root?.Player?.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
         Deactivated += (_, _) => Features.Player.PlayerOverlayWindow.ForgetHeldKeyOnceInactive(this, Root?.Player);
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
-        AddHandler(PointerWheelChangedEvent, (_, _) => Shell?.PageFocus.InputWas(keyboard: false), RoutingStrategies.Tunnel);
+        AddHandler(PointerWheelChangedEvent, (_, _) => InputWas(keyboard: false), RoutingStrategies.Tunnel);
         PositionChanged += (_, _) => TrackNormalBounds();
         SizeChanged += (_, _) => TrackNormalBounds();
     }
@@ -136,30 +138,52 @@ public partial class MainWindow : Window
     static MainWindow()
     {
         DropdownWheel.ScrollsThePage();
-        KeyDownEvent.AddClassHandler<PopupRoot>((popup, e) => HeldKeysOf(popup)?.Add(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
-        KeyDownEvent.AddClassHandler<OverlayPopupHost>((popup, e) => HeldKeysOf(popup)?.Add(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
-        KeyUpEvent.AddClassHandler<PopupRoot>((popup, e) => HeldKeysOf(popup)?.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
-        KeyUpEvent.AddClassHandler<OverlayPopupHost>((popup, e) => HeldKeysOf(popup)?.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyDownEvent.AddClassHandler<PopupRoot>((popup, e) => WindowOf(popup)?.KeyIsDown(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyDownEvent.AddClassHandler<OverlayPopupHost>((popup, e) => WindowOf(popup)?.KeyIsDown(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyUpEvent.AddClassHandler<PopupRoot>((popup, e) => WindowOf(popup)?._heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyUpEvent.AddClassHandler<OverlayPopupHost>((popup, e) => WindowOf(popup)?._heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
 
-        static HashSet<Key>? HeldKeysOf(Visual popup)
+        static MainWindow? WindowOf(Visual popup)
         {
             var window = TopLevel.GetTopLevel(popup);
             while (window is PopupRoot { ParentTopLevel: var parent }) window = parent;
-            return (window as MainWindow)?._heldKeys;
+            return window as MainWindow;
         }
     }
 
     // Avalonia doesn't say which presses are repeats of a held key.
     private readonly HashSet<Key> _heldKeys = [];
     private bool _isRepeat; // the press being handled
+    private bool _escGoesBack; // what the Esc that is down now began with
+
+    /// <returns>True when it was down already.</returns>
+    private bool KeyIsDown(Key key)
+    {
+        var isRepeat = !_heldKeys.Add(key);
+        if (key == Key.Escape && !isRepeat) _escGoesBack = false;
+        return isRepeat;
+    }
+
+    // The keyboard where no shell shows, and in a dialog.
+    private readonly ScreenFocus _screenFocus, _dialogFocus;
+
+    private bool _keyboard; // what was used last
+
+    private void InputWas(bool keyboard)
+    {
+        _keyboard = keyboard;
+        Shell?.PageFocus.InputWas(keyboard);
+        _screenFocus.InputWas(keyboard);
+        _dialogFocus.InputWas(keyboard);
+    }
 
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
-        _isRepeat = !_heldKeys.Add(e.Key);
+        _isRepeat = KeyIsDown(e.Key);
         // Only a key that is about the focus: volume, a shortcut or pausing say nothing about how someone finds their way.
         if (Root?.Player is null && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } way
-            && (way is not (NavAction.Select or NavAction.Menu) || Shell?.Keyboard.Focused is not null))
-            Shell?.PageFocus.InputWas(keyboard: true);
+            && (way is not (NavAction.Select or NavAction.Menu) || FocusManager?.GetFocusedElement() is not null))
+            InputWas(keyboard: true);
         if (Root?.Dialog is { } dialog)
         {
             // A dialog owns the keyboard: Esc cancels it, and nothing reaches the page or the player under it.
@@ -167,6 +191,10 @@ public partial class MainWindow : Window
             {
                 dialog.CancelCommand.Execute(null);
                 e.Handled = true; // not also "back" once it has closed
+            }
+            else if (NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } action && _dialogFocus.HandleKey(action, _isRepeat))
+            {
+                e.Handled = true;
             }
             return;
         }
@@ -183,7 +211,7 @@ public partial class MainWindow : Window
     /// arrow, and take the focused card out of the list with it.</summary>
     private bool Navigate(KeyEventArgs e) =>
         Root?.Shortcuts.IsRecording == false && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } action
-        && Shell?.HandleKey(action, _isRepeat) == true;
+        && (Shell is { } shell ? shell.HandleKey(action, _isRepeat) : _screenFocus.HandleKey(action, _isRepeat));
 
     private ShellView? Shell => ShellHost.Presenter?.Child as ShellView;
 
@@ -203,16 +231,19 @@ public partial class MainWindow : Window
         if (RunShortcut(e, beatsTextEditing: false) || (e.Key == Key.Escape && !root.Shortcuts.IsRecording && Escape(root))) e.Handled = true;
     }
 
-    /// <summary>Back; where there is nothing to go back to, between the page and the rail. Held, only back.</summary>
+    /// <summary>Back; where there is nothing to go back to, between the page and the rail. Held, it goes on going back if that
+    /// is what it began with, and not when it began by closing a menu, say.</summary>
     private bool Escape(RootViewModel root)
     {
+        if (_isRepeat && !_escGoesBack) return true;
         if (Shell is { } shell && shell.IsInRail(shell.Keyboard.Focused)) return _isRepeat || shell.SwitchBetweenRailAndPage();
-        return root.TryGoBack() || (!_isRepeat && Shell?.SwitchBetweenRailAndPage() == true);
+        _escGoesBack = root.TryGoBack();
+        return _escGoesBack || (!_isRepeat && Shell?.SwitchBetweenRailAndPage() == true);
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        Shell?.PageFocus.InputWas(keyboard: false);
+        InputWas(keyboard: false);
         if (Root?.Dialog is null && e.GetCurrentPoint(this).Properties.IsXButton1Pressed && Root?.TryGoBack() == true) e.Handled = true;
     }
 
@@ -231,6 +262,11 @@ public partial class MainWindow : Window
             Topmost = _root.IsPinnedPlayback; // the owned controls overlay rides above it
             return;
         }
+        if (e.PropertyName == nameof(RootViewModel.Current))
+        {
+            Dispatcher.UIThread.Post(ShowFocusInShell, DispatcherPriority.Loaded); // its view is made by the next layout
+            return;
+        }
         if (e.PropertyName is nameof(RootViewModel.Player) or nameof(RootViewModel.Dialog))
         {
             SuspendPageFocus();
@@ -246,6 +282,14 @@ public partial class MainWindow : Window
         {
             WindowState = _stateBeforeFullscreen;
         }
+    }
+
+    /// <summary>From a screen without the rail, with the keyboard: the shell doesn't know yet how the user got there.</summary>
+    private void ShowFocusInShell()
+    {
+        if (!_keyboard || Shell is not { } shell || shell.Keyboard.Focused is not null) return;
+        shell.PageFocus.InputWas(keyboard: true);
+        shell.PageFocus.GoToPage();
     }
 
     /// <summary>The page doesn't look after its focus while something else has the keyboard. While a shortcut is being recorded

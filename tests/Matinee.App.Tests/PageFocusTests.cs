@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Features.Cards;
 using Matinee.App.Features.Details;
@@ -272,5 +274,62 @@ public sealed class PageFocusTests : IDisposable
         await _nav.SettleAsync();
 
         Assert.Equal("m21", _nav.FocusedId);
+    }
+
+    /// <summary>What closes a menu or a dialog must not go on to leave the page; holding Esc on a page does go back on and on.</summary>
+    [AvaloniaTheory]
+    [InlineData("menu")]
+    [InlineData("dialog")]
+    [InlineData("page")]
+    public async Task EscHeldGoesBackOnlyIfItBeganThat(string over)
+    {
+        await _nav.StartAsync();
+        _nav.Fixture.ShellVm.Open(NavWindow.Movie(1));
+        await _nav.SettleAsync();
+        _nav.Press(Key.Down);
+        _nav.Press(Key.Escape); // goes back, and is let go
+        await _nav.SettleAsync();
+        _nav.Fixture.ShellVm.Open(NavWindow.Movie(1));
+        await _nav.SettleAsync();
+        _nav.Fixture.ShellVm.Open(NavWindow.Movie(2));
+        await _nav.SettleAsync();
+        var page = _nav.Page;
+        if (over == "dialog") _ = _nav.Fixture.Root.ConfirmAsync("Sure?", "", "Yes");
+        if (over == "menu")
+        {
+            var button = _nav.Window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible);
+            button.Flyout = new Flyout { Content = new Button { Content = "Choice" } };
+            button.Flyout.ShowAt(button);
+        }
+        await _nav.SettleAsync();
+
+        for (var i = 0; i < 3; i++)
+        {
+            _nav.Down(Key.Escape);
+            await _nav.SettleAsync();
+        }
+
+        Assert.Equal(over != "page", _nav.Page == page);
+        Assert.Equal(over != "page", _nav.Fixture.ShellVm.Pages.CanGoBack);
+        Assert.Null(_nav.Fixture.Root.Dialog);
+        _nav.Up(Key.Escape);
+        _nav.Press(Key.Escape);
+        Assert.NotSame(page, _nav.Page);
+    }
+
+    /// <summary>From "Who's watching?" or sign-in, to a new shell or the one that waited under it.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ComingFromAScreenWithoutTheRailOnlyTheKeyboardShowsTheFocus(bool keyboard)
+    {
+        await _nav.StartAsync();
+        _nav.Fixture.Root.ShowLoginOverShell(new(null, null));
+        Dispatcher.UIThread.RunJobs();
+        _nav.Press(Key.Down);
+        if (!keyboard) _nav.Window.MouseDown(new Avalonia.Point(5, 5), MouseButton.Left);
+        _nav.Fixture.Root.RestoreShell();
+        await _nav.SettleAsync();
+        Assert.Equal(keyboard, _nav.FocusedId is not null);
     }
 }

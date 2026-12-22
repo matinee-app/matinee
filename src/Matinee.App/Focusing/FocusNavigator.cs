@@ -153,6 +153,15 @@ public sealed class FocusNavigator
         return true;
     }
 
+    /// <summary>For someone using the keyboard: code that focuses something, or a menu that gives the focus back, doesn't say
+    /// how, and the focus would be out of sight.</summary>
+    internal static void ShowGivenFocus(Control focused, NavigationMethod method)
+    {
+        if (method != NavigationMethod.Unspecified || focused is not (Button or ComboBox)) return;
+        TopLevel.GetTopLevel(focused)?.FocusManager?.Focus(null); // what already has the focus can't be given it again
+        focused.Focus(NavigationMethod.Directional);
+    }
+
     /// <summary>Keys the focused control needs itself.</summary>
     private static bool KeepsFor(Control focused, NavAction action) => focused switch
     {

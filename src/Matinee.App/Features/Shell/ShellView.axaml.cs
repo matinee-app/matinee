@@ -41,12 +41,9 @@ public partial class ShellView : UserControl
         AddHandler(GotFocusEvent, ShowFocusGivenBack);
     }
 
-    /// <summary>A menu that closes gives the focus back without saying how, and it would come back out of sight.</summary>
     private void ShowFocusGivenBack(object? sender, FocusChangedEventArgs e)
     {
-        if (e.NavigationMethod != NavigationMethod.Unspecified || !PageFocus.IsKeyboard || e.Source is not Control { IsFocused: true } control || control is not (Button or ComboBox)) return;
-        TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null); // what already has the focus can't be given it again
-        control.Focus(NavigationMethod.Directional);
+        if (PageFocus.IsKeyboard && e.Source is Control { IsFocused: true } control) FocusNavigator.ShowGivenFocus(control, e.NavigationMethod);
     }
 
     static ShellView() => MenuFocus.KeepOpenOnRelease();

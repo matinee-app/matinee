@@ -11,14 +11,14 @@
   <!-- The system draws the title bar; the window title says what's playing (MainWindow.axaml.cs). Back is in
        the page's left margin (ShellView), in the player's top bar, and top left on the screens without the rail
        (WindowBackButton). -->
-  <Grid RowDefinitions="Auto,*">
+  <Grid x:Name="Layers" RowDefinitions="Auto,*">
 
     <!-- The shell (or login) stays in the tree under the player, hidden, so its pages keep their state. -->
     <ContentControl x:Name="ShellHost" Grid.Row="1" Content="{Binding Current}"
                     IsVisible="{Binding Player, Converter={x:Static ObjectConverters.IsNull}}" />
 
     <!-- Back on the screens without the rail (login over the shell, "Who's watching?", its editor), in the window's corner. -->
-    <Button x:Name="WindowBackButton" Grid.Row="1" Classes="rail" ToolTip.Tip="Back (Esc)"
+    <Button x:Name="WindowBackButton" Grid.Row="1" Classes="rail" TabIndex="0" ToolTip.Tip="Back (Esc)"
             HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,12,0,0"
             Command="{Binding GoBackCommand}" IsVisible="{Binding ShowsWindowBackButton}">
       <Grid Width="72" Height="48">
@@ -33,7 +33,7 @@
     <!-- The update banner outside the shell (login): its own row above the content, so it pushes the page down instead
          of covering its top; the row takes no room while it is hidden, which it always is over a video. In the shell the
          banner sits above the page beside the rail instead (ShellView's ShellUpdateHost). -->
-    <ContentControl x:Name="UpdateHost" Grid.Row="0" Content="{Binding Update}" IsVisible="{Binding ShowsWindowUpdateBanner}"
+    <ContentControl x:Name="UpdateHost" Grid.Row="0" TabIndex="1" Content="{Binding Update}" IsVisible="{Binding ShowsWindowUpdateBanner}"
                     HorizontalAlignment="Center" Margin="16,12,16,12">
       <ContentControl.DataTemplates>
         <DataTemplate x:DataType="upd:UpdateBannerViewModel"><upd:UpdateBanner /></DataTemplate>
