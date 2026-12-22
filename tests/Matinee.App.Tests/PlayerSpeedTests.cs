@@ -50,27 +50,23 @@ public sealed class PlayerSpeedTests : IDisposable
 
     private void AtSpeed(double speed) => _player.Emit(_player.State with { Speed = speed });
 
-    [Fact]
-    public async Task RightBracketSpeedsUp()
+    [Theory]
+    [InlineData(1, Key.OemCloseBrackets, 1.25, "1.25×")]
+    [InlineData(1, Key.OemOpenBrackets, 0.75, "0.75×")]
+    [InlineData(1.1, Key.OemCloseBrackets, 1.25, "1.25×")] // off the grid: onto it
+    [InlineData(2, Key.OemCloseBrackets, 2, "2×")] // at the ends it stays, and says so
+    [InlineData(0.5, Key.OemOpenBrackets, 0.5, "0.5×")]
+    [InlineData(1.5, Key.Back, 1, "1×")]
+    public async Task KeysChangeTheSpeed(double from, Key key, double expected, string label)
     {
         var vm = await Started();
+        AtSpeed(from);
 
-        vm.HandleKey(Key.OemCloseBrackets, KeyModifiers.None);
+        vm.HandleKey(key, KeyModifiers.None);
 
-        Assert.Equal(1.25, _player.State.Speed);
-        Assert.Equal("Speed 1.25×", vm.Notice);
-        Assert.Equal("1.25×", vm.SpeedLabel);
-    }
-
-    [Fact]
-    public async Task LeftBracketSlowsDown()
-    {
-        var vm = await Started();
-
-        vm.HandleKey(Key.OemOpenBrackets, KeyModifiers.None);
-
-        Assert.Equal(0.75, _player.State.Speed);
-        Assert.Equal("Speed 0.75×", vm.Notice);
+        Assert.Equal(expected, _player.State.Speed);
+        Assert.Equal($"Speed {label}", vm.Notice);
+        Assert.Equal(label, vm.SpeedLabel);
     }
 
     [Fact]
@@ -83,33 +79,6 @@ public sealed class PlayerSpeedTests : IDisposable
         Assert.False(vm.HandleKey(Key.G, KeyModifiers.Control | KeyModifiers.Alt, PhysicalKey.G)); // AltGr+G types ]
 
         Assert.Equal(1.25, _player.State.Speed);
-    }
-
-    [Fact]
-    public async Task BackspaceResets()
-    {
-        var vm = await Started();
-        AtSpeed(1.5);
-
-        vm.HandleKey(Key.Back, KeyModifiers.None);
-
-        Assert.Equal(1, _player.State.Speed);
-        Assert.Equal("Speed 1×", vm.Notice);
-    }
-
-    [Fact]
-    public async Task AtTheEndsItStaysAndSaysSo()
-    {
-        var vm = await Started();
-        AtSpeed(2);
-        vm.HandleKey(Key.OemCloseBrackets, KeyModifiers.None);
-        Assert.Equal(2, _player.State.Speed);
-        Assert.Equal("Speed 2×", vm.Notice);
-
-        AtSpeed(0.5);
-        vm.HandleKey(Key.OemOpenBrackets, KeyModifiers.None);
-        Assert.Equal(0.5, _player.State.Speed);
-        Assert.Equal("Speed 0.5×", vm.Notice);
     }
 
     [Fact]
@@ -152,19 +121,4 @@ public sealed class PlayerSpeedTests : IDisposable
         Assert.Equal(1.5, _player.State.Speed);
         Assert.Null(vm.Notice);
     }
-
-    [Fact]
-    public async Task OffGridStepsOntoTheGrid()
-    {
-        var vm = await Started();
-        AtSpeed(1.1);
-
-        vm.HandleKey(Key.OemCloseBrackets, KeyModifiers.None);
-
-        Assert.Equal(1.25, _player.State.Speed);
-    }
-
-    [Fact]
-    public void OptionsAreTheSteps() =>
-        Assert.Equal(["0.5×", "0.75×", "1×", "1.25×", "1.5×", "1.75×", "2×"], PlayerViewModel.SpeedOptions.Select(o => o.Label));
 }

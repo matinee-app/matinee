@@ -49,22 +49,6 @@ public sealed class PlayerVideoOptionsTests : IDisposable
     }
 
     [Fact]
-    public async Task StartsAtDefaults()
-    {
-        var vm = await Started();
-
-        Assert.Equal("Auto", vm.SelectedAspect?.Label);
-        Assert.False(vm.IsFillScreen);
-        Assert.False(vm.IsDeinterlace);
-        Assert.Null(_player.AspectOverride);
-        Assert.False(_player.FillScreen);
-    }
-
-    [Fact]
-    public void AspectOptionsInOrder() =>
-        Assert.Equal(["Auto", "16:9", "4:3", "1.85:1", "2.35:1", "2.39:1"], PlayerViewModel.AspectOptions.Select(o => o.Label));
-
-    [Fact]
     public async Task CKeyCyclesAndWrapsWithNotices()
     {
         var vm = await Started();

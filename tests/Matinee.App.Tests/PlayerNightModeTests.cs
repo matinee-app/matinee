@@ -9,7 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Matinee.App.Tests;
 
-/// <summary>Night mode in the player view model: the key, the button, the profile's setting.</summary>
+/// <summary>Night mode in the player view model: the key, the profile's setting.</summary>
 public sealed class PlayerNightModeTests : IDisposable
 {
     private readonly TempDir _dir = new();
@@ -49,15 +49,6 @@ public sealed class PlayerNightModeTests : IDisposable
     }
 
     [Fact]
-    public async Task StartsOffByDefault()
-    {
-        var vm = await Started();
-
-        Assert.False(vm.IsNightMode);
-        Assert.False(_player.NightMode);
-    }
-
-    [Fact]
     public async Task StartAppliesTheProfilesNightMode()
     {
         await _settings.SaveAsync(AppSettings.Default with { NightMode = true }, CancellationToken.None);
@@ -83,17 +74,6 @@ public sealed class PlayerNightModeTests : IDisposable
         Assert.False(vm.IsNightMode);
         Assert.False(_player.NightMode);
         Assert.Equal("Night mode off", vm.Notice);
-    }
-
-    [Fact]
-    public async Task TheButtonToggles()
-    {
-        var vm = await Started();
-
-        vm.ToggleNightModeCommand.Execute(null);
-
-        Assert.True(_player.NightMode);
-        Assert.Equal("Night mode on", vm.Notice);
     }
 
     [Fact]

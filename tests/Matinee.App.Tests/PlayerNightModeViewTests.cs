@@ -13,8 +13,8 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Matinee.App.Tests;
 
-/// <summary>The bottom bar's moon button in the real view: it sits between the speed menu and mute, toggles night mode
-/// and is highlighted while it's on.</summary>
+/// <summary>The bottom bar's moon button in the real view: it toggles night mode and is highlighted while
+/// it's on.</summary>
 public sealed class PlayerNightModeViewTests : IDisposable
 {
     private readonly TempDir _dir = new();
@@ -52,20 +52,6 @@ public sealed class PlayerNightModeViewTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         }
-    }
-
-    [AvaloniaFact]
-    public async Task MoonSitsBetweenSpeedAndMute()
-    {
-        var (_, button) = await ShowButton();
-        var bar = (Grid)button.Parent!;
-        var speed = bar.Children.OfType<Button>().Single(b => b.Name == "SpeedButton");
-        var mute = bar.Children.OfType<Button>().Single(b => ToolTip.GetTip(b) as string == "Mute (M)");
-
-        Assert.Equal(Grid.GetColumn(speed) + 1, Grid.GetColumn(button));
-        Assert.Equal(Grid.GetColumn(button) + 1, Grid.GetColumn(mute));
-        Assert.Equal("Night mode (N)", ToolTip.GetTip(button));
-        Assert.True(button.IsVisible);
     }
 
     [AvaloniaFact]

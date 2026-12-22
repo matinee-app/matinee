@@ -152,18 +152,6 @@ public sealed class TrickplayServiceTests : IAsyncDisposable
         Assert.Equal([(byte)order[0], 0], service.ImageFor(order[0]));
     }
 
-    [Fact]
-    public async Task FillsEverySlotThenStops()
-    {
-        _source.Auto = true;
-        _player.Emit(Healthy);
-        Start();
-
-        await Wait.Until(() => _ready.Count == Episode.Count, "all thumbnails");
-        await Settle();
-        Assert.Equal(Episode.Count, _source.Requests.Count);
-    }
-
     /// <summary>The hidden mpv holds hundreds of MB on a 4K file, so it mustn't stay for the rest of the video.</summary>
     [Fact]
     public async Task ClosesTheSourceOnceEverySlotIsMade()
@@ -180,16 +168,19 @@ public sealed class TrickplayServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ClosesTheSourceWhenTheSlotsLeftHaveFailedForGood()
+    public async Task AFailedSlotIsRetriedOnceThenLeftEmptyAndTheSourceCloses()
     {
+        var bad = Episode.FillOrder()[0];
         _source.Auto = true;
-        _source.Fails = at => at == At(10);
+        _source.Fails = at => at == At(bad);
         _player.Emit(Healthy);
-        Start();
+        var service = Start();
 
         await Wait.Until(() => _source.Disposed, "the source to close");
         Assert.Equal(Episode.Count - 1, _ready.Count);
-        Assert.Equal(2, _source.Requests.Count(at => at == At(10))); // its retry came first
+        Assert.Equal(2, _source.Requests.Count(at => at == At(bad)));
+        Assert.Null(service.ImageFor(bad));
+        Assert.Equal(0, _failures); // previews stay on
     }
 
     [Fact]
@@ -297,22 +288,6 @@ public sealed class TrickplayServiceTests : IAsyncDisposable
         await Wait.Until(() => _source.Requests.Count == 2, "the hover and its neighbour on the same sheet");
         await Settle();
         Assert.Equal([At(100), At(101)], _source.Requests);
-    }
-
-    [Fact]
-    public async Task FailedSlotRetriedOnceThenLeftEmpty()
-    {
-        var bad = Episode.FillOrder()[0];
-        _source.Auto = true;
-        _source.Fails = p => p == At(bad);
-        _player.Emit(Healthy);
-        var service = Start();
-
-        await Wait.Until(() => _ready.Count == Episode.Count - 1, "every other slot");
-        await Settle();
-        Assert.Equal(2, _source.Requests.Count(r => r == At(bad)));
-        Assert.Null(service.ImageFor(bad));
-        Assert.Equal(0, _failures);
     }
 
     [Fact]
