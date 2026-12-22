@@ -97,10 +97,11 @@ public static class MenuFocus
     private static TopLevel? WindowOf(Control content)
     {
         var window = TopLevel.GetTopLevel(content);
-        return window is PopupRoot { ParentTopLevel: var parent } ? parent : window;
+        while (window is PopupRoot { ParentTopLevel: var parent }) window = parent;
+        return window;
     }
 
-    private static bool OpenedWithKeys(Control content)
+    internal static bool OpenedWithKeys(Control content)
     {
         var window = WindowOf(content);
         return window?.GetValue(UsesKeyboardProperty)

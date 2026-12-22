@@ -10,7 +10,7 @@ namespace Matinee.App.Gamepads;
 /// <remarks>Without SDL (its library is missing, or it can't start) there are no gamepads, and that is all.</remarks>
 public sealed partial class SdlGamepads(Action<string, Exception> log) : IGamepadSource
 {
-    private const int ReadEveryMs = 8, LookEveryMs = 250; // with a controller, and while there is none
+    private const int ReadEveryMs = 8, LookEveryMs = 250; // with a controller (Windows makes it about 16), and while there is none
 
     private static readonly Lock Sdl = new(); // one reader at a time: the last one may still be closing
     private ManualResetEventSlim? _stop; // of the reader that runs
@@ -47,6 +47,8 @@ public sealed partial class SdlGamepads(Action<string, Exception> log) : IGamepa
             if (stop.IsSet) return;
             // SDL has no window here to tell it whether Matinee is in front. GamepadInput sees to that.
             SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"u8);
+            // It would speed up Windows' timer for as long as Matinee runs, with no controller too, which costs battery.
+            SDL_SetHint(SDL_HINT_TIMER_RESOLUTION, "0"u8);
             if (!SDL_Init(SDL_InitFlags.SDL_INIT_GAMEPAD)) throw new InvalidOperationException("SDL can't start: " + SDL_GetError());
             try
             {
@@ -66,6 +68,10 @@ public sealed partial class SdlGamepads(Action<string, Exception> log) : IGamepa
     private unsafe void Read(ManualResetEventSlim stop)
     {
         var open = new Dictionary<SDL_JoystickID, nint>();
+#if DEBUG
+        _madeUpPad = 0; // it went with the last reader
+        _madeUp.Clear();
+#endif
         do
         {
 #if DEBUG

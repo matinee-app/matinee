@@ -18,7 +18,7 @@ public sealed partial class PlayerViewModel
     [ObservableProperty] public partial string? StoppedAtLabel { get; private set; }
 
     /// <summary>Nothing plays, so there is nothing to pause, seek or skip.</summary>
-    private bool IsConnectionLost => IsReconnecting || ConnectionError is not null;
+    internal bool IsConnectionLost => IsReconnecting || ConnectionError is not null;
 
     [RelayCommand]
     private void TryAgain() => _session?.TryAgain();

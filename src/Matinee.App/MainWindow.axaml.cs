@@ -150,9 +150,8 @@ public partial class MainWindow : Window
         static void OnKeyDownInPopup(Visual popup, KeyEventArgs e)
         {
             if (WindowOf(popup) is not { } window) return;
-            // A dropdown is part of its page, and the window has seen the key: asked again, it would take it for held.
-            var isRepeat = e == window._press ? window._isRepeat : window.KeyIsDown(e.Key);
-            if (isRepeat && e.Key == Key.Enter) e.Handled = true; // held since it opened the menu
+            window.Note(e);
+            if (window._isRepeat && e.Key == Key.Enter) e.Handled = true; // held since it opened the menu
             if (window.Root?.Player is null && NavKeys.ActionOf(e.Key, e.KeyModifiers) is not null) window.InputWas(keyboard: true);
         }
 
@@ -166,7 +165,7 @@ public partial class MainWindow : Window
 
     // Avalonia doesn't say which presses are repeats of a held key.
     private readonly HashSet<Key> _heldKeys = [];
-    private KeyEventArgs? _press; // the last one that came through this window
+    private KeyEventArgs? _press; // the last one
     private bool _isRepeat; // whether that is a held key's
     private bool _escGoesBack; // what the Esc that is down now began with
 
@@ -176,6 +175,15 @@ public partial class MainWindow : Window
         var isRepeat = !_heldKeys.Add(key);
         if (key == Key.Escape && !isRepeat) _escGoesBack = false;
         return isRepeat;
+    }
+
+    /// <summary>One press passes here more than once where a popup is part of what opened it: a dropdown of its page, a
+    /// submenu of its menu. Counted again, it would look like a held key.</summary>
+    private void Note(KeyEventArgs press)
+    {
+        if (press == _press) return;
+        _press = press;
+        _isRepeat = KeyIsDown(press.Key);
     }
 
     // The keyboard where no shell shows, and in a dialog.
@@ -194,8 +202,7 @@ public partial class MainWindow : Window
 
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
-        _isRepeat = KeyIsDown(e.Key);
-        _press = e;
+        Note(e);
         _screenFocus.Navigator.LeavesTextBoxes = _dialogFocus.Navigator.LeavesTextBoxes = e is PadKeyEventArgs;
         // Only a key that is about the focus: volume, a shortcut or pausing say nothing about how someone finds their way.
         if (Root?.Player is null && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } way

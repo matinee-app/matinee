@@ -94,6 +94,16 @@ public sealed class GamepadRoutingTests : IDisposable
         await PressAsync(PadButton.Menu, PadButton.Down, PadButton.Down, PadButton.A);
         Assert.False(menu.IsOpen);
         Assert.Contains(_nav.Server.Calls, c => c.Contains("m1", StringComparison.Ordinal) && c.StartsWith("SetPlayed", StringComparison.Ordinal));
+
+        // A submenu is a menu within a menu, and its entries arrive after it has opened. The menu goes on from the entry used last.
+        var answer = new TaskCompletionSource();
+        _nav.Server.BeforeCall = (member, _) => member == nameof(IMediaServer.GetPlaylistsAsync) ? answer.Task : Task.CompletedTask;
+        await PressAsync(PadButton.Menu, PadButton.Down, PadButton.Down, PadButton.Right);
+        answer.SetResult();
+        await _nav.SettleAsync();
+        Assert.Equal("New playlist…", (_nav.Focused as MenuItem)?.Header);
+        await PressAsync(PadButton.A);
+        Assert.Equal(["New playlist"], _nav.Fixture.Shell.Prompts);
     }
 
     /// <summary>The press goes to the page then, and not to what is gone.</summary>

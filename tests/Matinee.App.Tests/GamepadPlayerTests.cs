@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Matinee.App.Gamepads;
+using Matinee.Core;
 
 namespace Matinee.App.Tests;
 
@@ -98,6 +99,35 @@ public sealed class GamepadPlayerTests : IDisposable
         if (state != "menu") Assert.Equal(focused, _f.Focused);
         Press(PadButton.Y);
         Assert.True(_f.Vm.IsFullscreen);
+    }
+
+    /// <summary>There is nothing to seek in then, and the card's buttons are side by side.</summary>
+    [AvaloniaTheory]
+    [InlineData(true, PadButton.Right, "Play now")]
+    [InlineData(true, PadButton.Left, "Play now")]
+    [InlineData(false, PadButton.Right, "Close")]
+    public async Task SidewaysGoesToACardThatIsUp(bool ended, PadButton button, string first)
+    {
+        await StartAsync();
+        if (ended)
+        {
+            _f.At(TimeSpan.FromMinutes(24));
+            _f.Player.RaiseEnded();
+            await Wait.Until(() => _f.Vm.UpNextTitle is not null, "the end screen");
+        }
+        else
+        {
+            _f.Server.Throws[nameof(IMediaServer.GetPlaybackSourcesAsync)] = new HttpRequestException("down");
+            _f.Player.RaiseFailed("The stream stopped before the end.");
+        }
+        PlayerOverlayFixture.Pump();
+
+        Press(button);
+        Assert.Equal((first, true), (_f.Focused, _f.ShowsRing));
+        Assert.Empty(_f.Player.SeeksBy);
+        if (!ended) return;
+        Press(PadButton.Right);
+        Assert.Equal("Cancel", _f.Focused);
     }
 
     /// <summary>The end of a video, and leaving it: what was held is over with it.</summary>

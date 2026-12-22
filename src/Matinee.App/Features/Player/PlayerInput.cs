@@ -59,6 +59,9 @@ public sealed class PlayerInput(PlayerViewModel player)
         {
             case NavAction.Up or NavAction.Down or NavAction.NextGroup or NavAction.PreviousGroup:
                 return Controls?.Enter(action) == true;
+            // A card over a video that has ended or stopped: there is nothing to seek in, and its buttons are side by side.
+            case NavAction.Left or NavAction.Right when player.UpNextTitle is not null || player.IsConnectionLost:
+                return Controls?.Enter(action) == true;
             case NavAction.Left:
                 player.Execute(PlayerCommand.SeekBack);
                 return true;
