@@ -21,11 +21,16 @@ public sealed class UiStateStoreTests : IDisposable
     }
 
     [Fact]
-    public void WindowRoundTrips()
+    public void WindowAndFullscreenRoundTripWithoutLosingEachOther()
     {
         new UiStateStore(_dir).SaveWindow(Placement);
+        Assert.Equal(new UiState(Placement, IsFullscreen: false), new UiStateStore(_dir).Load());
 
-        Assert.Equal(Placement, new UiStateStore(_dir).Load().Window);
+        new UiStateStore(_dir).SaveFullscreen(true);
+        Assert.Equal(new UiState(Placement, IsFullscreen: true), new UiStateStore(_dir).Load());
+
+        new UiStateStore(_dir).SaveWindow(Placement with { X = 0 });
+        Assert.Equal(new UiState(Placement with { X = 0 }, IsFullscreen: true), new UiStateStore(_dir).Load());
     }
 
     [Fact]

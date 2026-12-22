@@ -70,12 +70,12 @@ public sealed class PlayerReconnectTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task EscClosesAtOnceEvenFromFullscreen(bool givenUp)
+    public async Task EscClosesAtOnceEvenWithTheInfoCardOpen(bool givenUp)
     {
         var vm = await Dropped();
         Assert.True(vm.IsReconnecting);
         if (givenUp) await GivenUp(vm);
-        vm.IsFullscreen = true;
+        vm.ToggleInfoCommand.Execute(null);
 
         vm.HandleKey(Key.Escape, KeyModifiers.None);
 

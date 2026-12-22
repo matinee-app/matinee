@@ -92,8 +92,9 @@ keyboard on the screen, with its buttons shown below the keys.
 | Menu (≡) | The menu of a title | |
 | Right stick | | Volume |
 
-To close Matinee, open the profile menu at the side. If every press counts twice, Steam is sending the controller as a
-keyboard too: turn off **Settings → Shortcuts → Use a gamepad**, or Steam's desktop layout for it.
+To make Matinee fullscreen or to close it, open the profile menu at the side. If every press counts twice, Steam is
+sending the controller as a keyboard too: turn off **Settings → Shortcuts → Use a gamepad**, or Steam's desktop layout
+for it.
 
 ## Shortcuts
 
@@ -130,7 +131,7 @@ In the player:
 | I | Show / hide playback info |
 | ? | Show the keys over the video |
 | Alt+Left | Close the player |
-| Esc | Close a menu, the key list or the playback info, then leave fullscreen, then stop playback (at once while the connection is lost) |
+| Esc | Close a menu, the key list or the playback info, then stop playback (at once while the connection is lost) |
 
 Everywhere else:
 
@@ -140,6 +141,10 @@ Everywhere else:
 | Ctrl+L | Go to the search box (on the Search page) |
 | F5 | Refresh |
 | Alt+Left, Esc | Back |
+| F11 | Fullscreen |
+
+Fullscreen is for the whole app: switched in a video or in the library, it stays until you switch it again, also the next
+time Matinee starts. Esc goes back and never leaves it.
 
 A single click on the video never pauses.
 

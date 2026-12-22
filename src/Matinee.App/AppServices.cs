@@ -100,7 +100,15 @@ public sealed class AppServices
         Secrets = env.Secrets;
         Api = new HttpClient(env.ApiHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(15) };
         Images = new HttpClient(env.ImageHandler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
-        Root = new RootViewModel(CreateLogin, CreateShell, env.Time, CreateProfiles) { Shortcuts = Shortcuts };
+        Root = new RootViewModel(CreateLogin, CreateShell, env.Time, CreateProfiles)
+        {
+            Shortcuts = Shortcuts,
+            IsFullscreen = UiState.Load().IsFullscreen,
+        };
+        Root.PropertyChanged += (_, e) => // at once: a TV's PC may just be switched off
+        {
+            if (e.PropertyName == nameof(RootViewModel.IsFullscreen)) UiState.SaveFullscreen(Root.IsFullscreen);
+        };
         _accounts = new AppAccounts(this);
         Avatars = new AvatarStore(Profiles, (area, e) => Log.Write(area, e));
         _profiles = new AppProfiles(this);
@@ -203,7 +211,7 @@ public sealed class AppServices
         }
     }
 
-    /// <summary>The window's placement (grid choices are per account, in <see cref="SignedIn.Grids"/>).</summary>
+    /// <summary>The window's placement and fullscreen (grid choices are per account, in <see cref="SignedIn.Grids"/>).</summary>
     public UiStateStore UiState { get; }
     public ISecretStore Secrets { get; }
     public HttpClient Api { get; }

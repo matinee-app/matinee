@@ -86,15 +86,14 @@ public sealed class PlayerFocusTests : IDisposable
     public async Task BackLeavesTheControlsFirst()
     {
         await _f.StartAsync();
-        _f.Vm.IsFullscreen = true;
         _f.Act(NavAction.Down, NavAction.Back);
         Assert.Null(_f.Focused);
-        Assert.True(_f.Vm.IsFullscreen);
+        Assert.Null(_f.Vm.PendingClose);
 
         _f.Act(NavAction.Left);
         Assert.Single(_f.Player.SeeksBy);
         _f.Act(NavAction.Back);
-        Assert.False(_f.Vm.IsFullscreen);
+        Assert.NotNull(_f.Vm.PendingClose);
     }
 
     [AvaloniaFact]

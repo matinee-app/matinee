@@ -202,7 +202,7 @@ public sealed class ShortcutsPageTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(_f.Shortcuts.Set.HasChanges);
-        Assert.Equal("Add a key for Back", Focused(window)); // the row above the button, which is now disabled
+        Assert.Equal("Add a key for Fullscreen", Focused(window)); // the row above the button, which is now disabled
         window.Close();
     }
 

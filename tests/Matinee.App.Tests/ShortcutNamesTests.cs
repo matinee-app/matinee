@@ -71,7 +71,7 @@ public class ShortcutNamesTests
         Assert.Equal("Media previous", Help("Restart this video"));
         Assert.Equal("Ctrl+Z", Help("Audio delay −100 ms"));
         Assert.Equal("?", Help("Show these keys"));
-        Assert.Equal("Esc", Help("Close a menu, leave fullscreen, or close the player"));
+        Assert.Equal("Esc", Help("Close a menu, or close the player"));
         Assert.Null(Help("Refresh")); // the player's keys only
 
         Change(PlayerCommand.ToggleMute);
