@@ -10,29 +10,38 @@
              x:DataType="vm:ShellViewModel"
              s:ShortcutTip.Source="{Binding Shortcuts}">
   <UserControl.DataTemplates>
-    <!-- One rail button: 48×48 hit area, 24-DIP icon, label in the tooltip, accent bar when selected. -->
+    <!-- One rail button: a 24-DIP icon in the slim rail's 72, the name beside it when the rail is open (in the tooltip
+         when it isn't), accent bar when selected. -->
     <DataTemplate x:DataType="vm:RailItem">
       <Button Classes="rail" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Label}"
               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).SelectCommand}"
-              CommandParameter="{Binding}">
-        <Grid Width="72" Height="48">
+              CommandParameter="{Binding}" ContextRequested="OnRailMenuRequested">
+        <Button.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Hide from rail" Command="{Binding HideCommand}" />
+            <MenuItem Header="Customize rail…" Command="{Binding CustomizeCommand}" />
+          </ContextMenu>
+        </Button.ContextMenu>
+        <Grid ColumnDefinitions="72,*" Height="48">
           <Border Classes="railBar" HorizontalAlignment="Left" Width="3" Margin="0,10" />
           <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center"
                 Data="{Binding IconKey, Converter={x:Static fmt:IconConverter.Instance}}" />
+          <TextBlock Grid.Column="1" Classes="railName" Text="{Binding Label}" />
         </Grid>
       </Button>
     </DataTemplate>
   </UserControl.DataTemplates>
 
-  <Grid ColumnDefinitions="72,*">
-    <Border Grid.Column="0" Background="{DynamicResource RailBrush}">
+  <Grid ColumnDefinitions="Auto,*">
+    <Border x:Name="RailPanel" Grid.Column="0" Classes="railPanel" Classes.open="{Binding RailState.ShowsNames}" Background="{DynamicResource RailBrush}">
       <DockPanel x:Name="Rail" Margin="0,16">
         <ContentControl DockPanel.Dock="Bottom" Content="{Binding SettingsItem}" />
         <!-- Refresh, just above Settings: not a page, so not a RailItem. -->
         <Button x:Name="RefreshButton" DockPanel.Dock="Bottom" Classes="rail" s:ShortcutTip.Actions="App.Refresh" s:ShortcutTip.Tip="Refresh"
                 Command="{Binding ReloadAllCommand}" Margin="0,0,0,4">
-          <Grid Width="72" Height="48">
+          <Grid ColumnDefinitions="72,*" Height="48">
             <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconRefresh}" />
+            <TextBlock Grid.Column="1" Classes="railName" Text="Refresh" />
           </Grid>
         </Button>
         <Border DockPanel.Dock="Bottom" Classes="railDivider" />
@@ -41,21 +50,26 @@
         <Button x:Name="ServerButton" DockPanel.Dock="Bottom" Classes="rail railSlot" Margin="0,0,0,8"
                 DataContext="{Binding Switcher}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                 ToolTip.Tip="{Binding ToolTip}" x:DataType="vm:AccountSwitcherViewModel">
-          <StackPanel Width="72" Spacing="3">
-            <Grid Width="40" Height="40" HorizontalAlignment="Center">
-              <Border Classes="serverBadge" Width="36" Height="36" CornerRadius="10" HorizontalAlignment="Center"
-                      VerticalAlignment="Center">
-                <TextBlock Text="{Binding Initials}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
-                           VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
-              </Border>
-              <Border Width="16" Height="16" CornerRadius="8" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                      Background="{DynamicResource RailBrush}">
-                <Path Classes="icon" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.5"
-                      HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconServer}" />
-              </Border>
-            </Grid>
-            <TextBlock Classes="railCaption" Text="{Binding ServerName}" />
-          </StackPanel>
+          <Grid ColumnDefinitions="72,*">
+            <StackPanel Spacing="3">
+              <Grid Width="40" Height="40" HorizontalAlignment="Center">
+                <Border Classes="serverBadge" Width="36" Height="36" CornerRadius="10" HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Initials}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
+                             VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+                </Border>
+                <Border Width="16" Height="16" CornerRadius="8" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                        Background="{DynamicResource RailBrush}">
+                  <Path Classes="icon" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.5"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconServer}" />
+                </Border>
+              </Grid>
+              <TextBlock Classes="railCaption" Text="{Binding ServerName}" />
+            </StackPanel>
+            <Panel Grid.Column="1" Height="40" VerticalAlignment="Top">
+              <TextBlock Classes="railName" Text="{Binding ServerName}" />
+            </Panel>
+          </Grid>
           <Button.Flyout>
             <Flyout Placement="RightEdgeAlignedBottom">
               <StackPanel Spacing="4" MinWidth="220" Button.Click="OnServerFlyoutClick">
@@ -90,10 +104,15 @@
         <Button x:Name="ProfileButton" DockPanel.Dock="Bottom" Classes="rail railSlot" Margin="0,0,0,8"
                 DataContext="{Binding ProfileSwitcher}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                 ToolTip.Tip="{Binding ToolTip}" x:DataType="vm:ProfileSwitcherViewModel">
-          <StackPanel Width="72" Spacing="3">
-            <prof:AvatarView Size="36" ColorKey="{Binding ColorKey}" Picture="{Binding Picture}" HorizontalAlignment="Center" />
-            <TextBlock Classes="railCaption" Text="{Binding Name}" />
-          </StackPanel>
+          <Grid ColumnDefinitions="72,*">
+            <StackPanel Spacing="3">
+              <prof:AvatarView Size="36" ColorKey="{Binding ColorKey}" Picture="{Binding Picture}" HorizontalAlignment="Center" />
+              <TextBlock Classes="railCaption" Text="{Binding Name}" />
+            </StackPanel>
+            <Panel Grid.Column="1" Height="36" VerticalAlignment="Top">
+              <TextBlock Classes="railName" Text="{Binding Name}" />
+            </Panel>
+          </Grid>
           <Button.Flyout>
             <Flyout Placement="RightEdgeAlignedBottom">
               <StackPanel Spacing="4" MinWidth="220" Button.Click="OnProfileFlyoutClick">
@@ -132,6 +151,14 @@
                 IsVisible="{Binding $parent[Window].((nav:RootViewModel)DataContext).CanGoBack, FallbackValue=False}">
           <Grid Width="72" Height="48">
             <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconBack}" />
+          </Grid>
+        </Button>
+        <!-- Opens and closes the rail; in a window too narrow for an open one it is off, and its tooltip says why. -->
+        <Button x:Name="RailToggle" DockPanel.Dock="Top" Classes="rail" Margin="0,0,0,4" Command="{Binding RailState.ToggleCommand}"
+                ToolTip.Tip="{Binding RailState.ToggleTip}" ToolTip.ShowOnDisabled="True">
+          <Grid ColumnDefinitions="72,*" Height="48">
+            <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconMenu}" />
+            <TextBlock Grid.Column="1" Classes="railName" Text="Matinee" />
           </Grid>
         </Button>
         <ContentControl DockPanel.Dock="Top" Content="{Binding Home}" Margin="0,0,0,4" />

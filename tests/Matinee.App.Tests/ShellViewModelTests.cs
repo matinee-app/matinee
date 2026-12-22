@@ -247,6 +247,56 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task HidingALibraryKeepsTheRestOfTheOrder()
+    {
+        _f.Context.RailLayout!.Save([new("lib-shows", true), new("gone", false), new("lib-movies", true)]);
+        _f.Server.Libraries = [MoviesLib, ShowsLib];
+        var shell = new ShellViewModel(_f.Context);
+        await shell.StartAsync();
+
+        shell.Libraries[0].HideCommand!.Execute(null);
+
+        Assert.Equal(["Movies"], shell.Libraries.Select(r => r.Label));
+        Assert.Equal([new("lib-shows", false), new("lib-movies", true), new("gone", false)], _f.Context.RailLayout.Load());
+    }
+
+    [Fact]
+    public async Task HidingALibraryWhileTheLayoutFileIsLockedSavesNothingAndSaysSo()
+    {
+        var path = Path.Combine(_f.DataDirectory, "rail-layout.json");
+        await File.WriteAllTextAsync(path, """{ "rows": [ { "id": "lib-shows" }, { "id": "lib-movies" } ] }""");
+        _f.Server.Libraries = [MoviesLib, ShowsLib];
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var shell = new ShellViewModel(_f.Context);
+            await shell.StartAsync();
+            shell.Libraries[0].HideCommand!.Execute(null);
+            Assert.Equal(2, shell.Libraries.Count);
+        }
+
+        Assert.Equal(["Couldn't read your side rail layout."], _f.Notices);
+        Assert.Equal(["lib-shows", "lib-movies"], _f.Context.RailLayout!.Load().Select(c => c.Id));
+    }
+
+    [Fact]
+    public async Task CustomizeOpensTheRailsSettings()
+    {
+        _f.Server.Libraries = [MoviesLib];
+        var shell = new ShellViewModel(_f.Context);
+        await shell.StartAsync();
+
+        shell.Libraries[0].CustomizeCommand!.Execute(null);
+        var settings = Assert.IsType<Features.Settings.SettingsViewModel>(shell.Pages.Current);
+        Assert.Equal(Features.Settings.SettingsCategory.SideRail, settings.Category);
+
+        settings.Category = Features.Settings.SettingsCategory.About;
+        shell.Libraries[0].CustomizeCommand!.Execute(null);
+        Assert.Same(settings, shell.Pages.Current);
+        Assert.Equal(Features.Settings.SettingsCategory.SideRail, settings.Category);
+        Assert.Same(shell.RailState, settings.Rail); // the switch there and the rail's button agree
+    }
+
+    [Fact]
     public async Task AClosedShellNoLongerFollowsTheLayout()
     {
         _f.Server.Libraries = [MoviesLib];

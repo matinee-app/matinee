@@ -44,6 +44,9 @@ public sealed record AppSettings
     /// the player (W, the Video menu) or in Settings, kept from the last playback like <see cref="NightMode"/>.</summary>
     public bool FillScreen { get; init; }
 
+    /// <summary>The side rail is open, with names beside its icons. Toggled in the rail or in Settings.</summary>
+    public bool RailOpen { get; init; } = true;
+
     /// <summary>Chapter names (lowercase) that mark an intro, when the server has no media segments.</summary>
     public IReadOnlyList<string> IntroKeywords { get; init; } = Segments.ChapterKeywords.Default.Intro;
 
@@ -90,6 +93,7 @@ public sealed record AppSettings
         && Volume == other.Volume
         && NightMode == other.NightMode
         && FillScreen == other.FillScreen
+        && RailOpen == other.RailOpen
         && IntroKeywords.SequenceEqual(other.IntroKeywords)
         && OutroKeywords.SequenceEqual(other.OutroKeywords)
         && AutoSkip == other.AutoSkip
@@ -99,7 +103,7 @@ public sealed record AppSettings
         && SameShortcuts(this, other);
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, Shortcuts.Count));
+        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, RailOpen, Shortcuts.Count));
 }
 
 /// <summary>What the player skips by itself: nothing (the skip button only), intros, or intros and credits.</summary>

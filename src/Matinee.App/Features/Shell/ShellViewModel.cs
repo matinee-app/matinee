@@ -41,6 +41,12 @@ public sealed partial class RailItem(string label, string iconKey, Func<PageView
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+
+    /// <summary>"Hide from rail"; null for Home, Search and Settings, which always show.</summary>
+    public IRelayCommand? HideCommand { get; init; }
+
+    /// <summary>"Customize rail…": Settings › Side rail; null like <see cref="HideCommand"/>.</summary>
+    public IRelayCommand? CustomizeCommand { get; init; }
 }
 
 /// <summary>
@@ -62,10 +68,11 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     {
         _context = context;
         Shortcuts = context.Shortcuts ?? new ShortcutService();
+        RailState = new RailState(context.Settings, context.Notify);
         _playlists = new Features.Playlists.PlaylistActions(context);
         Home = new RailItem("Home", "IconHome", () => new HomeViewModel(_context, this));
         Search = new RailItem("Search", "IconSearch", () => new SearchViewModel(_context, this));
-        SettingsItem = new RailItem("Settings", "IconSettings", () => new SettingsViewModel(_context, _settingsMemory, GetLibrariesAsync));
+        SettingsItem = new RailItem("Settings", "IconSettings", () => new SettingsViewModel(_context, _settingsMemory, GetLibrariesAsync, RailState));
         if (context.RailLayout is { } layout) layout.Changed += FillRail;
         if (context.Accounts is { } accounts) Switcher = new AccountSwitcherViewModel(accounts);
         if (context.Profiles is { } profiles) ProfileSwitcher = new ProfileSwitcherViewModel(profiles);
@@ -105,6 +112,9 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
 
     /// <summary>The rail's collections and playlists, under the libraries.</summary>
     public ObservableCollection<RailItem> Collections { get; } = [];
+
+    /// <summary>Open, with names beside the icons, or slim.</summary>
+    public RailState RailState { get; }
 
     /// <summary>The server button's state; null when the shell has no <see cref="IAccounts"/> (tests).</summary>
     public AccountSwitcherViewModel? Switcher { get; }
@@ -361,8 +371,39 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
     {
         RailItem? item = null;
         // Reads the entry's library when the page opens, so a rename (Refresh) reaches pages opened after it.
-        item = new RailItem(library.Name, IconFor(library), () => new LibraryViewModel(item!.Library!, _context, this), library);
+        item = new RailItem(library.Name, IconFor(library), () => new LibraryViewModel(item!.Library!, _context, this), library)
+        {
+            HideCommand = new RelayCommand(() => Hide(item!.Library!.Id)),
+            CustomizeCommand = new RelayCommand(CustomizeRail),
+        };
         return item;
+    }
+
+    /// <summary>Takes a library out of the rail; its page stays open if it's on show. Saves nothing when the saved layout
+    /// can't be read right now, so the user's order isn't lost.</summary>
+    private void Hide(string libraryId)
+    {
+        if (_context.RailLayout is not { } store) return;
+        IReadOnlyList<LayoutChoice> saved;
+        try
+        {
+            saved = store.LoadStrict();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _context.Notify("Couldn't read your side rail layout.");
+            return;
+        }
+        var entries = RailLayout.Resolve(_fetched, saved).Select(e => e.Library.Id == libraryId ? e with { Visible = false } : e);
+        store.Save(RailLayout.Merge([.. entries], saved));
+    }
+
+    /// <summary>Opens Settings › Side rail, also when Settings is open on another category.</summary>
+    private void CustomizeRail()
+    {
+        _settingsMemory.Category = SettingsCategory.SideRail;
+        SelectCommand.Execute(SettingsItem);
+        if (Pages.Current is SettingsViewModel settings) settings.Category = SettingsCategory.SideRail;
     }
 
     private static string IconFor(MediaLibrary library) => library.Kind switch

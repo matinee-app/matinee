@@ -1,0 +1,93 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Matinee.App.Features.Shell;
+using Matinee.Core;
+
+namespace Matinee.App.Tests;
+
+public sealed class ShellViewTests : IDisposable
+{
+    private readonly ShellFixture _f = new();
+    private Window? _window;
+
+    public void Dispose()
+    {
+        _window?.Close();
+        _f.Dispose();
+    }
+
+    private async Task<(ShellViewModel Shell, ShellView View)> ShowAsync(double width)
+    {
+        _f.Server.Libraries = [new MediaLibrary("m", "Movies", LibraryKind.Movies), new MediaLibrary("p", "Playlists", LibraryKind.Playlists)];
+        var shell = new ShellViewModel(_f.Context);
+        var view = new ShellView { DataContext = shell };
+        _window = new Window { Width = width, Height = 800, Content = view };
+        _window.Show();
+        await shell.StartAsync();
+        Dispatcher.UIThread.RunJobs();
+        return (shell, view);
+    }
+
+    /// <summary>Where every icon, picture and badge in the rail is.</summary>
+    private static Point[] Icons(ShellView view) =>
+        [.. view.FindControl<Border>("RailPanel")!.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
+            .Where(p => p.IsEffectivelyVisible).Select(p => p.TranslatePoint(default, view)!.Value)];
+
+    [AvaloniaFact]
+    public async Task OpeningTheRailMovesNoIcon()
+    {
+        var accounts = new FakeAccounts(new AccountEntry("b1", "Den", "bob", "http://b/", true));
+        _f.Server.Libraries = [new MediaLibrary("m", "Movies", LibraryKind.Movies)];
+        var shell = new ShellViewModel(_f.Context with { Accounts = accounts });
+        var view = new ShellView { DataContext = shell };
+        _window = new Window { Width = 1280, Height = 800, Content = view };
+        _window.Show();
+        await shell.StartAsync();
+        Dispatcher.UIThread.RunJobs();
+        var open = Icons(view);
+        var width = view.FindControl<Border>("RailPanel")!.Bounds.Width;
+
+        shell.RailState.ToggleCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(view.FindControl<Border>("RailPanel")!.Bounds.Width < width);
+        Assert.Equal(open, Icons(view));
+    }
+
+    [AvaloniaFact]
+    public async Task ANarrowWindowGetsASlimRailUntilItIsWideAgain()
+    {
+        var (shell, _) = await ShowAsync(900);
+        Assert.False(shell.RailState.ShowsNames);
+
+        _window!.Width = 1280;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(shell.RailState.ShowsNames);
+    }
+
+    [AvaloniaFact]
+    public async Task OnlyLibrariesHaveAMenu()
+    {
+        var (shell, view) = await ShowAsync(1280);
+
+        Assert.True(OpensMenu(shell.Libraries[0]));
+        Assert.True(OpensMenu(shell.Collections[0]));
+        Assert.False(OpensMenu(shell.Home));
+
+        bool OpensMenu(RailItem item)
+        {
+            var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext == item && b.Classes.Contains("rail"));
+            button.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = InputElement.ContextRequestedEvent, Source = button });
+            Dispatcher.UIThread.RunJobs();
+            var opened = button.ContextMenu!.IsOpen;
+            if (opened) Assert.All(button.ContextMenu.Items.OfType<MenuItem>(), m => Assert.NotNull(m.Command));
+            button.ContextMenu.Close();
+            return opened;
+        }
+    }
+}

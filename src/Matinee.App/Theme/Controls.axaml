@@ -173,6 +173,33 @@
   <Style Selector="Button.rail.selected Path.icon">
     <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
   </Style>
+  <!-- The rail, open: names beside the icons, which keep their place in the first 72 pixels. -->
+  <Style Selector="Border.railPanel">
+    <Setter Property="Width" Value="72" />
+  </Style>
+  <Style Selector="Border.railPanel.open">
+    <Setter Property="Width" Value="220" />
+  </Style>
+  <Style Selector="Border.railPanel Button.rail">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="TextBlock.railName">
+    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+  <Style Selector="Border.railPanel.open TextBlock.railName">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="Button.rail:pointerover TextBlock.railName">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.rail.selected TextBlock.railName">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
   <!-- The rail's server button: a round badge with the server's initials that lights up under the pointer. -->
   <Style Selector="Border.serverBadge">
     <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
@@ -192,6 +219,9 @@
     <Setter Property="Margin" Value="0,8" />
     <Setter Property="Background" Value="{DynamicResource StrokeBrush}" />
   </Style>
+  <Style Selector="Border.railPanel.open Border.railDivider">
+    <Setter Property="Width" Value="180" />
+  </Style>
   <!-- The name under the profile and server buttons. -->
   <Style Selector="TextBlock.railCaption">
     <Setter Property="FontSize" Value="11" />
@@ -199,6 +229,10 @@
     <Setter Property="MaxWidth" Value="64" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <!-- Open, the name is beside the picture; the caption keeps its room, so nothing in the rail moves. -->
+  <Style Selector="Border.railPanel.open TextBlock.railCaption">
+    <Setter Property="Opacity" Value="0" />
   </Style>
   <Style Selector="Button.rail:pointerover TextBlock.railCaption">
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
