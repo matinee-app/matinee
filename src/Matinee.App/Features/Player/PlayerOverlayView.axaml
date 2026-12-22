@@ -9,6 +9,8 @@
              s:ShortcutTip.Source="{Binding Shortcuts}"
              Background="Transparent">
   <UserControl.Resources>
+    <!-- Quieter text right on the video: lighter than TextMutedBrush, which is meant for the app's own surfaces. -->
+    <SolidColorBrush x:Key="OnVideoMutedBrush" Color="#C9CDD5" />
     <!-- "Delay  − +200 ms +": the value is a button that resets it. -->
     <DataTemplate x:Key="StepRow" x:DataType="p:StepSetting">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="12,0,4,0">
@@ -174,14 +176,31 @@
     <!-- The video area: hovering shows the controls; a double-click toggles fullscreen; a single click does nothing. -->
     <Border x:Name="VideoArea" Background="Transparent" />
 
+    <!-- Dark behind the two bars, so they read over any picture. Behind the small grey text it's at least 66% black: with
+         OnVideoMutedBrush that keeps a contrast of 4.5 on pure white. Clicks go through to the video. -->
+    <Border x:Name="TopShade" VerticalAlignment="Top" Height="150" IsHitTestVisible="False" IsVisible="{Binding ControlsVisible}">
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0%,100%" EndPoint="0%,0%">
+          <GradientStop Offset="0" Color="#00000000" />
+          <GradientStop Offset="0.3" Color="#40000000" />
+          <GradientStop Offset="0.6" Color="#AD000000" />
+          <GradientStop Offset="1" Color="#D9000000" />
+        </LinearGradientBrush>
+      </Border.Background>
+    </Border>
+    <Border x:Name="BottomShade" VerticalAlignment="Bottom" Height="170" IsHitTestVisible="False" IsVisible="{Binding ControlsVisible}">
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#00000000" />
+          <GradientStop Offset="0.3" Color="#40000000" />
+          <GradientStop Offset="0.6" Color="#AD000000" />
+          <GradientStop Offset="1" Color="#D9000000" />
+        </LinearGradientBrush>
+      </Border.Background>
+    </Border>
+
     <!-- Top bar: what's playing, then help, pin, info and the video options. -->
     <Grid x:Name="TopBar" VerticalAlignment="Top" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ControlsVisible}">
-      <Grid.Background>
-        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-          <GradientStop Offset="0" Color="#99000000" />
-          <GradientStop Offset="1" Color="#00000000" />
-        </LinearGradientBrush>
-      </Grid.Background>
       <!-- Only the bars' content (here, the buttons and the seek bar) holds the controls up, not the faded strips around it. -->
       <!-- Back to where playback started from (the way out with the mouse, in a window or fullscreen). -->
       <Button x:Name="PlayerBackButton" Grid.Column="0" Classes="player" Margin="16,14,0,0" VerticalAlignment="Top"
@@ -190,7 +209,7 @@
       </Button>
       <StackPanel x:Name="TitleArea" Grid.Column="1" Margin="28,18,16,32" Spacing="2" Background="Transparent" HorizontalAlignment="Left">
         <TextBlock Classes="title onVideo" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-        <TextBlock Classes="caption" Text="{Binding Subtitle}" IsVisible="{Binding Subtitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="caption" Foreground="{StaticResource OnVideoMutedBrush}" Text="{Binding Subtitle}" IsVisible="{Binding Subtitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
       <StackPanel x:Name="TopButtons" Grid.Column="2" Orientation="Horizontal" Margin="16,14" Spacing="4" VerticalAlignment="Top"
                   Background="Transparent">
@@ -273,7 +292,7 @@
             Background="#99000000" CornerRadius="{DynamicResource ControlRadius}" Padding="14,8,14,10"
             IsVisible="{Binding IsSeekNoticeOpen}">
       <StackPanel Spacing="6">
-        <TextBlock Classes="onVideo" HorizontalAlignment="Center" FontFeatures="+tnum"><Run Text="{Binding PositionLabel}" /><Run Text=" / " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding DurationLabel}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+        <TextBlock Classes="onVideo" HorizontalAlignment="Center" FontFeatures="+tnum"><Run Text="{Binding PositionLabel}" /><Run Text=" / " Foreground="{StaticResource OnVideoMutedBrush}" /><Run Text="{Binding DurationLabel}" Foreground="{StaticResource OnVideoMutedBrush}" /></TextBlock>
         <ProgressBar Classes="thin" Width="240" Minimum="0" Maximum="1" Value="{Binding Progress}" />
       </StackPanel>
     </Border>
@@ -298,16 +317,15 @@
     <!-- Bottom bar: seek bar, then the transport, the episode and track menus, speed and volume. In a narrow window the
          volume slider makes room (see the code-behind). -->
     <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="24,40,24,14" IsVisible="{Binding ControlsVisible}">
-      <Border.Background>
-        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-          <GradientStop Offset="0" Color="#00000000" />
-          <GradientStop Offset="1" Color="#99000000" />
-        </LinearGradientBrush>
-      </Border.Background>
       <StackPanel x:Name="BottomContent" Spacing="6" Background="Transparent">
         <p:SeekBar Value="{Binding Progress}" Buffered="{Binding BufferedUntil}" Marks="{Binding Marks}"
                    x:Name="SeekBarControl" HoverCommand="{Binding SeekHoverCommand}"
-                   DurationSeconds="{Binding DurationSeconds}" SeekCommand="{Binding SeekToCommand}" />
+                   DurationSeconds="{Binding DurationSeconds}" SeekCommand="{Binding SeekToCommand}">
+          <p:SeekBar.Resources>
+            <!-- Lighter than whatever is behind it: the app's own dark grey would blend into the shade. -->
+            <SolidColorBrush x:Key="ProgressTrackBrush" Color="#40FFFFFF" />
+          </p:SeekBar.Resources>
+        </p:SeekBar>
         <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto">
           <Button Grid.Column="0" Classes="player" Command="{Binding TogglePauseCommand}"
                   s:ShortcutTip.Actions="TogglePause" s:ShortcutTip.Tip="Play/pause">
@@ -350,9 +368,9 @@
                   ToolTip.Tip="{Binding ClockTip}" AutomationProperties.Name="{Binding ClockTip}">
             <StackPanel Orientation="Horizontal">
               <!-- One text, so the position and the duration share a baseline; tabular digits keep it from jittering. -->
-              <TextBlock x:Name="Clock" Classes="onVideo" FontFeatures="+tnum"><Run Text="{Binding PositionLabel}" /><Run Text=" / " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding ClockTotal, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+              <TextBlock x:Name="Clock" Classes="onVideo" FontFeatures="+tnum"><Run Text="{Binding PositionLabel}" /><Run Text=" / " Foreground="{StaticResource OnVideoMutedBrush}" /><Run Text="{Binding ClockTotal, Mode=OneWay}" Foreground="{StaticResource OnVideoMutedBrush}" /></TextBlock>
               <Panel IsVisible="{Binding ShowsTimeLeft}">
-                <TextBlock x:Name="EndsAt" Classes="muted" FontFeatures="+tnum" Text="{Binding EndsAtLabel, StringFormat=' · {0}'}" />
+                <TextBlock x:Name="EndsAt" Foreground="{StaticResource OnVideoMutedBrush}" FontFeatures="+tnum" Text="{Binding EndsAtLabel, StringFormat=' · {0}'}" />
               </Panel>
             </StackPanel>
           </Button>
