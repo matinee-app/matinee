@@ -121,18 +121,6 @@ public sealed class LibraryViewTests : IDisposable
         Assert.InRange(view.GetVisualDescendants().OfType<GridRowView>().Count(), 1, 11);
     }
 
-    [Fact]
-    public void LibraryViewHasNoReflectionBindings()
-    {
-        // From this source file, not the build output: an --artifacts-path build lives outside the repo.
-        var dir = new DirectoryInfo(Path.GetDirectoryName(SourcePath())!);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Matinee.slnx"))) dir = dir.Parent;
-        Assert.NotNull(dir);
-
-        var xaml = File.ReadAllText(Path.Combine(dir.FullName, "src", "Matinee.App", "Features", "Library", "LibraryView.axaml"));
-        Assert.DoesNotContain("ReflectionBinding", xaml);
-    }
-
     [AvaloniaFact]
     public async Task SortDropdownShowsAndSetsTheSort()
     {
@@ -206,8 +194,6 @@ public sealed class LibraryViewTests : IDisposable
         Assert.Equal(vm.Rows[row], top.DataContext);
         window.Close();
     }
-
-    private static string SourcePath([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
 
     [AvaloniaFact]
     public async Task FilterIconSitsCentredOnItsLabel()

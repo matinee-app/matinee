@@ -74,40 +74,26 @@ public sealed class SearchViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task NewKeystrokeCancelsPendingSearch()
-    {
-        var gate = new TaskCompletionSource();
-        _f.Server.Search = q => [ShellFixture.Item(q)];
-        _f.Server.BeforeCall = async (_, ct) => await gate.Task.WaitAsync(ct);
-        var vm = Create();
-
-        vm.Query = "first";
-        _time.Advance(TimeSpan.FromMilliseconds(300));
-        Assert.True(vm.IsSearching);
-        vm.Query = "second";
-        _time.Advance(TimeSpan.FromMilliseconds(300));
-        gate.SetResult();
-        await vm.SearchSettled();
-
-        var group = Assert.Single(vm.Results);
-        Assert.Equal(["second"], group.Items.Select(c => c.Item.Id));
-    }
-
-    [Fact]
     public async Task NewKeystrokeCancelsAllKindsInFlight()
     {
-        var gate = new TaskCompletionSource();
+        var (first, second) = (new TaskCompletionSource(), new TaskCompletionSource());
         _f.Server.Search = q => [ShellFixture.Item(q + "-movie"), ShellFixture.Item(q + "-show", MediaItemKind.Series)];
         _f.Server.SearchPeople = q => [Person(q + "-person")];
+        var gate = first;
         _f.Server.BeforeCall = async (_, ct) => await gate.Task.WaitAsync(ct);
         var vm = Create();
 
         vm.Query = "first";
         _time.Advance(SearchViewModel.Debounce);
+        Assert.True(vm.IsSearching);
+        var older = vm.SearchSettled();
+        gate = second;
         vm.Query = "second";
         _time.Advance(SearchViewModel.Debounce);
-        gate.SetResult();
+        second.SetResult();
         await vm.SearchSettled();
+        first.SetResult(); // the older search would now answer last
+        await older;
 
         Assert.Equal(["Movies", "Shows", "People"], vm.Results.Select(g => g.Title));
         Assert.All(vm.Results.SelectMany(g => g.Items), c => Assert.StartsWith("second", c.Item.Id));
@@ -261,30 +247,20 @@ public sealed class SearchViewModelTests : IDisposable
         Assert.False(vm.NoResults);
     }
 
-    [Fact]
-    public async Task NextSearchClearsSomeFailed()
+    [Theory]
+    [InlineData("alien")]
+    [InlineData("")] // at once: there is nothing to search for
+    public async Task ChangingTheBoxClearsSomeFailed(string next)
     {
         _f.Server.Throws["SearchPeopleAsync"] = new HttpRequestException("down");
         var vm = Create();
         vm.Query = "dune";
         await Settle(vm);
+        Assert.True(vm.SomeFailed);
 
         _f.Server.Throws.Clear();
-        vm.Query = "alien";
-        await Settle(vm);
-
-        Assert.False(vm.SomeFailed);
-    }
-
-    [Fact]
-    public async Task ClearingTheBoxClearsSomeFailed()
-    {
-        _f.Server.Throws["SearchPeopleAsync"] = new HttpRequestException("down");
-        var vm = Create();
-        vm.Query = "dune";
-        await Settle(vm);
-
-        vm.Query = "";
+        vm.Query = next;
+        if (next.Length > 0) await Settle(vm);
 
         Assert.False(vm.SomeFailed);
     }

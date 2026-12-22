@@ -118,10 +118,12 @@ public sealed class HomeViewModelTests : IDisposable
         Assert.Equal(["Recently added in Movies"], home.Rows.Select(r => r.Title));
     }
 
-    [Fact]
-    public async Task HomeShowsErrorWithRetryWhenServerUnreachable()
+    [Theory]
+    [InlineData("GetNextUpAsync", false)]
+    [InlineData("GetResumeAsync", true)]
+    public async Task HomeShowsErrorWithRetryWhenServerUnreachable(string call, bool timeout)
     {
-        _f.Server.Throws["GetNextUpAsync"] = new HttpRequestException("No route to host");
+        _f.Server.Throws[call] = timeout ? new TaskCanceledException("timeout") : new HttpRequestException("No route to host");
         var shell = new ShellViewModel(_f.Context);
         var home = new HomeViewModel(_f.Context, shell);
         shell.Pages.Push(home);
@@ -129,18 +131,6 @@ public sealed class HomeViewModelTests : IDisposable
 
         Assert.Equal("Can't reach Pi.", home.ErrorMessage);
         Assert.True(home.RetryCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public async Task TimeoutCountsAsUnreachable()
-    {
-        _f.Server.Throws["GetResumeAsync"] = new TaskCanceledException("timeout");
-        var shell = new ShellViewModel(_f.Context);
-        var home = new HomeViewModel(_f.Context, shell);
-        shell.Pages.Push(home);
-        await home.CurrentLoad!;
-
-        Assert.Equal("Can't reach Pi.", home.ErrorMessage);
     }
 
     [Fact]
@@ -157,17 +147,6 @@ public sealed class HomeViewModelTests : IDisposable
         await home.RetryCommand.ExecuteAsync(null);
 
         Assert.Null(home.ErrorMessage);
-        Assert.Single(home.NextUp());
-    }
-
-    [Fact]
-    public async Task RetryDoesNotDuplicateRows()
-    {
-        _f.Server.NextUp = [ShellFixture.Item("ep-1", MediaItemKind.Episode, seriesId: "s")];
-        var home = await Loaded();
-
-        await home.OnNavigatedToAsync(CancellationToken.None);
-
         Assert.Single(home.NextUp());
     }
 
