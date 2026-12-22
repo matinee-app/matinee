@@ -40,7 +40,7 @@ third-party components below. Each one's full licence text is in the `licenses` 
   - The build recipe: <https://github.com/shinchiro/mpv-winbuild-cmake>, tag `20261111`. It names each bundled library's repository, but several are built from their main branch as of the build date rather than a fixed version.
   - FFmpeg: <https://git.ffmpeg.org/ffmpeg.git>, commit `cd4e96eb3`.
   - Copies of mpv's source at that commit and of the build recipe are kept next to the DLL in this repository's
-    [`deps-libmpv-20261111`](https://github.com/mtfarkas/matinee/releases/tag/deps-libmpv-20261111) release.
+    [`deps-libmpv-20261111`](https://github.com/matinee-app/matinee/releases/tag/deps-libmpv-20261111) release.
   - The other bundled libraries come from the repositories the recipe names. Several were built from their main branch
     as it stood on 2026-11-11, and the build doesn't record those exact revisions, so their source is available from
     those repositories rather than as an exact copy.
