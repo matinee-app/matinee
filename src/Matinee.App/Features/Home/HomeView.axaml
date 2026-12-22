@@ -2,7 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Matinee.App.Features.Home"
              xmlns:cards="using:Matinee.App.Features.Cards"
+             xmlns:nav="using:Matinee.App.Focusing"
              x:Class="Matinee.App.Features.Home.HomeView"
+             nav:NavGroup.IsPage="True"
              x:DataType="vm:HomeViewModel">
   <Grid>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
@@ -22,12 +24,12 @@
                   </ContextMenu>
                 </TextBlock.ContextMenu>
               </TextBlock>
-              <cards:CardRow IsVisible="{Binding IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="320" ImageHeight="180">
+              <cards:CardRow nav:NavGroup.Id="{Binding Id}" IsVisible="{Binding IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="320" ImageHeight="180">
                 <cards:CardRow.ItemTemplate>
                   <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:LandscapeCard /></DataTemplate>
                 </cards:CardRow.ItemTemplate>
               </cards:CardRow>
-              <cards:CardRow IsVisible="{Binding !IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="150" ImageHeight="225">
+              <cards:CardRow nav:NavGroup.Id="{Binding Id}" IsVisible="{Binding !IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="150" ImageHeight="225">
                 <cards:CardRow.ItemTemplate>
                   <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:PosterCard /></DataTemplate>
                 </cards:CardRow.ItemTemplate>

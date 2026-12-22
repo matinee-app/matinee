@@ -1,0 +1,64 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Matinee.App.Features.Cards;
+using Matinee.App.Navigation;
+using Matinee.Core;
+using Matinee.Tests.Fakes;
+
+namespace Matinee.App.Tests;
+
+/// <summary>The app's own window over a fake server, driven with the keyboard.</summary>
+public sealed class NavWindow : IDisposable
+{
+    public PlayerFixture Fixture { get; } = new();
+    public FakeMediaServer Server => Fixture.Shell.Server;
+    public MainWindow Window { get; private set; } = null!;
+    public PageViewModel Page => Fixture.ShellVm.Pages.Current!;
+
+    public static MediaItem Movie(int i) => new($"m{i}", $"Movie {i}", MediaItemKind.Movie, null, null, null, null, null, null, false);
+
+    public static List<MediaItem> Movies(int from, int count) => [.. Enumerable.Range(from, count).Select(Movie)];
+
+    /// <summary>Shows the shell on Home.</summary>
+    public async Task StartAsync(double width = 1280, double height = 800)
+    {
+        Fixture.Root.ShowShell();
+        Window = new MainWindow { DataContext = Fixture.Root, Width = width, Height = height };
+        Window.Show();
+        await Fixture.ShellVm.StartAsync();
+        await SettleAsync();
+    }
+
+    /// <summary>Lets the current page finish loading and lays it out.</summary>
+    public async Task SettleAsync()
+    {
+        Dispatcher.UIThread.RunJobs();
+        if (Page.CurrentLoad is { } load) await load;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>One press. Nothing is laid out after it: two in a row are as fast as a user can be.</summary>
+    public void Press(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        Down(key, modifiers);
+        Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+    }
+
+    public void Down(Key key, RawInputModifiers modifiers = RawInputModifiers.None) =>
+        Window.KeyPress(key, modifiers, PhysicalKey.None, null);
+
+    public Control? Focused => Window.FocusManager!.GetFocusedElement() as Control;
+
+    /// <summary>The id of the title whose card has focus.</summary>
+    public string? FocusedId => (Focused?.DataContext as MediaCardViewModel)?.Item.Id;
+
+    public void Focus(string id) => Card(id).Focus(NavigationMethod.Directional);
+
+    public Button Card(string id) => Window.GetVisualDescendants().OfType<Button>()
+        .First(b => b.Classes.Contains("card") && b.IsEffectivelyVisible && (b.DataContext as MediaCardViewModel)?.Item.Id == id);
+
+    public void Dispose() => Fixture.Dispose();
+}

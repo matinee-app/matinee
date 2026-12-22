@@ -1,7 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:Matinee.App.Features.Cards"
+             xmlns:nav="using:Matinee.App.Focusing"
              x:Class="Matinee.App.Features.Cards.CardRow"
+             nav:NavGroup.Kind="Items"
              Classes="cardRow">
   <!-- A horizontal row of cards. Spacing is a right margin on each container so card i starts at i * (ItemWidth + 16).
        The containers are the ItemsControl's logical children (style selectors follow the logical tree), not the panel's. -->

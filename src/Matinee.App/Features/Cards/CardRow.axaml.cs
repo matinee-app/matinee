@@ -3,7 +3,10 @@ using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Matinee.App.Focusing;
 
 namespace Matinee.App.Features.Cards;
 
@@ -11,7 +14,7 @@ namespace Matinee.App.Features.Cards;
 /// A horizontal card row: opens scrolled so <see cref="FocusIndex"/> is the first visible card (order never changes)
 /// and has hover arrows that page by whole cards (see <see cref="RowScroll"/>).
 /// </summary>
-public partial class CardRow : UserControl
+public partial class CardRow : UserControl, INavItems
 {
     /// <summary>Gap between cards, as the right margin of each item container.</summary>
     public const double Spacing = 16;
@@ -46,6 +49,41 @@ public partial class CardRow : UserControl
     public double ImageHeight { get => GetValue(ImageHeightProperty); set => SetValue(ImageHeightProperty, value); }
     /// <summary>Index of the card to show first; null leaves the row at its start.</summary>
     public int? FocusIndex { get => GetValue(FocusIndexProperty); set => SetValue(FocusIndexProperty, value); }
+
+    // ---- The keyboard: a row is one line of cards ----
+
+    int INavItems.Count => Items.ItemCount;
+    int INavItems.Columns => Math.Max(Items.ItemCount, 1);
+    int INavItems.LinesPerPage => 1;
+
+    IEnumerable<(int Index, InputElement Control)> INavItems.InView => Items.GetRealizedContainers()
+        .Where(c => c.Bounds.X >= Scroller.Offset.X - 1 && c.Bounds.X + ItemWidth <= Scroller.Offset.X + Scroller.Viewport.Width + 1)
+        .Select(c => (Index: Items.IndexFromContainer(c), Control: CardIn(c)))
+        .Where(c => c.Control is not null)
+        .OrderBy(c => c.Index)
+        .Select(c => (c.Index, c.Control!));
+
+    int INavItems.IndexOf(Visual control) =>
+        control.GetSelfAndVisualAncestors().OfType<Control>().Select(Items.IndexFromContainer).FirstOrDefault(i => i >= 0, -1);
+
+    string? INavItems.IdAt(int index) => IdOf(Items.Items[index]);
+
+    int INavItems.IndexOfId(string id) => Items.Items.ToList().FindIndex(i => IdOf(i) == id);
+
+    InputElement? INavItems.Build(int index)
+    {
+        Items.ScrollIntoView(index);
+        return Items.ContainerFromIndex(index) is { } container ? CardIn(container) : null;
+    }
+
+    private static InputElement? CardIn(Control container) => container.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(c => c.Focusable);
+
+    private static string? IdOf(object? item) => item switch
+    {
+        MediaCardViewModel card => card.Item.Id,
+        PersonCardViewModel person => person.Person.Id,
+        _ => null,
+    };
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

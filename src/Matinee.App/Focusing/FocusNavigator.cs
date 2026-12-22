@@ -1,0 +1,305 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+
+namespace Matinee.App.Focusing;
+
+/// <summary>
+/// Moves the keyboard focus. What can have it is found in the visual tree at each press: the groups declared with
+/// <see cref="NavGroup"/>, and every other control that takes focus, which counts as a group of one. Tab goes from group to
+/// group, the arrows go within one and on to the next. A group remembers where the focus was in it.
+/// </summary>
+public sealed class FocusNavigator
+{
+    /// <summary>How much shows past the focused item, so there's always a hint of the next; more than the 24 between
+    /// lines.</summary>
+    private const double Peek = 48;
+
+    private const double ScrollStep = 120;
+
+    private readonly Control _root;
+    private readonly Control? _rail;
+    private readonly ContentControl? _pageHost;
+
+    // An item the focus is on its way to: it's still loading. Moves go on from here.
+    private (Control Group, int Index)? _wanted;
+
+    /// <param name="root">Everything the focus may go to is in here.</param>
+    /// <param name="rail">The part of <paramref name="root"/> that arrows never enter by themselves.</param>
+    /// <param name="pageHost">Shows the page, which must be marked <see cref="NavGroup.IsPageProperty"/> to take part.</param>
+    public FocusNavigator(Control root, Control? rail = null, ContentControl? pageHost = null)
+    {
+        (_root, _rail, _pageHost) = (root, rail, pageHost);
+        root.LayoutUpdated += (_, _) => FocusWanted();
+        root.AddHandler(InputElement.PointerPressedEvent, (_, _) => _wanted = null, RoutingStrategies.Tunnel, true);
+        root.AddHandler(InputElement.GotFocusEvent, (_, e) => Remember(e.Source as Control), RoutingStrategies.Bubble, true);
+    }
+
+    /// <summary>A fresh press of Left with nothing further left on the page.</summary>
+    public event Action? LeavingLeft;
+
+    private bool PageTakesPart => _pageHost is null || (_pageHost.Presenter?.Child is { } page && NavGroup.GetIsPage(page));
+
+    private Control? Focused => TopLevel.GetTopLevel(_root)?.FocusManager?.GetFocusedElement() as Control;
+
+    /// <param name="isRepeat">The key is being held down.</param>
+    /// <returns>True when the key has done its work, also when there was nowhere to go: a control must not scroll the
+    /// focused item away with it.</returns>
+    public bool Handle(NavAction action, bool isRepeat)
+    {
+        if (action is NavAction.Select or NavAction.Back or NavAction.Menu) return false;
+        var focused = Focused;
+        if (_wanted is null && (focused is null || !_root.IsVisualAncestorOf(focused))) return false;
+        if (focused is not null && KeepsFor(focused, action)) return false;
+        var stops = Stops();
+        var from = stops.FindIndex(s => s.Element == _wanted?.Group);
+        if (from < 0 && focused is not null) from = stops.FindIndex(s => s.Element == focused || s.Element.IsVisualAncestorOf(focused));
+        if (from < 0) return false;
+        var stop = stops[from];
+        if (!PageTakesPart && !stop.IsRail) return false;
+
+        if (action is NavAction.NextGroup or NavAction.PreviousGroup)
+        {
+            var step = action == NavAction.NextGroup ? 1 : stops.Count - 1;
+            for (var i = (from + step) % stops.Count; i != from; i = (i + step) % stops.Count)
+                if (Enter(stops[i], null, action)) break;
+            return true;
+        }
+
+        // What Page Up and Down, or an arrow, does where there is no such move: go on in that direction.
+        var place = focused is null ? BoundsOf(stop.Element) : BoundsOf(focused);
+        if (MoveWithin(stop, focused, action)) return true;
+        var direction = action switch
+        {
+            NavAction.PageUp => NavAction.Up,
+            NavAction.PageDown => NavAction.Down,
+            _ => action,
+        };
+        if (direction is NavAction.First or NavAction.Last || stop.IsRail) return true;
+        if (Leave(stops, stop, place, direction)) return true;
+        if (direction == NavAction.Left && !isRepeat) LeavingLeft?.Invoke();
+        else if (direction is NavAction.Up or NavAction.Down) ScrollOn(stop.Element, direction);
+        return true;
+    }
+
+    /// <summary>Puts the focus on an item of a group that has <see cref="INavItems"/>; as soon as it has loaded, when it
+    /// hasn't yet.</summary>
+    public bool FocusItem(Control group, int index)
+    {
+        if (ItemsOf(group) is not { } items || index < 0 || index >= items.Count) return false;
+        _wanted = (group, index);
+        FocusWanted();
+        return true;
+    }
+
+    private void FocusWanted()
+    {
+        if (_wanted is not { } wanted) return;
+        if (!wanted.Group.IsEffectivelyVisible || ItemsOf(wanted.Group) is not { } items || wanted.Index >= items.Count)
+        {
+            _wanted = null;
+            return;
+        }
+        if (items.Build(wanted.Index) is not { } control) return;
+        _wanted = null;
+        Focus(control);
+    }
+
+    /// <summary>A group remembers its last item, however the focus got there.</summary>
+    private void Remember(Control? focused)
+    {
+        for (var c = focused; c is not null && c != _root; c = c.GetVisualParent() as Control)
+        {
+            if (NavGroup.GetKind(c) is not (var kind and not NavGroupKind.None)) continue;
+            if (kind != NavGroupKind.Items) NavGroup.SetLastMember(c, new WeakReference<Control>(focused!));
+            else if (ItemsOf(c)?.IndexOf(focused!) is >= 0 and var index) NavGroup.SetLastIndex(c, index);
+            return;
+        }
+    }
+
+    private static bool Focus(Control control)
+    {
+        if (!control.Focus(NavigationMethod.Directional)) return false;
+        control.BringIntoView(new Rect(control.Bounds.Size).Inflate(Peek));
+        return true;
+    }
+
+    private static bool Focus(InputElement element) => element is Control control && Focus(control);
+
+    /// <summary>Keys the focused control needs itself.</summary>
+    private static bool KeepsFor(Control focused, NavAction action) => focused switch
+    {
+        TextBox => action is NavAction.Left or NavAction.Right or NavAction.First or NavAction.Last,
+        Slider => action is NavAction.Left or NavAction.Right,
+        _ => false,
+    };
+
+    // ---- What can have the focus ----
+
+    private sealed record Stop(Control Element, NavGroupKind Kind, bool IsRail);
+
+    private List<Stop> Stops()
+    {
+        var stops = new List<Stop>();
+        Collect(_root, false);
+        return stops;
+
+        void Collect(Visual visual, bool inRail)
+        {
+            if (!visual.IsVisible || visual is ScrollBar) return;
+            inRail |= visual == _rail;
+            if (visual is Control control && control.IsEnabled)
+            {
+                if (NavGroup.GetKind(control) is var kind && kind != NavGroupKind.None)
+                {
+                    if (kind == NavGroupKind.Items ? ItemsOf(control)?.Count > 0 : Members(control).Count > 0) stops.Add(new(control, kind, inRail));
+                    return;
+                }
+                if (TakesFocus(control))
+                {
+                    stops.Add(new(control, NavGroupKind.None, inRail));
+                    return;
+                }
+            }
+            else if (visual is Control)
+            {
+                return;
+            }
+            // The order on screen, except where a control says otherwise (Back is drawn over the page, but comes first).
+            foreach (var child in visual.GetVisualChildren().OrderBy(TabIndex)) Collect(child, inRail);
+        }
+
+        static int TabIndex(Visual v) => v is InputElement e ? KeyboardNavigation.GetTabIndex(e) : int.MaxValue;
+    }
+
+    private static bool TakesFocus(Control control) => control.Focusable && KeyboardNavigation.GetIsTabStop(control);
+
+    private static INavItems? ItemsOf(Control group) => group as INavItems ?? NavGroup.GetItems(group);
+
+    /// <summary>What can have the focus in a group whose controls all exist.</summary>
+    private static List<Control> Members(Control group)
+    {
+        var members = new List<Control>();
+        Collect(group);
+        return NavGroup.GetKind(group) == NavGroupKind.List
+            ? [.. members.OrderBy(m => m.TranslatePoint(default, group)?.Y ?? 0)]
+            : members;
+
+        void Collect(Visual visual)
+        {
+            foreach (var child in visual.GetVisualChildren())
+            {
+                if (!child.IsVisible || child is Control { IsEnabled: false } or ScrollBar) continue;
+                if (child is Control control && TakesFocus(control)) members.Add(control);
+                else Collect(child);
+            }
+        }
+    }
+
+    // ---- Moving ----
+
+    private bool MoveWithin(Stop stop, Control? focused, NavAction action)
+    {
+        switch (stop.Kind)
+        {
+            case NavGroupKind.Items when ItemsOf(stop.Element) is { } items:
+                var at = _wanted?.Index ?? (focused is null ? -1 : items.IndexOf(focused));
+                return at >= 0 && NavMath.Next(action, at, items.Count, items.Columns, items.LinesPerPage) is { } next
+                    && FocusItem(stop.Element, next);
+
+            case NavGroupKind.List or NavGroupKind.Cluster when focused is not null:
+                var members = Members(stop.Element);
+                var index = members.FindIndex(m => m == focused || m.IsVisualAncestorOf(focused));
+                if (index < 0) return false;
+                int? to;
+                if (action is NavAction.First or NavAction.Last || stop.Kind == NavGroupKind.List)
+                {
+                    to = NavMath.Next(action, index, members.Count, 1, linesPerPage: 10);
+                }
+                else
+                {
+                    if (action is NavAction.PageUp or NavAction.PageDown) return false;
+                    var others = members.Where((_, i) => i != index).ToList();
+                    to = NavMath.Nearest(BoundsOf(focused), [.. others.Select(BoundsOf)], action) is { } nearest
+                        ? members.IndexOf(others[nearest])
+                        : null;
+                }
+                return to is { } t && Focus(members[t]);
+
+            default:
+                return false;
+        }
+    }
+
+    private bool Leave(List<Stop> stops, Stop from, Rect place, NavAction direction)
+    {
+        if (direction == NavAction.Down && NavGroup.GetDown(from.Element) is { IsEffectivelyVisible: true } chosen
+            && stops.Find(s => s.Element == chosen) is { } target && Enter(target, place, direction)) return true;
+
+        var vertical = direction is NavAction.Up or NavAction.Down;
+        var others = stops.Where(s => s != from && !s.IsRail).Select(s => (Stop: s, Bounds: BoundsOf(s.Element))).ToList();
+        // To the side only what is beside it; up and down the next thing on the page, wherever it is on its line.
+        while (others.Count > 0)
+        {
+            var next = vertical ? NextLine(place, others, direction) : NavMath.Nearest(place, [.. others.Select(o => o.Bounds)], direction);
+            if (next is not { } i) return false;
+            var other = others[i];
+            if (!vertical && (other.Bounds.Bottom <= place.Top || other.Bounds.Top >= place.Bottom)) return false;
+            if (Enter(other.Stop, place, direction)) return true;
+            others.RemoveAt(i);
+        }
+        return false;
+    }
+
+    /// <summary>The nearest group above or below; of those side by side on that line, the one straight ahead.</summary>
+    private static int? NextLine(Rect place, List<(Stop Stop, Rect Bounds)> others, NavAction direction)
+    {
+        var ahead = others.Select((o, i) => (Index: i, o.Bounds,
+                Gap: direction == NavAction.Down ? o.Bounds.Top - place.Bottom : place.Top - o.Bounds.Bottom))
+            .Where(o => o.Gap >= -1).ToList();
+        if (ahead.Count == 0) return null;
+        var first = ahead.MinBy(o => o.Gap);
+        var line = ahead.Where(o => o.Bounds.Top < first.Bounds.Bottom && o.Bounds.Bottom > first.Bounds.Top).ToList();
+        return NavMath.Nearest(place, [.. line.Select(o => o.Bounds)], direction) is { } i ? line[i].Index : first.Index;
+    }
+
+    /// <summary>Goes to a group: to where the focus was in it, else to what is nearest to <paramref name="from"/>.</summary>
+    private bool Enter(Stop stop, Rect? from, NavAction action)
+    {
+        _wanted = null;
+        switch (stop.Kind)
+        {
+            case NavGroupKind.Items when ItemsOf(stop.Element) is { } items:
+                if (NavGroup.GetLastIndex(stop.Element) is >= 0 and var last) return FocusItem(stop.Element, Math.Min(last, items.Count - 1));
+                var shown = items.InView.ToList();
+                var near = Near([.. shown.Select(s => BoundsOf((Control)s.Control))]);
+                return FocusItem(stop.Element, shown.Count == 0 ? 0 : shown[near].Index);
+
+            case NavGroupKind.List or NavGroupKind.Cluster:
+                var members = Members(stop.Element);
+                if (NavGroup.GetLastMember(stop.Element) is { } weak && weak.TryGetTarget(out var member) && members.Contains(member))
+                    return Focus(member);
+                return members.Count > 0 && Focus(members[Near([.. members.Select(BoundsOf)])]);
+
+            default:
+                return Focus(stop.Element);
+        }
+
+        int Near(IReadOnlyList<Rect> places) => from is { } f ? NavMath.Nearest(f, places, action) ?? 0 : 0;
+    }
+
+    private static void ScrollOn(Control from, NavAction direction)
+    {
+        var scroller = from.GetSelfAndVisualDescendants().Concat(from.GetVisualAncestors()).OfType<ScrollViewer>()
+            .FirstOrDefault(s => s.Extent.Height > s.Viewport.Height + 1);
+        if (scroller is null) return;
+        var y = scroller.Offset.Y + (direction == NavAction.Down ? ScrollStep : -ScrollStep);
+        scroller.Offset = new Vector(scroller.Offset.X, Math.Clamp(y, 0, scroller.Extent.Height - scroller.Viewport.Height));
+    }
+
+    private Rect BoundsOf(Control control) =>
+        control.TranslatePoint(default, _root) is { } at ? new Rect(at, control.Bounds.Size) : default;
+}

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Matinee.App.Features.Shell;
+using Matinee.App.Focusing;
 using Matinee.App.Navigation;
 using Matinee.App.Diagnostics;
 using Matinee.App.Platform;
@@ -41,6 +42,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDownTunnel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKeyDownBubble, RoutingStrategies.Bubble);
+        AddHandler(KeyUpEvent, (_, e) => _heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        Deactivated += (_, _) => _heldKeys.Clear(); // the release goes to another window
         AddHandler(KeyUpEvent, (_, e) => Root?.Player?.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
         Deactivated += (_, _) => Features.Player.PlayerOverlayWindow.ForgetHeldKeyOnceInactive(this, Root?.Player);
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
@@ -117,8 +120,12 @@ public partial class MainWindow : Window
         if (_root is not null) Title = _root.TitleText;
     }
 
+    // Avalonia doesn't say which presses are repeats of a held key.
+    private readonly HashSet<Key> _heldKeys = [];
+
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
+        var isRepeat = !_heldKeys.Add(e.Key);
         if (Root?.Dialog is { } dialog)
         {
             // A dialog owns the keyboard: Esc cancels it, and nothing reaches the page or the player under it.
@@ -135,8 +142,14 @@ public partial class MainWindow : Window
             if (player.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
             return;
         }
-        if (RunShortcut(e, beatsTextEditing: true)) e.Handled = true;
+        if (RunShortcut(e, beatsTextEditing: true) || Navigate(e, isRepeat)) e.Handled = true;
     }
+
+    /// <summary>Tab and the arrows move the focus. On the way down, before the controls: a scroll viewer would scroll with the
+    /// arrow, and take the focused card out of the list with it.</summary>
+    private bool Navigate(KeyEventArgs e, bool isRepeat) =>
+        Root?.Shortcuts.IsRecording == false && ShellHost.Presenter?.Child is ShellView shell
+        && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } action && shell.Keyboard.Handle(action, isRepeat);
 
     /// <summary>The shortcuts outside the player. Handled at the window, so they work with nothing focused too. Those that
     /// beat text editing run on the way down; the others once the focused control has passed on the key.</summary>

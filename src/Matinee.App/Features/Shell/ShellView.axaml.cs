@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Diagnostics;
+using Matinee.App.Focusing;
 
 namespace Matinee.App.Features.Shell;
 
@@ -18,9 +19,13 @@ public partial class ShellView : UserControl
     /// libraries.</summary>
     private const double MinFixedTopHeight = 640;
 
+    /// <summary>Moves the focus over the rail and the page; the window gives it the keys.</summary>
+    public FocusNavigator Keyboard { get; }
+
     public ShellView()
     {
         InitializeComponent();
+        Keyboard = new FocusNavigator(this, RailPanel, PageHost);
         RailScroller.ScrollChanged += (_, _) => FadeRailEdges();
     }
 

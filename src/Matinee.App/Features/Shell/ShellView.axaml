@@ -3,6 +3,7 @@
              xmlns:vm="using:Matinee.App.Features.Shell"
              xmlns:fmt="using:Matinee.App.Formatting"
              xmlns:nav="using:Matinee.App.Navigation"
+             xmlns:focus="using:Matinee.App.Focusing"
              xmlns:upd="using:Matinee.App.Updates"
              xmlns:prof="using:Matinee.App.Features.Profiles"
              xmlns:s="using:Matinee.App.Shortcuts"
@@ -34,7 +35,7 @@
   </UserControl.DataTemplates>
 
   <Grid ColumnDefinitions="Auto,*">
-    <Border x:Name="RailPanel" Grid.Column="0" Classes="railPanel" Classes.open="{Binding RailState.ShowsNames}" Background="{DynamicResource RailBrush}">
+    <Border x:Name="RailPanel" Grid.Column="0" focus:NavGroup.Kind="List" Classes="railPanel" Classes.open="{Binding RailState.ShowsNames}" Background="{DynamicResource RailBrush}">
       <DockPanel x:Name="Rail" Margin="0,16">
         <ContentControl DockPanel.Dock="Bottom" Content="{Binding SettingsItem}" />
         <!-- Refresh, just above Settings: not a page, so not a RailItem. -->
