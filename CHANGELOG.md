@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/mtfarkas/matinee/compare/v0.26.0...v0.27.0) (2026-12-22)
+
+
+### Features
+
+* use all of Matinee in fullscreen, and open it that way again ([#167](https://github.com/mtfarkas/matinee/issues/167)) ([5e2ff8a](https://github.com/mtfarkas/matinee/commit/5e2ff8a4282efd56ee66c37497a881129a5a73aa))
+
 ## [0.26.0](https://github.com/mtfarkas/matinee/compare/v0.25.0...v0.26.0) (2026-12-22)
 
 
