@@ -161,4 +161,58 @@ public sealed class RecentSearchStoreTests : IDisposable
 
         Assert.Equal(["Dune"], store.Load());
     }
+
+    [Fact]
+    public async Task FileLockedAtTheFirstReadKeepsItsSearchesWhenANewOneIsAdded()
+    {
+        WriteFile("""["Dune","Alien"]""");
+        var store = Open();
+        using (Lock())
+        {
+            await store.PreloadAsync();
+            Assert.Empty(store.Load());
+        }
+
+        Assert.Equal(["Heat", "Dune", "Alien"], store.Add("Heat"));
+        Assert.Equal(["Heat", "Dune", "Alien"], Reopen(store).Load());
+    }
+
+    [Fact]
+    public void SearchesAddedWhileTheFileIsLockedGoOnTopOfTheFilesOnceItCanBeRead()
+    {
+        WriteFile("""["Dune","Alien"]""");
+        var store = Open();
+        using (Lock())
+        {
+            Assert.Equal(["ALIEN"], store.Add("ALIEN"));
+            Assert.True(store.Flush(Wait));
+        }
+
+        Assert.Equal(["ALIEN", "Dune"], store.Load());
+        store.Add("Heat");
+        Assert.Equal(["Heat", "ALIEN", "Dune"], Reopen(store).Load());
+    }
+
+    [Fact]
+    public void ClearWhileTheFileIsLockedAlsoClearsTheFilesSearches()
+    {
+        WriteFile("""["Dune"]""");
+        var store = Open();
+        using (Lock())
+        {
+            store.Clear();
+            Assert.True(store.Flush(Wait));
+        }
+
+        Assert.Empty(store.Load());
+    }
+
+    private void WriteFile(string json)
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, json);
+    }
+
+    /// <summary>Holds the file as antivirus or a sync client does: nobody else can read it.</summary>
+    private FileStream Lock() => new(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 }
