@@ -1,8 +1,10 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Features.Library;
+using Matinee.App.Focusing;
 using Matinee.Core;
 
 namespace Matinee.App.Tests;
@@ -109,6 +111,76 @@ public sealed class GridNavigationTests : IDisposable
         server.SetResult();
 
         await _nav.UntilFocusedAsync("m300");
+    }
+
+    private ItemsControl Rows => _nav.Window.GetVisualDescendants().OfType<ItemsControl>()
+        .First(c => c.Name == "RowsList" && c.IsEffectivelyVisible);
+
+    private ScrollViewer Scroller => _nav.Window.GetVisualDescendants().OfType<ScrollViewer>()
+        .First(s => s.Name == "Scroller" && s.IsEffectivelyVisible);
+
+    /// <summary>The focused card is gone once it is scrolled away, and must not pull the page back to it.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)] // the focus is still on its way to a title that is loading
+    public async Task TheWheelScrollsAwayFromTheFocusAndAnArrowGoesOnFromWhatIsOnScreen(bool loading)
+    {
+        await OpenLibraryAsync();
+        _nav.Focus("m1");
+        var server = new TaskCompletionSource();
+        if (loading) _nav.Server.BeforeCall = (_, _) => server.Task;
+        for (var i = 0; i < (loading ? 60 : 1); i++) _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        var from = Scroller.Offset.Y;
+
+        await _nav.WheelAsync(20, loading ? 1 : -1);
+        var to = Scroller.Offset.Y;
+        Assert.True(Math.Abs(to - from) > 2000, $"from {from} to {to}");
+
+        server.SetResult();
+        await Wait.Until(() => { Dispatcher.UIThread.RunJobs(); return NavGroup.GetItems(Rows)!.InView.Any(); }, "titles on screen");
+        _nav.Press(Key.Down);
+        await Wait.Until(() => { Dispatcher.UIThread.RunJobs(); return _nav.FocusedId is not null; }, "focus on a card");
+        Assert.InRange(Scroller.Offset.Y, to - 300, to + 300);
+    }
+
+    [AvaloniaFact]
+    public async Task DownFromTheToolbarGoesIntoAScrolledGrid()
+    {
+        await OpenLibraryAsync();
+        _nav.Focus("m1");
+        for (var i = 0; i < 20; i++) _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        var left = _nav.FocusedId;
+        Assert.NotNull(left);
+        _nav.Press(Key.Tab, RawInputModifiers.Shift);
+        Assert.Null(_nav.FocusedId);
+
+        _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+
+        Assert.Equal(left, _nav.FocusedId);
+    }
+
+    [AvaloniaFact]
+    public async Task AfterAnotherOrderDownStartsAtTheFirstTitle()
+    {
+        await OpenLibraryAsync();
+        _nav.Focus("m1");
+        for (var i = 0; i < 20; i++) _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        var sort = _nav.Window.GetVisualDescendants().OfType<ComboBox>().First(c => c.IsEffectivelyVisible);
+        sort.Focus(NavigationMethod.Directional);
+
+        var server = new TaskCompletionSource();
+        _nav.Server.BeforeCall = (_, _) => server.Task;
+        sort.SelectedItem = sort.Items[2];
+        Dispatcher.UIThread.RunJobs();
+        server.SetResult();
+        await Wait.Until(() => { Dispatcher.UIThread.RunJobs(); return Scroller.Offset.Y == 0 && ((LibraryViewModel)_nav.Page).Rows.Count > 0; }, "the new order");
+        _nav.Press(Key.Down);
+
+        await _nav.UntilFocusedAsync("m0");
     }
 
     /// <summary>The key that opened a menu is released in the menu, and must not count as held.</summary>

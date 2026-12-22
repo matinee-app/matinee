@@ -80,7 +80,7 @@ public sealed class FocusNavigatorTests : IDisposable
         // Avalonia's own shortcut on Windows: it closes the menu again when the keys are released, unless we stop it.
         var own = Application.Current!.PlatformSettings!.HotkeyConfiguration.OpenContextMenu;
         var shiftF10 = new KeyGesture(Key.F10, KeyModifiers.Shift);
-        if (!own.Contains(shiftF10)) own.Add(shiftF10);
+        own.Add(shiftF10);
 
         _nav.Press(Key.F10, RawInputModifiers.Shift);
         await _nav.SettleAsync();
@@ -100,6 +100,27 @@ public sealed class FocusNavigatorTests : IDisposable
         await _nav.SettleAsync();
         Assert.False(menu.IsOpen);
         Assert.Equal("m1", _nav.FocusedId);
+        own.Remove(shiftF10);
+    }
+
+    /// <summary>The menu closes on the press, and the card behind it gets the repeats.</summary>
+    [AvaloniaFact]
+    public async Task EnterHeldInAMenuDoesNotOpenTheCardBehindIt()
+    {
+        await _nav.StartAsync();
+        _nav.Focus("m1");
+        _nav.Press(Key.F10, RawInputModifiers.Shift);
+        await _nav.SettleAsync();
+        for (var i = 0; i < 12 && _nav.Focused is not MenuItem { Header: "Add to favorites" }; i++) _nav.Press(Key.Down);
+        Assert.IsType<MenuItem>(_nav.Focused);
+
+        _nav.Down(Key.Enter);
+        await _nav.SettleAsync();
+        Assert.Equal("m1", _nav.FocusedId);
+        _nav.Down(Key.Enter);
+        await _nav.SettleAsync();
+
+        Assert.IsType<HomeViewModel>(_nav.Page);
     }
 
     /// <summary>The row title's menu is for the mouse: its title can't have the focus.</summary>

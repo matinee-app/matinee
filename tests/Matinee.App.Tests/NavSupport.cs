@@ -65,6 +65,16 @@ public sealed class NavWindow : IDisposable
         Window.MouseUp(at, MouseButton.Left);
     }
 
+    /// <summary>Turns the wheel over the page, down by default, and lays out after each step.</summary>
+    public async Task WheelAsync(int steps, int direction = -1)
+    {
+        for (var i = 0; i < steps; i++)
+        {
+            Window.MouseWheel(new Point(600, 400), new Vector(0, 3 * direction));
+            await SettleAsync();
+        }
+    }
+
     public Control? Focused => Window.FocusManager!.GetFocusedElement() as Control;
 
     /// <summary>The id of the title whose card has focus.</summary>

@@ -44,14 +44,18 @@ public partial class LibraryView : UserControl
         {
             _vm.RestoreScroll -= OnRestoreScroll;
             _vm.ScrollToIndex -= OnScrollToIndex;
+            _vm.Replaced -= OnReplaced;
         }
         _vm = DataContext as LibraryViewModel;
         if (_vm is not null)
         {
             _vm.RestoreScroll += OnRestoreScroll;
             _vm.ScrollToIndex += OnScrollToIndex;
+            _vm.Replaced += OnReplaced;
         }
     }
+
+    private void OnReplaced() => NavGroup.ForgetPlace(RowsList);
 
     /// <summary>After the reloaded rows have been laid out, so the extent is there to scroll into.</summary>
     private void OnRestoreScroll(double y) =>

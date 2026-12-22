@@ -62,11 +62,14 @@ public sealed class PageFocus
     /// <summary>The focus is beside the page now (in the rail).</summary>
     public void LeftPage() => _wasInPage = false;
 
-    /// <summary>What the user last used. A click also ends any wait: the focus must not jump afterwards.</summary>
+    /// <summary>What the user last used. A click or the wheel also ends any wait: the focus must not jump, or pull the page
+    /// back, afterwards.</summary>
     public void InputWas(bool keyboard)
     {
         _keyboard = keyboard;
-        if (!keyboard) _want = Want.Nothing;
+        if (keyboard) return;
+        _want = Want.Nothing;
+        _navigator.Forget();
     }
 
     /// <summary>The user moves on from what has the focus now.</summary>
@@ -86,8 +89,10 @@ public sealed class PageFocus
     public bool Reveal(NavAction action)
     {
         if (IsSuspended || _page is null || View is null) return false;
-        _want = _places.TryGetValue(_page, out _) ? Want.Return : Want.Start;
-        if (_want == Want.Return ? Return(insist: true) : FirstInView() || Start())
+        var known = _places.TryGetValue(_page, out var place);
+        _want = known ? Want.Return : Want.Start;
+        // Scrolled away from with the mouse, the place isn't where the user is any more.
+        if ((!(known && IsOnScreen(place!)) && FirstInView()) || (known ? Return(insist: true) : Start()))
         {
             _want = Want.Nothing;
         }
@@ -171,6 +176,14 @@ public sealed class PageFocus
         }
         return _navigator.Enter(near, null, NavAction.Down);
     }
+
+    private static bool IsOnScreen(Place place) => place.Index >= 0
+        ? FocusNavigator.ItemsOf(place.Group)?.InView.Any(i => i.Index == place.Index && IsOnScreen((Control)i.Control)) == true
+        : IsOnScreen(place.Control);
+
+    private static bool IsOnScreen(Control control) =>
+        control.IsAttachedToVisualTree() && control.IsEffectivelyVisible && control.GetVisualAncestors().OfType<ScrollViewer>().All(s =>
+            control.TranslatePoint(default, s) is { } at && at.Y < s.Viewport.Height && at.Y + control.Bounds.Height > 0);
 
     private bool Start()
     {

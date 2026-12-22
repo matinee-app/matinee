@@ -158,6 +158,32 @@ public sealed class PageFocusTests : IDisposable
         Assert.Equal("m2", _nav.FocusedId);
     }
 
+    /// <summary>Keys that don't move the focus say nothing about how someone finds their way: pausing is one of them, and a
+    /// highlighted Play would start the video again at the next Space.</summary>
+    [AvaloniaFact]
+    public async Task WithTheMouseOtherKeysDontBringTheFocusBack()
+    {
+        await _nav.StartAsync();
+        _nav.Click(_nav.Card("m2"));
+        await _nav.SettleAsync();
+        var play = _nav.Window.GetVisualDescendants().OfType<Button>().First(b => b.Command == ((DetailsViewModel)_nav.Page).PlayCommand);
+        play.Focus(NavigationMethod.Pointer); // as a click does
+        var player = await _nav.Fixture.PlayAsync();
+        await _nav.SettleAsync();
+        _nav.Press(Key.Space);
+        await player.CloseAsync();
+        await _nav.SettleAsync();
+        Assert.DoesNotContain(":focus-visible", play.Classes);
+
+        _nav.Click(_nav.Window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "PageBackButton"));
+        await _nav.SettleAsync();
+        _nav.Press(Key.VolumeUp);
+        await _nav.SettleAsync();
+        _nav.Window.InvalidateMeasure();
+        await _nav.SettleAsync();
+        Assert.Null(_nav.Focused);
+    }
+
     /// <summary>The clicked entry is still there, but the arrows are about the page it opened.</summary>
     [AvaloniaFact]
     public async Task AfterAClickInTheRailTheKeysAreAboutThePage()

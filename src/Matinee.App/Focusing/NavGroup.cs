@@ -77,6 +77,13 @@ public static class NavGroup
     public static INavItems? GetItems(Control control) => control.GetValue(ItemsProperty);
     public static void SetItems(Control control, INavItems? value) => control.SetValue(ItemsProperty, value);
 
+    /// <summary>The group shows something else now: it is entered as if for the first time.</summary>
+    public static void ForgetPlace(Control group)
+    {
+        group.ClearValue(LastIndexProperty);
+        group.ClearValue(LastMemberProperty);
+    }
+
     internal static int GetLastIndex(Control group) => group.GetValue(LastIndexProperty);
     internal static void SetLastIndex(Control group, int value) => group.SetValue(LastIndexProperty, value);
     internal static WeakReference<Control>? GetLastMember(Control group) => group.GetValue(LastMemberProperty);

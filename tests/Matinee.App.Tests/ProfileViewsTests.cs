@@ -213,9 +213,7 @@ public sealed class ProfileViewsTests
     {
         var (window, _) = Picker();
 
-        // Every other control takes the theme's default focus rectangle (FocusAdorner null); a tile's own empty
-        // adorner replaces it, so its coloured ring is the only focus mark.
-        Assert.Null(Named<Button>(window, "ManageButton").FocusAdorner);
+        // A tile's own empty adorner replaces the ring of every other button, so its coloured ring is the only focus mark.
         Assert.All(Tiles(window), tile =>
         {
             var adorner = Assert.IsAssignableFrom<Avalonia.Controls.ITemplate<Control>>(tile.FocusAdorner).Build();

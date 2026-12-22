@@ -270,8 +270,12 @@ public sealed class FocusNavigator
 
         var vertical = direction is NavAction.Up or NavAction.Down;
         // Over a page that has scrolled, Back is above or beside whatever happens to be there: Up goes to the page's top first.
-        var scrolled = from.Element.GetVisualAncestors().OfType<ScrollViewer>().Any(s => s.Offset.Y > 0);
-        var others = stops.Where(s => s != from && !s.IsRail && (!scrolled || _pageHost?.IsVisualAncestorOf(s.Element) != false)).Select(s => (Stop: s, Bounds: BoundsOf(s.Element))).ToList();
+        var scrolled = IsScrolled(from.Element);
+        var others = stops.Where(s => s != from && !s.IsRail && (!scrolled || _pageHost?.IsVisualAncestorOf(s.Element) != false)).Select(s => (Stop: s, Bounds: ShownBoundsOf(s.Element, from.Element))).ToList();
+        // And from Back, what shows under and beside it is all further down.
+        if (direction == NavAction.Down && _pageHost?.IsVisualAncestorOf(from.Element) == false
+            && others.Any(o => NavGroup.GetCoveredTop(o.Stop.Element) > 0 && IsScrolled(o.Stop.Element)))
+            place = new Rect(place.X, BoundsOf(_pageHost).Y, place.Width, 0);
         // To the side only what is beside it; up and down the next thing on the page, wherever it is on its line.
         while (others.Count > 0)
         {
@@ -330,6 +334,21 @@ public sealed class FocusNavigator
         if (scroller is null) return;
         var y = scroller.Offset.Y + (direction == NavAction.Down ? ScrollStep : -ScrollStep);
         scroller.Offset = new Vector(scroller.Offset.X, Math.Clamp(y, 0, scroller.Extent.Height - scroller.Viewport.Height));
+    }
+
+    private static bool IsScrolled(Control control) => control.GetVisualAncestors().OfType<ScrollViewer>().Any(s => s.Offset.Y > 0);
+
+    /// <summary>Of something that scrolls, seen from outside: the part that shows. A long grid begins far above its window
+    /// once it has scrolled, but it is still below the toolbar.</summary>
+    private Rect ShownBoundsOf(Control control, Control from)
+    {
+        var bounds = BoundsOf(control);
+        foreach (var scroller in control.GetVisualAncestors().OfType<ScrollViewer>())
+        {
+            if (scroller.IsVisualAncestorOf(from)) break;
+            if (bounds.Intersect(BoundsOf(scroller)) is { Height: > 0 } shown) bounds = shown;
+        }
+        return bounds;
     }
 
     private Rect BoundsOf(Control control) =>

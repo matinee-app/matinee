@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         AddHandler(KeyUpEvent, (_, e) => Root?.Player?.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
         Deactivated += (_, _) => Features.Player.PlayerOverlayWindow.ForgetHeldKeyOnceInactive(this, Root?.Player);
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerWheelChangedEvent, (_, _) => Shell?.PageFocus.InputWas(keyboard: false), RoutingStrategies.Tunnel);
         PositionChanged += (_, _) => TrackNormalBounds();
         SizeChanged += (_, _) => TrackNormalBounds();
     }
@@ -121,17 +122,20 @@ public partial class MainWindow : Window
         if (_root is not null) Title = _root.TitleText;
     }
 
-    // The key that opened a menu is released there, and the window doesn't get to know: a menu is a window of its own, or
-    // laid over this one.
+    // A menu is a window of its own, or laid over this one, and this one isn't told of the keys used there: the release of
+    // the key that opened it, and the press that closes it and may be held on.
     static MainWindow()
     {
-        KeyUpEvent.AddClassHandler<PopupRoot>((popup, e) => Released(popup, e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
-        KeyUpEvent.AddClassHandler<OverlayPopupHost>((popup, e) => Released(TopLevel.GetTopLevel(popup), e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyDownEvent.AddClassHandler<PopupRoot>((popup, e) => HeldKeysOf(popup)?.Add(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyDownEvent.AddClassHandler<OverlayPopupHost>((popup, e) => HeldKeysOf(popup)?.Add(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyUpEvent.AddClassHandler<PopupRoot>((popup, e) => HeldKeysOf(popup)?.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyUpEvent.AddClassHandler<OverlayPopupHost>((popup, e) => HeldKeysOf(popup)?.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
 
-        static void Released(TopLevel? window, Key key)
+        static HashSet<Key>? HeldKeysOf(Visual popup)
         {
+            var window = TopLevel.GetTopLevel(popup);
             while (window is PopupRoot { ParentTopLevel: var parent }) window = parent;
-            (window as MainWindow)?._heldKeys.Remove(key);
+            return (window as MainWindow)?._heldKeys;
         }
     }
 
@@ -142,7 +146,9 @@ public partial class MainWindow : Window
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
         _isRepeat = !_heldKeys.Add(e.Key);
-        if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin))
+        // Only a key that is about the focus: volume, a shortcut or pausing say nothing about how someone finds their way.
+        if (Root?.Player is null && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } way
+            && (way is not (NavAction.Select or NavAction.Menu) || Shell?.Keyboard.Focused is not null))
             Shell?.PageFocus.InputWas(keyboard: true);
         if (Root?.Dialog is { } dialog)
         {
