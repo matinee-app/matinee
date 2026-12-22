@@ -260,6 +260,51 @@ public sealed class MpvPlayerTests : IDisposable
         Assert.DoesNotContain(Token, failure);
     }
 
+    /// <summary>mpv answers a seek it gets no data for by jumping to the end: taken as the end, it would mark the item watched
+    /// and start the next one.</summary>
+    [Fact]
+    public async Task ASeekOnADroppedStreamFailsWhereItWentAndTheFileLoadsAgain()
+    {
+        const string path = "/Videos/v2/stream";
+        _server.Add(path, TestMedia.Wav(60), "audio/wav");
+        _server.TruncateAfter(path, 44 + 5 * 16_000);
+        await using var player = CreatePlayer();
+        var ended = 0;
+        PlayerState? failed = null;
+        player.Ended += () => Interlocked.Increment(ref ended);
+        player.Failed += _ => failed = player.State;
+        var media = Media(stream: _server.Url(path + "?static=true"));
+        await player.LoadAsync(media, CancellationToken.None).WaitAsync(Timeout);
+
+        player.Seek(TimeSpan.FromSeconds(40));
+
+        await Wait.Until(() => failed is not null || Volatile.Read(ref ended) > 0, "Failed or Ended");
+        Assert.Equal(0, Volatile.Read(ref ended));
+        Assert.Equal((TimeSpan.FromSeconds(40), false), (failed!.Position, failed.IsPaused));
+
+        _server.Restore(path);
+        await player.LoadAsync(media with { Start = failed.Position }, CancellationToken.None).WaitAsync(Timeout);
+        await Wait.Until(() => player.State.Position > TimeSpan.FromSeconds(40.2), "playback to go on");
+        Assert.False(player.State.IsPaused);
+    }
+
+    /// <summary>Closing the player while it reconnects must not wait for a server that never answers.</summary>
+    [Fact]
+    public async Task DisposeDuringALoadThatGetsNoAnswerEnds()
+    {
+        const string path = "/Videos/v3/stream";
+        _server.Add(path, TestMedia.Wav(6), "audio/wav");
+        _server.Silence(path);
+        var player = MpvPlayer.Create(new NullVideoSurface(), new PlayerOptions(true, 1.0, 64, NullAudio: true), a => a(),
+            joinTimeout: System.Threading.Timeout.InfiniteTimeSpan);
+        var load = player.LoadAsync(Media(stream: _server.Url(path)), CancellationToken.None);
+        await Wait.Until(() => _server.Requests.Any(r => r.Path.StartsWith(path, StringComparison.Ordinal)), "the request");
+
+        await player.DisposeAsync().AsTask().WaitAsync(Wait.DefaultTimeout);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load);
+    }
+
     [Fact]
     public async Task NewLoadResetsPositionAndDuration()
     {

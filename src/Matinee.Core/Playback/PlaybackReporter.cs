@@ -39,6 +39,17 @@ public sealed class PlaybackReporter(IMediaServer server, TimeProvider time, Act
         }
     }
 
+    /// <summary>Queues Playing again: the stream came back after a drop, and a server that restarted has forgotten it.</summary>
+    public void ReportStartAgain()
+    {
+        lock (_gate)
+        {
+            if (_snapshot is null || _stop is not null) return;
+            Enqueue(server.ReportPlaybackStartAsync, _snapshot());
+            _timer?.Change(Interval, Interval);
+        }
+    }
+
     private void Tick()
     {
         lock (_gate)

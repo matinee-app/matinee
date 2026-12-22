@@ -146,10 +146,12 @@
     <Style Selector="TextBlock.onVideo">
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
-    <Style Selector="Path.spinner">
+    <!-- An Arc, not a Path: it turns around the middle of its circle. A Path is only as big as the curve, and turns around that. -->
+    <Style Selector="Arc.spinner">
       <Setter Property="Width" Value="40" />
       <Setter Property="Height" Value="40" />
-      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="StartAngle" Value="-90" />
+      <Setter Property="SweepAngle" Value="90" />
       <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
       <Setter Property="StrokeThickness" Value="3" />
       <Setter Property="StrokeLineCap" Value="Round" />
@@ -245,11 +247,11 @@
     <!-- Loading and buffering. -->
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsHitTestVisible="False"
                 IsVisible="{Binding IsLoading}">
-      <Path Classes="spinner" Data="{StaticResource IconSpinner}" HorizontalAlignment="Center" />
+      <Arc Classes="spinner" HorizontalAlignment="Center" />
     </StackPanel>
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsHitTestVisible="False"
                 IsVisible="{Binding BufferingLabel, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <Path Classes="spinner" Data="{StaticResource IconSpinner}" HorizontalAlignment="Center" />
+      <Arc Classes="spinner" HorizontalAlignment="Center" />
       <Border Background="#99000000" CornerRadius="{DynamicResource ControlRadius}" Padding="12,6">
         <TextBlock Classes="onVideo" Text="{Binding BufferingLabel}" />
       </Border>
@@ -479,6 +481,32 @@
             </Panel>
           </Button>
         </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- The connection dropped: trying by itself, with a way out all along. -->
+    <Border x:Name="ReconnectingCard" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource SurfaceBrush}"
+            CornerRadius="{DynamicResource CardRadius}" Padding="28,24" MinWidth="360" IsVisible="{Binding IsReconnecting}">
+      <StackPanel Spacing="16">
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <Arc Classes="spinner" Width="24" Height="24" VerticalAlignment="Center" />
+          <TextBlock Classes="title" Text="Connection lost. Reconnecting…" VerticalAlignment="Center" />
+        </StackPanel>
+        <Button Content="Close" HorizontalAlignment="Right" Background="{DynamicResource SurfaceHoverBrush}" ToolTip.Tip="Close (Esc)"
+                Command="{Binding CloseCommand}" />
+      </StackPanel>
+    </Border>
+    <!-- It gave up: the user's turn. -->
+    <Border x:Name="ConnectionErrorCard" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource SurfaceBrush}"
+            CornerRadius="{DynamicResource CardRadius}" Padding="28,24" MinWidth="360"
+            IsVisible="{Binding ConnectionError, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="title" Text="{Binding ConnectionError}" />
+        <TextBlock Classes="caption" Text="{Binding StoppedAtLabel}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+          <Button Classes="accent" Content="Try again" ToolTip.Tip="Try again (Enter)" Command="{Binding TryAgainCommand}" />
+          <Button Content="Close" Background="{DynamicResource SurfaceHoverBrush}" ToolTip.Tip="Close (Esc)" Command="{Binding CloseCommand}" />
+        </StackPanel>
       </StackPanel>
     </Border>
 

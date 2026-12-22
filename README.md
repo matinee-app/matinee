@@ -52,6 +52,8 @@ through Jellyfin.</sub>
   - Audio and subtitle switching while playing, **remembered per show** (by language and track title, not track
     number) and picked again on the next episode.
   - Next-episode autoplay after a short countdown, and a season/episode menu.
+  - **Reconnects by itself** when the connection drops, and carries on where it stopped with the same tracks. If the
+    server stays away, it offers "Try again". Esc closes the player at any point.
   - Progress, pause and stop are reported to the server, so resume points and watched marks match the web app.
   - **Seek-bar previews**: from the server's trickplay images when it has them, otherwise made by Matinee itself from
     the file's keyframes (no transcoding work for the server). They're kept on disk, so a rewatch has them at once.
@@ -84,7 +86,7 @@ In the player:
 |---|---|
 | Space, K, media play/pause | Pause / resume |
 | Shift+N, media next track | Next episode |
-| Enter | Skip the intro or credits, or play what's up next |
+| Enter | Skip the intro or credits, play what's up next, or try again after a lost connection |
 | Media previous track | Back to the start of this video |
 | Media stop | Stop playback |
 | Left / Right | Seek back / forward by the step |
@@ -107,7 +109,7 @@ In the player:
 | I | Show / hide playback info |
 | ? | Show the keys over the video |
 | Alt+Left | Close the player |
-| Esc | Close a menu, the key list or the playback info, then leave fullscreen, then stop playback |
+| Esc | Close a menu, the key list or the playback info, then leave fullscreen, then stop playback (at once while the connection is lost) |
 
 Everywhere else:
 

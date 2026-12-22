@@ -36,6 +36,9 @@ public sealed record PlayerState(
 {
     public static PlayerState Initial { get; } = new(TimeSpan.Zero, null, true, false, null, null, null, 100, false);
 
+    /// <summary>A seek waits for its data (mpv <c>seeking</c>).</summary>
+    public bool IsSeeking { get; init; }
+
     /// <summary>mpv <c>speed</c>: 1 is normal. The player keeps it across files.</summary>
     public double Speed { get; init; } = PlaybackSpeed.Normal;
 }
@@ -63,7 +66,7 @@ public interface IPlayer : IAsyncDisposable
     /// <summary>The end of the file was reached (the player stays on the last frame).</summary>
     event Action? Ended;
 
-    /// <summary>The stream failed after it had loaded.</summary>
+    /// <summary>The stream failed after it had loaded. The state's position is where to carry on.</summary>
     event Action<string>? Failed;
 
     /// <summary>Completes once the file is loaded, the tracks are applied and playback runs. Throws

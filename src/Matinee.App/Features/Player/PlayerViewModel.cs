@@ -132,7 +132,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     }
 
     private void UpdateKeepAwake() =>
-        KeepAwake?.Set(_player is not null && !IsLoading && _close is null && !_player.State.IsPaused);
+        KeepAwake?.Set(_player is not null && !IsLoading && _close is null && !_player.State.IsPaused && ConnectionError is null);
 
     public const string MissingPlayerMessage = "Can't play: libmpv is missing or broken.";
 
@@ -165,6 +165,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         _session = _createSession(player);
         _session.Changed += OnSessionChanged;
         _session.AutoSkipped += OnAutoSkipped;
+        _session.Reconnected += OnReconnected;
         _session.Finished += () => PendingClose = CloseCoreAsync(null);
         _session.Failed += message => PendingClose = CloseCoreAsync(message);
         player.StateChanged += OnStateChanged;
@@ -252,8 +253,8 @@ public sealed partial class PlayerViewModel : ObservableObject
         switch (command)
         {
             case PlayerCommand.TogglePause: TogglePause(); break;
-            case PlayerCommand.Play: _player?.SetPaused(false); break;
-            case PlayerCommand.Pause: _player?.SetPaused(true); break;
+            case PlayerCommand.Play: SetPaused(false); break;
+            case PlayerCommand.Pause: SetPaused(true); break;
             case PlayerCommand.Restart: Restart(); break;
             case PlayerCommand.Stop: PendingClose = CloseAsync(); break;
             case PlayerCommand.SeekBack: SeekBack(); break;
@@ -292,17 +293,19 @@ public sealed partial class PlayerViewModel : ObservableObject
     /// <summary>Back to the start, as if the item had just started: an intro there is auto-skipped as on a start.</summary>
     private void Restart()
     {
-        if (_player is null) return;
+        if (_player is null || IsConnectionLost) return;
         _pendingSeek = (TimeSpan.Zero, _time.GetUtcNow());
         _player.Seek(TimeSpan.Zero);
         ShowSeekNotice();
     }
 
-    /// <summary>Esc: close an open menu, else the key help, else the playback info, else leave fullscreen, else close the player.</summary>
+    /// <summary>Esc: close an open menu, else the key help, else the playback info, else leave fullscreen, else close the player.
+    /// With the connection lost it closes the player from fullscreen too: the way out takes one press.</summary>
     private void Escape()
     {
         if (IsMenuOpen) IsMenuOpen = false;
         else if (IsKeyHelpOpen) IsKeyHelpOpen = false;
+        else if (IsConnectionLost) PendingClose = CloseAsync();
         else if (Info.IsOpen) Info.IsOpen = false;
         else if (IsFullscreen) IsFullscreen = false;
         else PendingClose = CloseAsync();
@@ -311,7 +314,12 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private void TogglePause()
     {
-        if (_player is { } p) p.SetPaused(!p.State.IsPaused);
+        if (_player is { } p) SetPaused(!p.State.IsPaused);
+    }
+
+    private void SetPaused(bool paused)
+    {
+        if (!IsConnectionLost) _player?.SetPaused(paused);
     }
 
     [RelayCommand]
@@ -322,6 +330,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private void SeekBy(TimeSpan delta)
     {
+        if (IsConnectionLost) return;
         _pendingSeek = null; // where it lands isn't known here
         _player?.SeekBy(delta);
         ShowSeekNotice();
@@ -330,7 +339,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private void SeekTo(double fraction)
     {
-        if (_player is not { } p || Duration(p.State) is not { } d) return;
+        if (IsConnectionLost || _player is not { } p || Duration(p.State) is not { } d) return;
         UserSeek(d * Math.Clamp(fraction, 0, 1));
         ShowSeekNotice();
     }
@@ -400,12 +409,13 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private void Skip() => _session?.Skip();
 
-    private bool CanSkip => UpNextTitle is not null || SkipLabel is not null;
+    private bool CanSkip => UpNextTitle is not null || SkipLabel is not null || ConnectionError is not null;
 
-    /// <summary>Enter: the end screen's "Play now", else the skip button.</summary>
+    /// <summary>Enter: "Try again" after a lost connection, the end screen's "Play now", else the skip button.</summary>
     private void SkipOrPlayNext()
     {
-        if (UpNextTitle is not null) PlayNextNowCommand.Execute(null);
+        if (ConnectionError is not null) TryAgain();
+        else if (UpNextTitle is not null) PlayNextNowCommand.Execute(null);
         else Skip();
     }
 
@@ -516,7 +526,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         _syncing = true;
         try
         {
-            IsPaused = state.IsPaused;
+            if (!IsConnectionLost) IsPaused = state.IsPaused; // a load pauses and resumes by itself
             Volume = state.Volume;
             IsMuted = state.IsMuted;
             SyncSpeed(state);
@@ -527,7 +537,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         {
             _syncing = false;
         }
-        BufferingLabel = Labels.Buffering(state.IsBuffering, state.BufferedAhead, state.DownloadSpeed);
+        BufferingLabel = IsConnectionLost ? null : Labels.Buffering(state.IsBuffering, state.BufferedAhead, state.DownloadSpeed);
         UpdateClock(state);
         UpdateMarks(state);
     }
@@ -607,7 +617,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     // ---- Auto-hide ----
 
-    private bool KeepControls => IsPaused || IsMenuOpen || IsKeyHelpOpen || IsPointerOverControls;
+    private bool KeepControls => IsPaused || IsMenuOpen || IsKeyHelpOpen || IsPointerOverControls || IsConnectionLost;
 
     private void ShowControls()
     {
@@ -798,7 +808,8 @@ public sealed partial class PlayerViewModel : ObservableObject
         OnItemChanged(_session.Current);
         ShowItem(_session.Current);
         Tracks.Show(_session.Tracks);
-        SkipLabel = _session.ActiveSegment?.Kind switch
+        ShowReconnect(_session.Reconnect);
+        SkipLabel = IsConnectionLost ? null : _session.ActiveSegment?.Kind switch
         {
             SegmentKind.Intro => "Skip intro",
             SegmentKind.Outro => "Skip credits",

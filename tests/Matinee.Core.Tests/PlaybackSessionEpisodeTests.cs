@@ -351,20 +351,6 @@ public sealed class PlaybackSessionEpisodeTests : PlaybackSessionTestBase
     }
 
     [Fact]
-    public async Task PlayerFailureReportsStopAndRaisesFailed()
-    {
-        var session = await Play(E1);
-        string? failure = null;
-        session.Failed += m => failure = m;
-
-        Player.RaiseFailed("The stream stopped: loading failed");
-        await session.PendingEnd!;
-
-        Assert.Equal("Couldn't keep playing Episode 1.", failure);
-        Assert.Equal(1, Count(Stopped));
-    }
-
-    [Fact]
     public async Task LoadFailureWhenSwitchingRaisesFailed()
     {
         var session = await Play(E1);
@@ -516,17 +502,15 @@ public sealed class PlaybackSessionEpisodeTests : PlaybackSessionTestBase
     }
 
     [Fact]
-    public async Task FailureAfterStopRaisesNothing()
+    public async Task FailureAfterStopLoadsNothing()
     {
         var session = await Play(E1);
-        string? failure = null;
-        session.Failed += m => failure = m;
         await session.StopAsync();
 
         Player.RaiseFailed("The stream stopped before the end.");
-        await session.PendingEnd!;
 
-        Assert.Null(failure);
+        Assert.Null(session.Reconnect);
+        Assert.Single(Player.Loads);
     }
 
     [Fact]

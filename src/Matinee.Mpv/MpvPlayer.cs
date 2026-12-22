@@ -14,7 +14,7 @@ public sealed class MpvPlayer : IPlayer
 
     internal enum Prop : ulong
     {
-        TimePos = 1, Duration, CacheDuration, CacheTime, CacheSpeed, Pause, PausedForCache, Mute, EofReached, Volume, Speed,
+        TimePos = 1, Duration, CacheDuration, CacheTime, CacheSpeed, Pause, PausedForCache, Mute, EofReached, Volume, Speed, Seeking,
     }
 
     private readonly MpvHandle _mpv;
@@ -39,6 +39,7 @@ public sealed class MpvPlayer : IPlayer
     private bool _endedRaised;
     // From a load until mpv starts the new file: events still queued for the previous file are ignored.
     private bool _previousFile;
+    private readonly EndTracker _end = new();
     // The playlist entry of the last load. mpv counts them up, also when a stream turns out to point to another file, so
     // an event of a lower one is about a file that has been replaced.
     private long? _entry;
@@ -111,6 +112,8 @@ public sealed class MpvPlayer : IPlayer
             ("input-cursor", "no"),
             ("cursor-autohide", "no"),
             ("keep-open", "yes"),
+            // A stream that drops ends like a file does, and must not come back paused. A real end is paused in RaiseEndedOnce.
+            ("keep-open-pause", "no"),
             ("cache", "yes"),
             ("demuxer-max-bytes", $"{options.CacheMiB}MiB"),
             ("demuxer-max-back-bytes", "64MiB"),
@@ -136,6 +139,7 @@ public sealed class MpvPlayer : IPlayer
         _mpv.Observe((ulong)Prop.EofReached, "eof-reached", MpvFormat.Flag);
         _mpv.Observe((ulong)Prop.Volume, "volume", MpvFormat.Double);
         _mpv.Observe((ulong)Prop.Speed, "speed", MpvFormat.Double);
+        _mpv.Observe((ulong)Prop.Seeking, "seeking", MpvFormat.Flag);
     }
 
     public async Task LoadAsync(PlayerMedia media, CancellationToken ct)
@@ -149,13 +153,14 @@ public sealed class MpvPlayer : IPlayer
             _media = media;
             _loaded = false;
             _endedRaised = false;
+            _end.Loading(media.Start);
             _tracks = [];
             _previousFile = true;
             _entry = null;
             // A new file: nothing of the previous one's position, duration or cache carries over (volume and mute do).
             Volatile.Write(ref _state, _state with
             {
-                Position = media.Start, Duration = null, IsBuffering = false,
+                Position = media.Start, Duration = null, IsBuffering = false, IsSeeking = false,
                 BufferedAhead = null, BufferedUntil = null, DownloadSpeed = null,
             });
         }
@@ -189,11 +194,21 @@ public sealed class MpvPlayer : IPlayer
 
     public void SetPaused(bool paused) => TrySetProperty("pause", paused ? "yes" : "no");
 
-    public void Seek(TimeSpan position) =>
+    public void Seek(TimeSpan position)
+    {
+        lock (_gate) _end.Seeking(position);
         TryCommand("seek", position.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture), "absolute+exact");
+    }
 
-    public void SeekBy(TimeSpan delta) =>
+    public void SeekBy(TimeSpan delta)
+    {
+        lock (_gate)
+        {
+            var target = _state.Position + delta;
+            _end.Seeking(target > TimeSpan.Zero ? target : TimeSpan.Zero);
+        }
         TryCommand("seek", delta.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture), "relative+exact");
+    }
 
     public void SetVolume(int percent) => TrySetProperty("volume", Math.Clamp(percent, 0, PlayerVolume.Max).ToString(CultureInfo.InvariantCulture));
 
@@ -351,6 +366,9 @@ public sealed class MpvPlayer : IPlayer
                 case MpvEventId.FileLoaded:
                     OnFileLoaded();
                     break;
+                case MpvEventId.PlaybackRestart:
+                    OnPlaybackRestart();
+                    break;
                 case MpvEventId.EndFile when e.EndReason == MpvEndFileReason.Error:
                     OnEndFileError(e.Error, e.PlaylistEntryId);
                     break;
@@ -385,6 +403,15 @@ public sealed class MpvPlayer : IPlayer
         }
         TrySetProperty("pause", "no");
         load?.TrySetResult();
+    }
+
+    private void OnPlaybackRestart()
+    {
+        if (_mpv.GetDouble("time-pos") is not { } position || !double.IsFinite(position)) return;
+        lock (_gate)
+        {
+            if (!_previousFile) _end.SeekDone(TimeSpan.FromSeconds(position), _state.Duration);
+        }
     }
 
     private void OnEndFileError(int error, long? entry)
@@ -436,6 +463,7 @@ public sealed class MpvPlayer : IPlayer
         {
             var s = _state;
             var next = Apply(s, prop, value, _previousFile);
+            if (prop == Prop.TimePos && !_previousFile) _end.Reported(next.Position, next.Duration);
             if (next == s) return;
             Volatile.Write(ref _state, next);
         }
@@ -449,7 +477,7 @@ public sealed class MpvPlayer : IPlayer
     {
         static TimeSpan? Seconds(object? v) => v is double d && double.IsFinite(d) ? TimeSpan.FromSeconds(Math.Max(0, d)) : null;
         if (previousFile && prop is Prop.TimePos or Prop.Duration or Prop.CacheDuration or Prop.CacheTime or Prop.CacheSpeed
-                or Prop.PausedForCache)
+                or Prop.PausedForCache or Prop.Seeking)
             return s;
         var flag = value is true;
         return prop switch
@@ -461,15 +489,13 @@ public sealed class MpvPlayer : IPlayer
             Prop.CacheSpeed => s with { DownloadSpeed = value as double? },
             Prop.Pause => s with { IsPaused = flag },
             Prop.PausedForCache => s with { IsBuffering = flag },
+            Prop.Seeking => s with { IsSeeking = flag },
             Prop.Mute => s with { IsMuted = flag },
             Prop.Volume => s with { Volume = value is double v ? (int)Math.Round(v) : s.Volume },
             Prop.Speed => s with { Speed = value is double sp && double.IsFinite(sp) ? sp : s.Speed },
             _ => s,
         };
     }
-
-    /// <summary>How far before the end an end of file still counts as the real end.</summary>
-    private static readonly TimeSpan EndTolerance = TimeSpan.FromSeconds(5);
 
     /// <summary>Seeked back from the end: the next end is a new one.</summary>
     private void ResetEnded()
@@ -481,20 +507,29 @@ public sealed class MpvPlayer : IPlayer
     }
 
     /// <summary>mpv reports a connection that dropped mid-file as an ordinary end of file (it plays out the cache, then
-    /// eof-reached). Only an end of file at the end of the duration is <see cref="Ended"/>; earlier, it's
+    /// eof-reached). Only one that <see cref="EndTracker"/> takes for the real end is <see cref="Ended"/>; else it's
     /// <see cref="Failed"/> (otherwise the item would be reported watched and the next episode would start).</summary>
     private void RaiseEndedOnce()
     {
+        bool dropped;
         lock (_gate)
         {
             if (!_loaded || _endedRaised) return;
             _endedRaised = true;
+            dropped = !_end.IsAtEnd(_state.Duration);
+            if (dropped)
+            {
+                Volatile.Write(ref _state, _state with { Position = _end.Position, IsBuffering = false, IsSeeking = false });
+                _previousFile = true; // nothing it still reports counts, a position at the end least of all
+            }
         }
-        var state = State;
-        if (state.Duration is { } duration && state.Position < duration - EndTolerance)
+        if (dropped)
+        {
             _post(() => Failed?.Invoke("The stream stopped before the end."));
-        else
-            _post(() => Ended?.Invoke());
+            return;
+        }
+        TrySetProperty("pause", "yes");
+        _post(() => Ended?.Invoke());
     }
 
     private void TrySetProperty(string name, string value)

@@ -40,6 +40,7 @@ public sealed class FakePlayer : IPlayer
         ct.ThrowIfCancellationRequested();
         SelectedAudio = media.Tracks.AudioIndex;
         SelectedSubtitle = media.Tracks.SubtitleIndex;
+        SubtitleDelay = AudioDelay = TimeSpan.Zero;
         State = State with { Position = media.Start, IsPaused = false };
     }
 

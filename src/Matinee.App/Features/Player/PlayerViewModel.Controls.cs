@@ -63,7 +63,7 @@ public sealed partial class PlayerViewModel
     /// <summary>Seek bar, percent and chapter keys: the session knows it was deliberate (no auto-skip where it lands).</summary>
     private void UserSeek(TimeSpan position)
     {
-        if (_session is null) return;
+        if (_session is null || IsConnectionLost) return;
         _pendingSeek = (position, _time.GetUtcNow());
         _session.Seek(position);
     }
@@ -104,6 +104,7 @@ public sealed partial class PlayerViewModel
 
     private void GoToChapter(List<Chapter> chapters, int index)
     {
+        if (IsConnectionLost) return;
         UserSeek(chapters[index].Start);
         var name = chapters[index].Name;
         ShowNotice(string.IsNullOrWhiteSpace(name) ? $"Chapter {index + 1}" : name);
@@ -163,6 +164,6 @@ public sealed partial class PlayerViewModel
     {
         _autoSkipTimer?.Dispose();
         AutoSkippedLabel = null;
-        _session?.UndoAutoSkip();
+        if (!IsConnectionLost) _session?.UndoAutoSkip();
     }
 }
