@@ -7,22 +7,31 @@ namespace Matinee.Core.Settings;
 /// searches a result was opened from, newest first. Read once (ahead of time on a pool thread with
 /// <see cref="PreloadAsync"/>, at sign-in), then kept in memory, so the search page never waits on the disk; each change
 /// is written in the background, in call order. Reads are lenient (missing or corrupt = none) and
-/// a write that fails is dropped: the list then lives on in memory for the rest of the session.
+/// a write that fails is dropped: the list then lives on in memory for the rest of the session. While the file can't be
+/// read (locked by antivirus or a sync client) only this run's searches are known: each use tries again, and nothing is
+/// written until the file's own searches have been read, so they are never overwritten unseen.
 /// </summary>
 public sealed class RecentSearchStore(string directory)
 {
     public const int Max = 5;
 
     private readonly Lock _gate = new();
-    private List<string>? _queries; // null until the first read
-    private Task<List<string>>? _preload;
+    private List<string> _queries = [];
+    private bool _loaded;
+    // Made before the file could be read; made again on top of the file's list once it can.
+    private readonly List<Action<List<string>>> _unmerged = [];
+    private Task<List<string>?>? _preload;
     private Task _tail = Task.CompletedTask; // the last queued write
 
     private string FilePath => Path.Combine(directory, "recent-searches.json");
 
     public IReadOnlyList<string> Load()
     {
-        lock (_gate) return [.. Queries];
+        lock (_gate)
+        {
+            TryLoad();
+            return [.. _queries];
+        }
     }
 
     /// <summary>Puts the trimmed query first; the same search in another case moves up and takes the new spelling.
@@ -30,14 +39,13 @@ public sealed class RecentSearchStore(string directory)
     public IReadOnlyList<string> Add(string query)
     {
         var trimmed = query.Trim();
-        lock (_gate)
+        if (trimmed.Length == 0) return Load();
+        return Change(queries =>
         {
-            if (trimmed.Length == 0) return [.. Queries];
-            Queries.RemoveAll(q => Same(q, trimmed));
-            Queries.Insert(0, trimmed);
-            if (Queries.Count > Max) Queries.RemoveRange(Max, Queries.Count - Max);
-            return Save();
-        }
+            queries.RemoveAll(q => Same(q, trimmed));
+            queries.Insert(0, trimmed);
+            if (queries.Count > Max) queries.RemoveRange(Max, queries.Count - Max);
+        });
     }
 
     /// <summary>Starts the first read on a pool thread, so the first <see cref="Load"/> (on the UI thread) finds the
@@ -46,7 +54,7 @@ public sealed class RecentSearchStore(string directory)
     {
         lock (_gate)
         {
-            if (_queries is not null) return Task.CompletedTask;
+            if (_loaded) return Task.CompletedTask;
             return _preload ??= Task.Run(Read);
         }
     }
@@ -57,19 +65,13 @@ public sealed class RecentSearchStore(string directory)
         var trimmed = query?.Trim() ?? "";
         lock (_gate)
         {
-            if (Queries.RemoveAll(q => Same(q, trimmed)) == 0) return [.. Queries];
-            return Save();
+            TryLoad();
+            if (!_queries.Exists(q => Same(q, trimmed))) return [.. _queries];
+            return Change(queries => queries.RemoveAll(q => Same(q, trimmed)));
         }
     }
 
-    public IReadOnlyList<string> Clear()
-    {
-        lock (_gate)
-        {
-            Queries.Clear();
-            return Save();
-        }
-    }
+    public IReadOnlyList<string> Clear() => Change(queries => queries.Clear());
 
     /// <summary>Waits up to <paramref name="timeout"/> for the queued writes; false if they're still running.</summary>
     public bool Flush(TimeSpan timeout)
@@ -81,12 +83,32 @@ public sealed class RecentSearchStore(string directory)
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    // A preload still running is waited for, rather than reading the file a second time.
-    private List<string> Queries => _queries ??= _preload?.GetAwaiter().GetResult() ?? Read();
-
-    private List<string> Read()
+    /// <summary>Under the lock: reads the file once, with this run's changes on top; false while it can't be read (the
+    /// next use tries again).</summary>
+    private bool TryLoad()
     {
-        var file = AtomicJsonFile.Read(FilePath, SettingsJsonContext.Default.ListString);
+        if (_loaded) return true;
+        // A preload still running is waited for, rather than reading the file a second time.
+        var queries = _preload?.GetAwaiter().GetResult() ?? Read();
+        if (queries is null) return false;
+        foreach (var change in _unmerged) change(queries);
+        _unmerged.Clear();
+        _queries = queries;
+        return _loaded = true;
+    }
+
+    /// <summary>Null when the file exists but can't be read right now.</summary>
+    private List<string>? Read()
+    {
+        List<string?>? file;
+        try
+        {
+            file = AtomicJsonFile.ReadStrict(FilePath, SettingsJsonContext.Default.ListString);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
         var queries = new List<string>();
         foreach (var q in file ?? [])
         {
@@ -97,14 +119,32 @@ public sealed class RecentSearchStore(string directory)
         return queries.Count > Max ? queries[..Max] : queries;
     }
 
-    /// <summary>Under the lock: queues the write of the list as it is now, and returns it.</summary>
-    private IReadOnlyList<string> Save()
+    /// <summary>Makes the change, queues a write of the list, and returns it.</summary>
+    private IReadOnlyList<string> Change(Action<List<string>> change)
     {
-        List<string?> snapshot = [.. Queries];
+        lock (_gate)
+        {
+            TryLoad();
+            change(_queries);
+            if (!_loaded) _unmerged.Add(change);
+            QueueWrite();
+            return [.. _queries];
+        }
+    }
+
+    /// <summary>Under the lock.</summary>
+    private void QueueWrite()
+    {
         _tail = _tail.ContinueWith(_ =>
         {
             try
             {
+                List<string?> snapshot;
+                lock (_gate)
+                {
+                    if (!TryLoad()) return; // never over a list nobody has seen; the next change tries again
+                    snapshot = [.. _queries];
+                }
                 AtomicJsonFile.Write(FilePath, snapshot, SettingsJsonContext.Default.ListString);
             }
             catch (Exception)
@@ -112,6 +152,5 @@ public sealed class RecentSearchStore(string directory)
                 // dropped: the list stays in memory, and remembering a search must never break opening a result
             }
         }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
-        return [.. Queries];
     }
 }

@@ -10,7 +10,8 @@ namespace Matinee.App.Features.Settings;
 
 /// <summary>Settings › Home: the signed-in account's Home rows, in order, each shown or hidden. Every change is saved at
 /// once (<see cref="HomeLayoutStore"/>). The rows come from the server's libraries: until they load, or when they
-/// can't, the list is empty and nothing is saved, so a failed load never wipes the saved layout.</summary>
+/// or the saved layout can't be read, the list is empty and nothing is saved, so a failed load never wipes the saved
+/// layout.</summary>
 public sealed partial class HomeLayoutSettings(
     HomeLayoutStore? store,
     Func<CancellationToken, Task<IReadOnlyList<MediaLibrary>>> libraries,
@@ -42,7 +43,19 @@ public sealed partial class HomeLayoutSettings(
             ErrorMessage = ServerErrors.IsUnreachable(e) ? $"Can't reach {serverName}." : "Couldn't load your libraries.";
             return;
         }
-        Show(HomeLayout.Resolve(_available, store?.Load() ?? []));
+        IReadOnlyList<HomeRowChoice> saved;
+        try
+        {
+            saved = store?.LoadStrict() ?? [];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _available = [];
+            Rows.Clear();
+            ErrorMessage = "Couldn't read your Home layout.";
+            return;
+        }
+        Show(HomeLayout.Resolve(_available, saved));
     }
 
     /// <summary>Back to the default order and visibility; choices for rows this server doesn't have now are kept.</summary>

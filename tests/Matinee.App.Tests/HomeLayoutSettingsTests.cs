@@ -125,4 +125,24 @@ public sealed class HomeLayoutSettingsTests : IDisposable
         Assert.Null(page.ErrorMessage);
         Assert.Equal(4, page.Rows.Count);
     }
+
+    [Fact]
+    public async Task LockedLayoutFileShowsErrorAndSavesNothingUntilRetryReadsIt()
+    {
+        var path = Path.Combine(_dir.Path, "home-layout.json");
+        await File.WriteAllTextAsync(path, """{ "rows": [ { "id": "latest:m", "visible": true }, { "id": "next-up", "visible": false } ] }""");
+        HomeLayoutSettings page;
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) page = await Loaded();
+
+        Assert.Equal("Couldn't read your Home layout.", page.ErrorMessage);
+        Assert.Empty(page.Rows);
+        page.ResetCommand.Execute(null);
+        Assert.Equal(0, _store.Version);
+
+        await page.LoadCommand.ExecuteAsync(null);
+
+        Assert.Null(page.ErrorMessage);
+        Assert.Equal(["latest:m", "next-up", "continue-watching", "favorites:m"], Ids(page));
+        Assert.False(page.Rows.Single(r => r.Id == "next-up").Visible);
+    }
 }

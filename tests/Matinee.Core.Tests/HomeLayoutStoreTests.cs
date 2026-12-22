@@ -88,4 +88,15 @@ public sealed class HomeLayoutStoreTests : IDisposable
 
         Assert.Empty(new HomeLayoutStore(_dir).Load());
     }
+
+    [Fact]
+    public void FileLockedAtTheFirstReadIsReadOnceItCanBe()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """{ "rows": [ { "id": "next-up", "visible": false } ] }""");
+        var store = new HomeLayoutStore(_dir);
+        using (new FileStream(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) Assert.Empty(store.Load());
+
+        Assert.Equal([new HomeRowChoice("next-up", false)], store.Load());
+    }
 }
