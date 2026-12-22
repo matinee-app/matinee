@@ -53,6 +53,8 @@ public partial class App : Application
             window.UseGamepads(gamepads, services.KeepAwake, names: services.PadNames);
 #if DEBUG
             gamepads.TakeMadeUpPresses(window);
+            if (OperatingSystem.IsWindows())
+                Features.Player.PlayerPicture.TakeRequests(window, Path.Combine(services.Environment.DataDirectory, "picture"));
 #endif
             services.UseGamepad = on =>
             {

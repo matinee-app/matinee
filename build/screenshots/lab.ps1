@@ -385,6 +385,5 @@ Write-Host "Screenshot lab ready: http://localhost:$Port"
 Write-Host "  user:     $UserName"
 Write-Host "  password: in $(Join-Path $LabRoot 'demo-password.txt')"
 Write-Host ''
-Write-Host 'Start a throwaway Matinee for it (its own sign-in and settings, not yours) from this window:'
-Write-Host "  `$env:MATINEE_DATA_DIR = '$(Join-Path $LabRoot 'app')'"
-Write-Host "  dotnet run --project '$([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\src\Matinee.App')))'"
+Write-Host 'Take the pictures (needs a Debug build of Matinee):'
+Write-Host "  python '$(Join-Path $PSScriptRoot 'shots.py')' '$LabRoot'$(if ($Port -ne 8096) { " --port $Port" })"
