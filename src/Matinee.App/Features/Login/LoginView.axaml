@@ -32,12 +32,14 @@
 
       <!-- Server: editable on the first step; once probed it stays on screen, read only, with Change to go back. -->
       <StackPanel Spacing="8">
-        <StackPanel.KeyBindings>
-          <KeyBinding Gesture="Enter" Command="{Binding ConnectCommand}" />
-        </StackPanel.KeyBindings>
         <TextBlock Classes="caption" Text="Server" />
         <TextBox x:Name="ServerBox" Classes.locked="{Binding IsServerLocked}" Text="{Binding ServerAddress}"
-                 IsReadOnly="{Binding IsServerLocked}" PlaceholderText="jellyfin.example.com:8096">
+                 IsReadOnly="{Binding IsServerLocked}" PlaceholderText="jellyfin.example.com:8096"
+                 KeyboardNavigation.IsTabStop="{Binding !IsServerLocked}">
+          <!-- On the box, not around the form: there it would run before the button that has the focus. -->
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding ConnectCommand}" />
+          </TextBox.KeyBindings>
           <TextBox.InnerRightContent>
             <Button Classes="link" Margin="0,0,12,0" VerticalAlignment="Center" Content="Change"
                     Command="{Binding ChangeServerCommand}" IsVisible="{Binding IsServerLocked}" />
@@ -64,12 +66,17 @@
 
       <!-- Step 2: credentials -->
       <StackPanel Spacing="12" IsVisible="{Binding IsCredentialsStep}">
-        <StackPanel.KeyBindings>
-          <KeyBinding Gesture="Enter" Command="{Binding SignInCommand}" />
-        </StackPanel.KeyBindings>
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding ServerName, StringFormat='Sign in to {0}'}" />
-        <TextBox x:Name="UsernameBox" Text="{Binding Username}" PlaceholderText="Username" />
-        <TextBox Text="{Binding Password}" PlaceholderText="Password" PasswordChar="•" />
+        <TextBox x:Name="UsernameBox" Text="{Binding Username}" PlaceholderText="Username">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding SignInCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <TextBox Text="{Binding Password}" PlaceholderText="Password" PasswordChar="•">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding SignInCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
         <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding ErrorMessage}"
                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
@@ -92,7 +99,7 @@
                    Text="Enter this code in Quick Connect on a device that's already signed in:" />
         <TextBlock Classes="display" HorizontalAlignment="Center" LetterSpacing="6" Text="{Binding QuickConnectCode}" />
         <TextBlock Classes="caption" HorizontalAlignment="Center" Text="Waiting for approval…" />
-        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+        <Button x:Name="QuickConnectCancel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                 Content="Cancel" Command="{Binding CancelQuickConnectCommand}" />
       </StackPanel>
     </StackPanel>

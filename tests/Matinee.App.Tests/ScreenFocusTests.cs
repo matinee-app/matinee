@@ -6,8 +6,12 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Matinee.App.Features.Login;
 using Matinee.App.Features.Profiles;
 using Matinee.App.Navigation;
+using Matinee.Jellyfin;
+using Matinee.Jellyfin.Tests;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Matinee.App.Tests;
 
@@ -133,5 +137,138 @@ public sealed class ScreenFocusTests : IDisposable
         _window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
         Press(Key.Enter);
         Assert.False(await answer);
+    }
+
+    // "Who's watching?"
+
+    [AvaloniaFact]
+    public void ThePickerIsWalkedWithTheArrowsAndRemembersTheTile()
+    {
+        ShowPicker();
+        Press(Key.Right, Key.Right);
+        Assert.Equal("AddTile", Focused);
+        Press(Key.Left, Key.Down);
+        Assert.Equal("ManageButton", FocusedControl!.Name);
+        Press(Key.Up);
+        Assert.Equal("Jill", Focused);
+        Press(Key.Enter);
+        Assert.Equal(["p-jill"], _profiles.Switched);
+    }
+
+    /// <summary>The arrows did nothing at all there: nothing showed where the focus was.</summary>
+    [AvaloniaFact]
+    public void AnArrowShowsTheFocusThatAClickLeftOnAButton()
+    {
+        ShowPicker();
+        var manage = _window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ManageButton");
+        var at = manage.TranslatePoint(new Point(10, 10), _window)!.Value;
+        _window.MouseDown(at, MouseButton.Left);
+        _window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("ManageButton", false), (FocusedControl!.Name, HasRing));
+        Press(Key.Left); // nothing is there
+        Assert.Equal(("ManageButton", true), (FocusedControl!.Name, HasRing));
+    }
+
+    // The profile editor
+
+    [AvaloniaFact]
+    public async Task TheProfileEditorIsUsedWithTheArrowsAlone()
+    {
+        var picker = ShowPicker();
+        Press(Key.Down, Key.Enter, Key.Up, Key.Right, Key.Enter); // Manage profiles, then Jill
+        var editor = picker.Editor!;
+        Assert.Equal("NameBox", Focused);
+        var name = Assert.IsType<TextBox>(FocusedControl);
+        name.SelectionStart = name.SelectionEnd = name.CaretIndex = 2;
+        Press(Key.Left);
+        Assert.Equal(("NameBox", 1), (Focused, name.CaretIndex));
+
+        Press(Key.Up);
+        Assert.Equal("Choose picture…", Focused);
+        Press(Key.Down, Key.Down);
+        Assert.Equal("colour " + editor.SelectedColor, Focused);
+        var (before, picked) = (editor.SelectedColor, Focused);
+        Press(Key.Right);
+        Assert.NotEqual(picked, Focused);
+        Assert.Equal(before, editor.SelectedColor);
+        var next = Focused;
+        Press(Key.Enter);
+        Assert.Equal(next, "colour " + editor.SelectedColor);
+
+        Press(Key.Down);
+        Assert.Contains(Focused, new[] { "Cancel", "Save" });
+        Press(Key.Right);
+        Assert.Equal("Save", Focused);
+        Press(Key.Left);
+        Assert.Equal("Cancel", Focused);
+        Press(Key.Down);
+        Assert.Equal("Remove profile", Focused);
+        Press(Key.Up, Key.Up);
+        Assert.Equal(next, Focused);
+        Press(Key.Down, Key.Right, Key.Enter);
+        await Wait.Until(() => picker.Editor is null, "the editor closed");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(_profiles.Updated);
+        Assert.Equal(("Mate", true), (Focused, HasRing)); // the profile in use
+    }
+
+    // Sign-in
+
+    private readonly StubHttpHandler _http = new();
+    private int _cancelled;
+
+    /// <summary>At the user name, of a server that has Quick Connect.</summary>
+    private async Task<LoginViewModel> ShowLoginAsync()
+    {
+        var client = new HttpClient(_http);
+        var info = new JellyfinClientInfo("PC", "device-1", "0.1.0");
+        var login = new LoginViewModel(new ServerProbe(client, info),
+            (_, _) => new LoginAttempt(new JellyfinAuthenticator(client, info), info.DeviceId),
+            new FakeTimeProvider(), new LoginRequest(null, null, () => _cancelled++));
+        _login = login;
+        _root.ShowLogin(new LoginRequest(null, null));
+        Show();
+        _http.EnqueueOk("""{"ServerName":"Pi","Version":"10.10.3"}""").EnqueueOk("true");
+        login.ServerAddress = "jellyfin.example.com:8096";
+        Press(Key.Enter);
+        await Wait.Until(() => login.Step == LoginStep.Credentials && login.SignInCommand.CanExecute(null), "the server answered");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("UsernameBox", Focused);
+        return login;
+    }
+
+    /// <summary>Enter signed in, whichever button had the focus.</summary>
+    [AvaloniaFact]
+    public async Task EnterOnASignInButtonDoesWhatTheButtonSays()
+    {
+        var login = await ShowLoginAsync();
+        Press(Key.Down, Key.Down, Key.Down);
+        Assert.Equal("Use Quick Connect", Focused);
+        _http.EnqueueOk("""{"Secret":"s","Code":"123456","Authenticated":false}""");
+        Press(Key.Enter);
+        await Wait.Until(() => login.Step == LoginStep.QuickConnect, "the code came");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("Cancel", true), (Focused, HasRing));
+        Press(Key.Enter);
+        Assert.Equal((LoginStep.Credentials, "UsernameBox"), (login.Step, Focused));
+
+        Press(Key.Down, Key.Down, Key.Down, Key.Down, Key.Enter);
+        Assert.Equal((1, null), (_cancelled, login.ErrorMessage));
+
+        Press(Key.Up, Key.Up, Key.Up);
+        Assert.Equal("Password", Focused);
+        Press(Key.Enter);
+        Assert.Equal("Enter your username.", login.ErrorMessage);
+    }
+
+    [AvaloniaFact]
+    public async Task ChangeIsReachedWithTheArrows()
+    {
+        var login = await ShowLoginAsync();
+        Press(Key.Up);
+        Assert.Equal("Change", Focused);
+        Press(Key.Enter);
+        Assert.Equal((LoginStep.Server, "ServerBox"), (login.Step, Focused));
     }
 }

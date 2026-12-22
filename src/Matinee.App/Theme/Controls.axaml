@@ -387,6 +387,12 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="1" />
     <Setter Property="Cursor" Value="Hand" />
+    <!-- Round, just outside the mark of the selected one and clear of the colours beside it. -->
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Ellipse Margin="-1" StrokeThickness="2" Stroke="{DynamicResource AccentLineBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
   </Style>
   <Style Selector="Button.swatch:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />

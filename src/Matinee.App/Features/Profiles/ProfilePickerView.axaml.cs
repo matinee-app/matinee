@@ -11,11 +11,7 @@ public partial class ProfilePickerView : UserControl
 {
     private ProfilePickerViewModel? _vm;
 
-    public ProfilePickerView()
-    {
-        InitializeComponent();
-        AddHandler(KeyDownEvent, OnTilesKeyDown, RoutingStrategies.Tunnel);
-    }
+    public ProfilePickerView() => InitializeComponent();
 
     protected override void OnLoaded(RoutedEventArgs e)
     {
@@ -52,16 +48,4 @@ public partial class ProfilePickerView : UserControl
         .. TileList.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("profileTile")),
         AddTile,
     ];
-
-    // Left and Right move between the tiles (Tab works too); the tiles are one row.
-    private void OnTilesKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key is not (Key.Left or Key.Right) || e.KeyModifiers != KeyModifiers.None || _vm?.Editor is not null) return;
-        var buttons = TileButtons();
-        var focused = buttons.FindIndex(b => b.IsFocused);
-        if (focused < 0) return;
-        var next = Math.Clamp(focused + (e.Key == Key.Right ? 1 : -1), 0, buttons.Count - 1);
-        buttons[next].Focus(NavigationMethod.Directional);
-        e.Handled = true;
-    }
 }

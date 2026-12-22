@@ -87,6 +87,9 @@ public sealed class FocusNavigator
         if (Leave(stops, stop, place, direction)) return true;
         if (direction == NavAction.Left && !isRepeat) LeavingLeft?.Invoke();
         else if (direction is NavAction.Up or NavAction.Down) ScrollOn(stop.Element, direction);
+        // A click left the focus here out of sight, and there's nowhere to go: show at least where it is.
+        if (Focused is { } still && still == focused && !((IPseudoClasses)still.Classes).Contains(":focus-visible"))
+            ShowGivenFocus(still, NavigationMethod.Unspecified);
         return true;
     }
 

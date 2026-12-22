@@ -103,19 +103,6 @@ public sealed class ProfileViewsTests
     }
 
     [AvaloniaFact]
-    public void ArrowKeysMoveBetweenTiles()
-    {
-        var (window, _) = Picker();
-
-        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
-        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(["p-jill"], _profiles.Switched);
-        window.Close();
-    }
-
-    [AvaloniaFact]
     public void EscapeOverTheShellGoesBackToIt()
     {
         var shell = new Screen();
