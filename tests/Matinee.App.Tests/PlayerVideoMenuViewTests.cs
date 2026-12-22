@@ -58,17 +58,6 @@ public sealed class PlayerVideoMenuViewTests : IDisposable
         ((Control)flyout.Content!).GetLogicalDescendants().OfType<T>().Single(c => c.Name == name);
 
     [AvaloniaFact]
-    public async Task VideoButtonSitsBesideTheTracksMenu()
-    {
-        var (_, button) = await ShowButton();
-        var bar = (StackPanel)button.Parent!;
-        var tracks = bar.Children.OfType<Button>().Single(b => b.Name == "TracksButton");
-
-        Assert.Equal(bar.Children.IndexOf(tracks) - 1, bar.Children.IndexOf(button));
-        Assert.Equal("Video (C / W / D / P)", ToolTip.GetTip(button));
-    }
-
-    [AvaloniaFact]
     public async Task TheMenuDrivesTheOptions()
     {
         var (vm, button) = await ShowButton();

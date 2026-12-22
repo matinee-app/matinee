@@ -107,13 +107,15 @@ public sealed class PlayerVolumeSliderViewTests : IDisposable
         Assert.Contains(seen, v => v != 100 && Math.Abs(v - 100) <= PlayerVolume.SnapRange);
     }
 
-    [AvaloniaFact]
-    public async Task KeyAndPlayerChangesNearHundredAreNotSnapped()
+    [AvaloniaTheory]
+    [InlineData(98)] // near 100, but only a drag snaps
+    [InlineData(150)]
+    public async Task SliderShowsThePlayersVolumeAsItIs(int volume)
     {
         var slider = await ShowSlider();
-        _player.Emit(_player.State with { Volume = 98 });
+        _player.Emit(_player.State with { Volume = volume });
         Pump();
-        Assert.Equal(98, slider.Value);
+        Assert.Equal(volume, slider.Value);
     }
 
     [AvaloniaFact]
@@ -149,14 +151,5 @@ public sealed class PlayerVolumeSliderViewTests : IDisposable
         window.MouseWheel(point, new Vector(0, -1));
         Pump();
         Assert.Equal(90, _player.State.Volume);
-    }
-
-    [AvaloniaFact]
-    public async Task SliderShowsABoostedVolume()
-    {
-        var slider = await ShowSlider();
-        _player.Emit(_player.State with { Volume = 150 });
-        Pump();
-        Assert.Equal(150, slider.Value);
     }
 }

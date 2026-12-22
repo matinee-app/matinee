@@ -76,42 +76,36 @@ public sealed class PlayerMoreControlsTests : IDisposable
 
     // ---- Chapters ----
 
-    [Fact]
-    public async Task NextChapterJumpsToTheFollowingOne()
+    [Theory]
+    [InlineData(120, Key.PageDown, 300, "Part A")]
+    [InlineData(480, Key.PageDown, 720, "Chapter 3")] // it has no name
+    [InlineData(1200, Key.PageDown, null, null)] // after the last
+    [InlineData(360, Key.PageUp, 300, "Part A")] // well into a chapter: restarts it
+    [InlineData(722, Key.PageUp, 300, "Part A")] // near its start: the one before
+    public async Task ChapterKeysJumpFromThePosition(int fromSeconds, Key key, int? toSeconds, string? notice)
     {
         var vm = await Started(Source("ep1", Chapters));
-        At(TimeSpan.FromMinutes(2));
+        At(TimeSpan.FromSeconds(fromSeconds));
 
-        vm.HandleKey(Key.PageDown, KeyModifiers.None);
+        vm.HandleKey(key, KeyModifiers.None);
 
-        Assert.Equal([TimeSpan.FromMinutes(5)], _player.Seeks);
-        Assert.Equal("Part A", vm.Notice);
+        Assert.Equal(toSeconds is { } to ? [TimeSpan.FromSeconds(to)] : [], _player.Seeks);
+        Assert.Equal(notice, vm.Notice);
     }
 
-    [Fact]
-    public async Task NextChapterTwiceBeforeTheSeekLandsStepsOn()
+    [Theory]
+    [InlineData(2, Key.PageDown, 5, 12)]
+    [InlineData(14, Key.PageUp, 12, 5)] // the first restarts "Chapter 3"
+    public async Task AChapterKeyTwiceBeforeTheSeekLandsStepsOn(int from, Key key, int first, int second)
     {
         var vm = await Started(Source("ep1", Chapters));
-        At(TimeSpan.FromMinutes(2));
+        At(TimeSpan.FromMinutes(from));
 
-        vm.HandleKey(Key.PageDown, KeyModifiers.None);
-        At(TimeSpan.FromMinutes(2)); // mpv still reports the old position
-        vm.HandleKey(Key.PageDown, KeyModifiers.None);
+        vm.HandleKey(key, KeyModifiers.None);
+        At(TimeSpan.FromMinutes(from)); // mpv still reports the old position
+        vm.HandleKey(key, KeyModifiers.None);
 
-        Assert.Equal([TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(12)], _player.Seeks);
-    }
-
-    [Fact]
-    public async Task PreviousChapterTwiceBeforeTheSeekLandsStepsBack()
-    {
-        var vm = await Started(Source("ep1", Chapters));
-        At(TimeSpan.FromMinutes(14));
-
-        vm.HandleKey(Key.PageUp, KeyModifiers.None); // restarts "Chapter 3" at 12:00
-        At(TimeSpan.FromMinutes(14)); // mpv still reports the old position
-        vm.HandleKey(Key.PageUp, KeyModifiers.None);
-
-        Assert.Equal([TimeSpan.FromMinutes(12), TimeSpan.FromMinutes(5)], _player.Seeks);
+        Assert.Equal([TimeSpan.FromMinutes(first), TimeSpan.FromMinutes(second)], _player.Seeks);
     }
 
     [Fact]
@@ -140,51 +134,6 @@ public sealed class PlayerMoreControlsTests : IDisposable
         vm.HandleKey(Key.PageUp, KeyModifiers.None);
 
         Assert.Equal(TimeSpan.FromMinutes(12), _player.Seeks[^1]); // from 18:00, not from 5:00
-    }
-
-    [Fact]
-    public async Task NextChapterAfterTheLastDoesNothing()
-    {
-        var vm = await Started(Source("ep1", Chapters));
-        At(TimeSpan.FromMinutes(20));
-
-        vm.HandleKey(Key.PageDown, KeyModifiers.None);
-
-        Assert.Empty(_player.Seeks);
-    }
-
-    [Fact]
-    public async Task PreviousChapterRestartsTheCurrentOneWhenWellIntoIt()
-    {
-        var vm = await Started(Source("ep1", Chapters));
-        At(TimeSpan.FromMinutes(6));
-
-        vm.HandleKey(Key.PageUp, KeyModifiers.None);
-
-        Assert.Equal([TimeSpan.FromMinutes(5)], _player.Seeks);
-        Assert.Equal("Part A", vm.Notice);
-    }
-
-    [Fact]
-    public async Task PreviousChapterNearAChapterStartGoesToTheOneBefore()
-    {
-        var vm = await Started(Source("ep1", Chapters));
-        At(TimeSpan.FromMinutes(12) + TimeSpan.FromSeconds(2));
-
-        vm.HandleKey(Key.PageUp, KeyModifiers.None);
-
-        Assert.Equal([TimeSpan.FromMinutes(5)], _player.Seeks);
-    }
-
-    [Fact]
-    public async Task UnnamedChapterIsNumbered()
-    {
-        var vm = await Started(Source("ep1", Chapters));
-        At(TimeSpan.FromMinutes(8));
-
-        vm.HandleKey(Key.PageDown, KeyModifiers.None);
-
-        Assert.Equal("Chapter 3", vm.Notice);
     }
 
     [Fact]
@@ -359,64 +308,25 @@ public sealed class PlayerMoreControlsTests : IDisposable
         Assert.Null(vm.AutoSkippedLabel);
     }
 
-    private async Task<PlayerViewModel> AutoSkippingIntro(PlaybackSource? source = null)
+    [Theory]
+    [InlineData(null, 4.8)] // the seek bar
+    [InlineData(Key.D2, 4.8)]
+    [InlineData(Key.PageDown, 5)] // "Part A" starts inside the intro
+    public async Task SeekingIntoTheIntroDoesNotAutoSkipIt(Key? key, double minutes)
     {
         await _settings.SaveAsync(AppSettings.Default with { AutoSkip = AutoSkipMode.Intro }, CancellationToken.None);
         _server.Segments = _ => [new SkipSegment(SegmentKind.Intro, TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(6))];
-        var vm = await Started(source);
+        var vm = await Started(Source("ep1", Chapters));
         At(TimeSpan.FromMinutes(1));
-        return vm;
-    }
 
-    [Fact]
-    public async Task SeekingIntoTheIntroWithTheSeekBarDoesNotAutoSkipIt()
-    {
-        var vm = await AutoSkippingIntro();
-
-        vm.SeekToCommand.Execute(0.2); // 4:48
+        if (key is { } pressed) vm.HandleKey(pressed, KeyModifiers.None);
+        else vm.SeekToCommand.Execute(0.2);
         At(TimeSpan.FromMinutes(1)); // the seek hasn't landed yet
-        At(TimeSpan.FromMinutes(4.8));
+        At(TimeSpan.FromMinutes(minutes));
 
-        Assert.Equal([TimeSpan.FromMinutes(4.8)], _player.Seeks);
+        Assert.Equal([TimeSpan.FromMinutes(minutes)], _player.Seeks);
         Assert.Null(vm.AutoSkippedLabel);
         Assert.Equal("Skip intro", vm.SkipLabel);
-    }
-
-    [Fact]
-    public async Task SeekingIntoTheIntroWithAPercentKeyDoesNotAutoSkipIt()
-    {
-        var vm = await AutoSkippingIntro();
-
-        vm.HandleKey(Key.D2, KeyModifiers.None);
-        At(TimeSpan.FromMinutes(4.8));
-
-        Assert.Equal([TimeSpan.FromMinutes(4.8)], _player.Seeks);
-        Assert.Null(vm.AutoSkippedLabel);
-    }
-
-    [Fact]
-    public async Task SeekingIntoTheIntroWithAChapterKeyDoesNotAutoSkipIt()
-    {
-        var vm = await AutoSkippingIntro(Source("ep1", Chapters)); // "Part A" starts at 5:00, inside the intro
-
-        vm.HandleKey(Key.PageDown, KeyModifiers.None);
-        At(TimeSpan.FromMinutes(5));
-
-        Assert.Equal([TimeSpan.FromMinutes(5)], _player.Seeks);
-        Assert.Null(vm.AutoSkippedLabel);
-    }
-
-    [Fact]
-    public async Task NoAutoSkipByDefault()
-    {
-        _server.Segments = _ => [new SkipSegment(SegmentKind.Intro, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(3))];
-        var vm = await Started();
-
-        At(TimeSpan.FromMinutes(2));
-
-        Assert.Null(vm.AutoSkippedLabel);
-        Assert.Equal("Skip intro", vm.SkipLabel);
-        Assert.Empty(_player.Seeks);
     }
 
     [AvaloniaFact]

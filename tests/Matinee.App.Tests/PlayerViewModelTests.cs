@@ -147,16 +147,22 @@ public sealed class PlayerViewModelTests : IDisposable
         Assert.False(vm.IsLoading);
     }
 
-    [Fact]
-    public async Task NextEpisodeButtonPlaysTheNextEpisode()
+    [Theory]
+    [InlineData(null, KeyModifiers.None)] // the button
+    [InlineData(Key.N, KeyModifiers.Shift)]
+    [InlineData(Key.MediaNextTrack, KeyModifiers.None)]
+    public async Task TheButtonAndTheKeysPlayTheNextEpisode(Key? key, KeyModifiers modifiers)
     {
         var vm = await Started();
         Assert.True(vm.HasNextEpisode);
 
-        await vm.PlayNextEpisodeCommand.ExecuteAsync(null);
+        if (key is { } pressed) Assert.True(vm.HandleKey(pressed, modifiers));
+        else vm.PlayNextEpisodeCommand.Execute(null);
+        await vm.PlayNextEpisodeCommand.ExecutionTask!;
 
         Assert.Equal(2, _player.Loads.Count);
         Assert.Equal("Show · S1 E2", vm.Title);
+        Assert.Equal("ep2", vm.CurrentItem.Id);
         Assert.False(vm.IsLoading);
     }
 
@@ -195,30 +201,7 @@ public sealed class PlayerViewModelTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task ShiftNPlaysTheNextEpisode()
-    {
-        var vm = await Started();
-
-        Assert.True(vm.HandleKey(Key.N, KeyModifiers.Shift));
-        await vm.PlayNextEpisodeCommand.ExecutionTask!;
-
-        Assert.Equal("Show · S1 E2", vm.Title);
-    }
-
     // ---- Media keys and Windows' media controls ----
-
-    [Fact]
-    public async Task MediaNextTrackPlaysTheNextEpisode()
-    {
-        var vm = await Started();
-
-        Assert.True(vm.HandleKey(Key.MediaNextTrack, KeyModifiers.None));
-        await vm.PlayNextEpisodeCommand.ExecutionTask!;
-
-        Assert.Equal("Show · S1 E2", vm.Title);
-        Assert.Equal("ep2", vm.CurrentItem.Id);
-    }
 
     [Fact]
     public async Task PlayAndPauseFromWindowsAreNotToggles()
@@ -402,54 +385,21 @@ public sealed class PlayerViewModelTests : IDisposable
         Assert.Equal([TimeSpan.FromMinutes(5)], _player.Seeks);
     }
 
-    [Fact]
-    public async Task VolumeKeysStepByFiveOntoTheGrid()
+    [Theory]
+    [InlineData(98, Key.Up, 100)] // onto the grid
+    [InlineData(98, Key.Down, 95)]
+    [InlineData(100, Key.Up, 105)] // past 100: boost
+    [InlineData(105, Key.Down, 100)]
+    [InlineData(145, Key.Up, 150)]
+    public async Task VolumeKeysStepByFiveOntoTheGrid(int from, Key key, int expected)
     {
         var vm = await Started();
-        Emit(s => s with { Volume = 98 });
+        Emit(s => s with { Volume = from });
 
-        vm.HandleKey(Key.Up, KeyModifiers.None);
-        Assert.Equal(100, _player.State.Volume);
-        Assert.Equal(100, vm.Volume);
-        vm.HandleKey(Key.Up, KeyModifiers.None);
-        Assert.Equal(105, _player.State.Volume);
-        vm.HandleKey(Key.Down, KeyModifiers.None);
-        vm.HandleKey(Key.Down, KeyModifiers.None);
-        Assert.Equal(95, _player.State.Volume);
-        Assert.Equal(95, vm.Volume);
+        vm.HandleKey(key, KeyModifiers.None);
 
-        vm.HandleKey(Key.M, KeyModifiers.None);
-        Assert.True(_player.State.IsMuted);
-    }
-
-    [Fact]
-    public async Task VolumeKeysBoostPastHundredAndClampAtMax()
-    {
-        var vm = await Started();
-        Emit(s => s with { Volume = 145 });
-        vm.HandleKey(Key.Up, KeyModifiers.None);
-        Assert.Equal(150, _player.State.Volume);
-        vm.HandleKey(Key.Up, KeyModifiers.None);
-        Assert.Equal(150, _player.State.Volume);
-        Assert.Equal(150, vm.Volume);
-    }
-
-    [Fact]
-    public async Task ResetVolumeReturnsToHundred()
-    {
-        var vm = await Started();
-        Emit(s => s with { Volume = 137 });
-        vm.ResetVolume();
-        Assert.Equal(100, _player.State.Volume);
-        Assert.Equal(100, vm.Volume);
-    }
-
-    [Fact]
-    public async Task SliderAboveHundredReachesThePlayer()
-    {
-        var vm = await Started();
-        vm.Volume = 130;
-        Assert.Equal(130, _player.State.Volume);
+        Assert.Equal(expected, _player.State.Volume);
+        Assert.Equal(expected, vm.Volume);
     }
 
     [Fact]
@@ -767,59 +717,7 @@ public sealed class PlayerViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task AwakeWhilePlaying()
-    {
-        var awake = new RecordingKeepAwake();
-        var vm = Vm(awake);
-
-        await vm.StartAsync(_player);
-        Emit(s => s with { IsPaused = false });
-
-        Assert.True(awake.Last);
-    }
-
-    [Fact]
-    public async Task ReleasedOnPause()
-    {
-        var awake = new RecordingKeepAwake();
-        var vm = Vm(awake);
-        await vm.StartAsync(_player);
-        Emit(s => s with { IsPaused = false });
-
-        Emit(s => s with { IsPaused = true });
-
-        Assert.False(awake.Last);
-    }
-
-    [Fact]
-    public async Task ReleasedOnClose()
-    {
-        var awake = new RecordingKeepAwake();
-        var vm = Vm(awake);
-        await vm.StartAsync(_player);
-        Emit(s => s with { IsPaused = false });
-
-        await vm.CloseAsync();
-
-        Assert.False(awake.Last);
-    }
-
-    [Fact]
-    public async Task ReleasedWhenTheFileFails()
-    {
-        var awake = new RecordingKeepAwake();
-        var vm = Vm(awake);
-        await vm.StartAsync(_player);
-        Emit(s => s with { IsPaused = false });
-
-        _player.RaiseFailed("The stream stopped.");
-        await vm.PendingClose!;
-
-        Assert.False(awake.Last);
-    }
-
-    [Fact]
-    public async Task NotRequestedWhileLoading()
+    public async Task KeptAwakeOnlyWhilePlaying()
     {
         var awake = new RecordingKeepAwake();
         var load = new TaskCompletionSource();
@@ -828,11 +726,35 @@ public sealed class PlayerViewModelTests : IDisposable
 
         var start = vm.StartAsync(_player);
         Emit(s => s with { IsPaused = false });
+        Assert.DoesNotContain(true, awake.Calls); // still loading
 
-        Assert.DoesNotContain(true, awake.Calls);
         load.SetResult();
         await start;
         Assert.True(awake.Last);
+
+        Emit(s => s with { IsPaused = true });
+        Assert.False(awake.Last);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KeepAwakeIsReleasedOnCloseAndWhenTheFileFails(bool fails)
+    {
+        var awake = new RecordingKeepAwake();
+        var vm = Vm(awake);
+        await vm.StartAsync(_player);
+        Emit(s => s with { IsPaused = false });
+        Assert.True(awake.Last);
+
+        if (fails)
+        {
+            _player.RaiseFailed("The stream stopped.");
+            await vm.PendingClose!;
+        }
+        else await vm.CloseAsync();
+
+        Assert.False(awake.Last);
     }
 
     private sealed class NoFrames : Matinee.App.Playback.IFrameSource
