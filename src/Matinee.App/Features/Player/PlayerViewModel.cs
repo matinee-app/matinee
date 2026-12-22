@@ -205,7 +205,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     /// <summary>The pointer left the video area: hide now, unless something keeps the controls up.</summary>
     public void OnPointerExited()
     {
-        if (KeepControls) return;
+        if (KeepControls || Input.Controls is { IsActive: true }) return;
         _hideTimer?.Dispose();
         ControlsVisible = false;
     }

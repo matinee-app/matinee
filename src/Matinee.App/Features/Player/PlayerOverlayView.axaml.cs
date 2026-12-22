@@ -14,6 +14,7 @@ namespace Matinee.App.Features.Player;
 public partial class PlayerOverlayView : UserControl
 {
     private static readonly Cursor Hidden = new(StandardCursorType.None);
+    private readonly PlayerFocus _focus;
     private PlayerViewModel? _vm;
 
     // The episode the episode menu was last built around, to tell a list refresh from a new episode.
@@ -27,6 +28,7 @@ public partial class PlayerOverlayView : UserControl
     public PlayerOverlayView()
     {
         InitializeComponent();
+        _focus = new PlayerFocus(this);
         PointerMoved += (_, _) => _vm?.OnPointerMoved();
         VideoArea.DoubleTapped += (_, e) =>
         {
@@ -180,9 +182,15 @@ public partial class PlayerOverlayView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_vm is not null) _vm.PropertyChanged -= OnViewModelPropertyChanged;
+        if (_vm is not null)
+        {
+            _vm.PropertyChanged -= OnViewModelPropertyChanged;
+            if (_vm.Input.Controls == _focus) _vm.Input.Controls = null;
+        }
         _vm = DataContext as PlayerViewModel;
-        if (_vm is not null) _vm.PropertyChanged += OnViewModelPropertyChanged;
+        if (_vm is null) return;
+        _vm.PropertyChanged += OnViewModelPropertyChanged;
+        _vm.Input.Controls = _focus;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -205,9 +213,13 @@ public partial class PlayerOverlayView : UserControl
             case nameof(PlayerViewModel.ControlsVisible):
                 // The cursor hides with the controls.
                 RootGrid.Cursor = _vm is { ControlsVisible: false } ? Hidden : null;
+                if (_vm is { ControlsVisible: false }) _focus.OnControlsHidden();
                 break;
         }
     }
+
+    /// <summary>One of the player's windows became active.</summary>
+    internal void OnActivated() => _focus.Restore();
 
     /// <summary>Centres the preview over the pointer's spot on the seek bar, kept within the bar, just above it.</summary>
     private void PlacePreview()

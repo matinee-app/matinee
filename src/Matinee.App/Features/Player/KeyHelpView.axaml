@@ -14,7 +14,7 @@
         <TextBlock Classes="title" Text="Keyboard shortcuts" />
         <TextBlock Classes="caption" Text="{Binding KeyHelpHint}" />
       </StackPanel>
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
         <!-- Three columns; on a narrow window the last one goes below. -->
         <ItemsControl ItemsSource="{Binding KeyHelp}">
           <ItemsControl.ItemsPanel>

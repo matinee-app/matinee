@@ -25,6 +25,14 @@ public sealed class PlayerOverlayWindow : Window
         {
             if (Owner is Window owner) ForgetHeldKeyOnceInactive(owner, DataContext as PlayerViewModel);
         };
+        Activated += (_, _) => RestoreFocus();
+        Opened += (_, _) =>
+        {
+            if (Owner is not Window owner) return;
+            void OnOwnerActivated(object? sender, EventArgs e) => RestoreFocus();
+            owner.Activated += OnOwnerActivated;
+            Closed += (_, _) => owner.Activated -= OnOwnerActivated;
+        };
         // The mouse back button over the video closes the player, as it goes back everywhere else.
         AddHandler(PointerPressedEvent, (_, e) =>
         {
@@ -35,6 +43,9 @@ public sealed class PlayerOverlayWindow : Window
         // A click on it while another app is in front brings Matinee forward: OverlayLink, on WM_MOUSEACTIVATE.
         PointerExited += (_, _) => (DataContext as PlayerViewModel)?.OnPointerExited();
     }
+
+    // Once the change is over: the window that loses the keyboard drops the focus.
+    private void RestoreFocus() => Dispatcher.UIThread.Post(() => (Content as PlayerOverlayView)?.OnActivated());
 
     /// <summary>One of the player's windows (<paramref name="main"/> or its overlay) lost the keyboard. Unless the other one
     /// got it, as when fullscreen hands it from the overlay back to the main window, a held key's release may go to

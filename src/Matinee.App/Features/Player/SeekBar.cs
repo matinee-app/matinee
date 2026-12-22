@@ -29,7 +29,7 @@ public sealed class SeekBar : Control
 
     static SeekBar()
     {
-        AffectsRender<SeekBar>(ValueProperty, BufferedProperty, MarksProperty);
+        AffectsRender<SeekBar>(ValueProperty, BufferedProperty, MarksProperty, IsFocusedProperty);
         FocusableProperty.OverrideDefaultValue<SeekBar>(false);
         CursorProperty.OverrideDefaultValue<SeekBar>(new Cursor(StandardCursorType.Hand));
     }
@@ -56,7 +56,7 @@ public sealed class SeekBar : Control
     {
         var width = Bounds.Width;
         if (width <= 0) return;
-        var height = _hover || _drag is not null ? HoverTrackHeight : TrackHeight;
+        var height = _hover || IsFocused || _drag is not null ? HoverTrackHeight : TrackHeight;
         var top = (Bounds.Height - height) / 2;
         var accent = Brush("AccentBrush", Brushes.Orange);
         var played = Math.Clamp(_drag ?? Value, 0, 1);
@@ -80,7 +80,7 @@ public sealed class SeekBar : Control
             if (mark.Kind == SeekMarkKind.Chapter)
                 context.DrawRectangle(tick, null, new Rect(width * mark.Start - 1, top, 2, height));
 
-        if (_hover || _drag is not null)
+        if (_hover || IsFocused || _drag is not null)
             context.DrawEllipse(Brush("TextBrush", Brushes.White), null, new Point(width * played, Bounds.Height / 2), ThumbRadius, ThumbRadius);
     }
 
