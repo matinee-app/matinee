@@ -23,6 +23,8 @@ public partial class App : Application
             var services = AppServices.Create(AppEnvironment.ForCurrentUser());
             // Process-wide, so set here for the real app only: tests build many AppServices side by side.
             Images.RemoteImage.Loader = services.ImageLoader;
+            // Before the window exists, so its first frame has the profile's colours.
+            Follow(services.Theme);
             Dispatcher.UIThread.UnhandledException += (_, e) =>
             {
                 services.HandleUnhandled(e.Exception);
@@ -74,6 +76,15 @@ public partial class App : Application
             };
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>Shows the theme in use, now and whenever it changes.</summary>
+    internal void Follow(Theming.ThemeService theme)
+    {
+        Show();
+        theme.PropertyChanged += (_, _) => Show();
+
+        void Show() => RequestedThemeVariant = Theming.Themes.Of(theme.Current).Variant;
     }
 
     /// <summary>

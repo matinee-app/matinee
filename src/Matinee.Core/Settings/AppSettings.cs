@@ -47,6 +47,9 @@ public sealed record AppSettings
     /// <summary>The side rail is open, with names beside its icons. Toggled in the rail or in Settings.</summary>
     public bool RailOpen { get; init; } = true;
 
+    /// <summary>The app's light or dark colours; until the profile picks, the operating system's.</summary>
+    public AppTheme Theme { get; init; } = AppTheme.System;
+
     /// <summary>Chapter names (lowercase) that mark an intro, when the server has no media segments.</summary>
     public IReadOnlyList<string> IntroKeywords { get; init; } = Segments.ChapterKeywords.Default.Intro;
 
@@ -94,6 +97,7 @@ public sealed record AppSettings
         && NightMode == other.NightMode
         && FillScreen == other.FillScreen
         && RailOpen == other.RailOpen
+        && Theme == other.Theme
         && IntroKeywords.SequenceEqual(other.IntroKeywords)
         && OutroKeywords.SequenceEqual(other.OutroKeywords)
         && AutoSkip == other.AutoSkip
@@ -103,8 +107,12 @@ public sealed record AppSettings
         && SameShortcuts(this, other);
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, RailOpen, Shortcuts.Count));
+        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, RailOpen, Theme, Shortcuts.Count));
 }
+
+/// <summary>The app's colours: the operating system's choice of light or dark, or a theme of the profile's own. Saved by
+/// name.</summary>
+public enum AppTheme { System, Light, Dark }
 
 /// <summary>What the player skips by itself: nothing (the skip button only), intros, or intros and credits.</summary>
 public enum AutoSkipMode { Off, Intro, IntroAndCredits }

@@ -153,22 +153,29 @@ public sealed class ProfilesTests : IDisposable
     }
 
     [Fact]
-    public async Task SwitchingProfileSwitchesTheShortcuts()
+    public async Task SwitchingProfileSwitchesTheShortcutsAndTheTheme()
     {
         var secrets = new InMemorySecretStore();
         var (mate, jill, _, _) = await SeedTwoProfilesAsync(secrets, jillSignedIn: false); // Jill's switch ends on the login screen
         var mates = new Matinee.Core.Settings.SettingsStore(_dir.Path).ForProfile(new ProfileStore(_dir.Path).ProfileDirectory(mate), () => true);
-        await mates.UpdateAsync(s => s with { Shortcuts = new Dictionary<string, IReadOnlyList<string>> { ["App.Back"] = ["Ctrl+B"] } }, CancellationToken.None);
+        await mates.UpdateAsync(s => s with
+        {
+            Shortcuts = new Dictionary<string, IReadOnlyList<string>> { ["App.Back"] = ["Ctrl+B"] },
+            Theme = Matinee.Core.Settings.AppTheme.Light,
+        }, CancellationToken.None);
         var services = Create(secrets, new StubHttpHandler());
         Assert.False(services.Shortcuts.Set.HasChanges); // nobody picked yet
+        Assert.Equal(Matinee.Core.Settings.AppTheme.System, services.Theme.Current);
         Assert.Same(services.Shortcuts, services.Root.Shortcuts);
 
         await services.ProfileService.SwitchToAsync(mate);
         Assert.Equal(["Ctrl+B"], services.Shortcuts.Set.Changes["App.Back"]);
+        Assert.Equal(Matinee.Core.Settings.AppTheme.Light, services.Theme.Current);
         Assert.Same(services.Shortcuts, Assert.IsType<ShellViewModel>(services.Root.Current).Shortcuts);
 
         await services.ProfileService.SwitchToAsync(jill);
         Assert.False(services.Shortcuts.Set.HasChanges);
+        Assert.Equal(Matinee.Core.Settings.AppTheme.System, services.Theme.Current); // Jill never chose one
         await services.ProfileService.SwitchToAsync(mate);
         Assert.True(services.Shortcuts.Set.HasChanges);
     }

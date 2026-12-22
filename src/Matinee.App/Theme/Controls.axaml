@@ -34,13 +34,13 @@
   <!-- Link: a text button in the accent colour ("Part of: …"). -->
   <Style Selector="Button.link">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.link:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentInkHoverBrush}" />
   </Style>
 
   <Style Selector="TextBox">
@@ -65,6 +65,10 @@
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="StrokeJoin" Value="Round" />
   </Style>
+  <!-- On a dimmed picture, which is dark in every theme. -->
+  <Style Selector="Path.icon.onPicture">
+    <Setter Property="Stroke" Value="#ECEEF2" />
+  </Style>
 
   <!-- Icon toggles on item pages (watched, favorite): muted outline when off, accent when on. -->
   <Style Selector="Button.toggleIcon">
@@ -80,10 +84,10 @@
     <Setter Property="StrokeJoin" Value="Round" />
   </Style>
   <Style Selector="Button.toggleIcon.on Path.toggleIcon">
-    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Stroke" Value="{DynamicResource AccentInkBrush}" />
   </Style>
   <Style Selector="Button.toggleIcon.on Path.toggleIcon.heart">
-    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Fill" Value="{DynamicResource AccentInkBrush}" />
   </Style>
 
   <!-- Grid toolbar toggles: flat surface buttons, accent text when on. -->
@@ -100,7 +104,7 @@
   </Style>
   <Style Selector="ToggleButton.quiet:checked /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
   </Style>
   <!-- The same look for a toolbar button that opens a flyout (Filter); .on while any of its filters is set. -->
   <Style Selector="Button.quiet">
@@ -115,11 +119,11 @@
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
   </Style>
   <Style Selector="Button.quiet.on">
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
   </Style>
   <Style Selector="Button.quiet.on /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
   </Style>
   <!-- The A–Z jump bar beside a name-sorted grid: small muted letters, accent on hover. -->
   <Style Selector="Button.jump">
@@ -132,7 +136,7 @@
   </Style>
   <Style Selector="Button.jump:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
   </Style>
   <Style Selector="Path.toolbar">
     <Setter Property="Width" Value="18" />
@@ -168,7 +172,7 @@
     <Setter Property="CornerRadius" Value="0,2,2,0" />
   </Style>
   <Style Selector="Button.rail.selected Border.railBar">
-    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Background" Value="{DynamicResource AccentLineBrush}" />
   </Style>
   <Style Selector="Button.rail.selected Path.icon">
     <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
@@ -353,13 +357,13 @@
   <!-- Danger: a text button for an action that removes something ("Remove profile"). -->
   <Style Selector="Button.danger">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="#E5806F" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
     <Setter Property="Padding" Value="4,2" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="#F09A8B" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerHoverBrush}" />
   </Style>
 
   <!-- Text action: a quiet text button ("Change server", "Cancel" on login) whose text brightens under the pointer. -->
@@ -521,17 +525,5 @@
     <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
     <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
     <Setter Property="Padding" Value="16,10" />
-  </Style>
-
-  <!-- Settings toggles: Fluent's switch, on-state in Accent. -->
-  <Style Selector="ToggleSwitch">
-    <Style.Resources>
-      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#F0B44C" />
-      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#F5C46A" />
-      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#D99E3A" />
-      <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#111318" />
-      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#111318" />
-      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#111318" />
-    </Style.Resources>
   </Style>
 </Styles>

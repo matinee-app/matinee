@@ -14,6 +14,7 @@ public sealed class PlayerOverlayWindow : Window
     public PlayerOverlayWindow()
     {
         Title = "Matinee";
+        RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark; // over a video, whatever the app's theme
         // See-through (1/255 alpha, still hit-tested): the theme's opaque window background would hide the video.
         Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(1, 0, 0, 0));
         Content = new PlayerOverlayView();

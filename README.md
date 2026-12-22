@@ -64,7 +64,7 @@ through Jellyfin.</sub>
   - **Windows media controls**: the media flyout and the lock screen show the title, the show and episode, and its
     picture, with play/pause, next episode and stop (Bluetooth headset buttons work through them too); the taskbar
     thumbnail has play/pause and next-episode buttons.
-- **Settings**, in categories: seek step, autoplay, hardware decoding, preview storage, default audio and subtitle
+- **Settings**, in categories: light or dark theme, seek step, autoplay, hardware decoding, preview storage, default audio and subtitle
   languages, subtitle size and style (font, colours, outline, shadow, background box, position, with a preview that
   stays in view as you change them; styled ASS subtitles keep their own look unless you choose otherwise), keyboard
   shortcuts, network cache, automatic skipping, the chapter names that count as intros and credits.

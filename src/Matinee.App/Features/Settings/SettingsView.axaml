@@ -6,6 +6,7 @@
              xmlns:settings="using:Matinee.Core.Settings"
              xmlns:playback="using:Matinee.Core.Playback"
              xmlns:controls="using:Matinee.App.Controls"
+             xmlns:theming="using:Matinee.App.Theming"
              x:Class="Matinee.App.Features.Settings.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <UserControl.Styles>
@@ -57,7 +58,7 @@
       <Setter Property="CornerRadius" Value="0,2,2,0" />
     </Style>
     <Style Selector="Button.settingsNav.selected Border.navBar">
-      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Background" Value="{DynamicResource AccentLineBrush}" />
     </Style>
     <!-- The subtitle preview: beside the cards, a card of its own; above them, a band pinned over the list and ruled off
          from it, so it doesn't read as one more card scrolling by. -->
@@ -87,7 +88,6 @@
     <StackPanel Grid.Column="0" Margin="24,32,0,32" Spacing="2">
       <StackPanel Spacing="4" Margin="0,0,0,20">
         <TextBlock Classes="display" Text="Settings" />
-        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Changes apply from the next video." />
       </StackPanel>
       <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}">
         <ItemsControl.ItemsPanel>
@@ -113,10 +113,38 @@
       </ItemsControl>
     </StackPanel>
 
-    <!-- The pages: one shows at a time, each keeping its own scroll position. Above them, whose settings they are. -->
+    <!-- The pages: one shows at a time, each keeping its own scroll position. Above them, whose settings they are and when they apply. -->
     <DockPanel Grid.Column="1">
-    <TextBlock x:Name="PageNote" DockPanel.Dock="Top" Classes="caption" Margin="32,32,32,-16" Text="{Binding PageNote}" />
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="32,32,32,-16" Spacing="4">
+      <TextBlock x:Name="PageNote" Classes="caption" Text="{Binding PageNote}" />
+      <TextBlock Classes="caption" Text="· Changes apply from the next video." IsVisible="{Binding AppliesFromNextVideo}" />
+    </StackPanel>
     <Panel>
+      <ScrollViewer x:Name="AppearancePage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Appearance}}">
+        <Grid>
+          <!-- Reading width, every card as wide. -->
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="704" /></Grid.ColumnDefinitions>
+          <StackPanel Classes="settingsPage">
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="title" Text="Appearance" />
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Theme" />
+                    <TextBlock Classes="caption" Text="The player stays dark." />
+                  </StackPanel>
+                  <ComboBox x:Name="ThemeBox" Grid.Column="1" Width="160" ItemsSource="{Binding ThemeChoices}" SelectedItem="{Binding Theme}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="theming:ThemeOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
       <ScrollViewer x:Name="PlaybackPage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Playback}}">
         <Grid>
           <!-- Reading width, every card as wide. -->
@@ -326,7 +354,7 @@
                     <ComboBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:ColorChoice">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                          <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Hex}" BorderBrush="#66FFFFFF" BorderThickness="1" />
+                          <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Hex}" BorderBrush="{DynamicResource SwatchOutlineBrush}" BorderThickness="1" />
                           <TextBlock Text="{Binding Name}" />
                         </StackPanel>
                       </DataTemplate>
@@ -339,7 +367,7 @@
                     <ComboBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:ColorChoice">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                          <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Hex}" BorderBrush="#66FFFFFF" BorderThickness="1" />
+                          <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Hex}" BorderBrush="{DynamicResource SwatchOutlineBrush}" BorderThickness="1" />
                           <TextBlock Text="{Binding Name}" />
                         </StackPanel>
                       </DataTemplate>
@@ -425,7 +453,7 @@
                   <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="Seek-bar preview storage" />
                     <TextBlock Classes="caption" Text="Disk space for the thumbnails Matinee makes, so a rewatch has them at once." />
-                    <TextBlock x:Name="PreviewStorageAdvisory" Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                    <TextBlock x:Name="PreviewStorageAdvisory" Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource AccentInkBrush}"
                                Text="{Binding PreviewStorageAdvisory}"
                                IsVisible="{Binding PreviewStorageAdvisory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>

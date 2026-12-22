@@ -22,6 +22,7 @@ internal static class SettingsMembers
         && a.NightMode == b.NightMode
         && a.FillScreen == b.FillScreen
         && a.RailOpen == b.RailOpen
+        && a.Theme == b.Theme
         && AppSettings.SameShortcuts(a, b);
 
     /// <summary>Whether <paramref name="a"/> and <paramref name="b"/> agree on every application member.</summary>
@@ -54,6 +55,7 @@ internal static class SettingsMembers
             NightMode = p.NightMode ?? s.NightMode,
             FillScreen = p.FillScreen ?? s.FillScreen,
             RailOpen = p.RailOpen ?? s.RailOpen,
+            Theme = p.Theme ?? s.Theme,
             Shortcuts = p.Shortcuts ?? s.Shortcuts,
             HardwareDecoding = s.HardwareDecoding,
             IntroKeywords = s.IntroKeywords,
@@ -97,6 +99,7 @@ internal static class SettingsMembers
         NightMode = updated.NightMode == inherited.NightMode ? null : updated.NightMode,
         FillScreen = updated.FillScreen == inherited.FillScreen ? null : updated.FillScreen,
         RailOpen = updated.RailOpen == inherited.RailOpen ? null : updated.RailOpen,
+        Theme = updated.Theme == inherited.Theme ? null : updated.Theme,
         Shortcuts = AppSettings.SameShortcuts(updated, inherited) ? null : SettingsFile.WriteShortcuts(updated.Shortcuts),
     };
 }

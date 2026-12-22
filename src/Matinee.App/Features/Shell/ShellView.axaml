@@ -87,7 +87,7 @@
                             <TextBlock Classes="muted" Text="{Binding UserName}" />
                           </StackPanel>
                           <Path Grid.Column="1" Classes="icon" Width="24" Height="24" Margin="12,0,0,0"
-                                Stroke="{DynamicResource AccentBrush}" Data="{StaticResource IconCheck}"
+                                Stroke="{DynamicResource AccentInkBrush}" Data="{StaticResource IconCheck}"
                                 IsVisible="{Binding IsCurrent}" VerticalAlignment="Center" />
                         </Grid>
                       </Button>
@@ -130,7 +130,7 @@
                           <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Text="{Binding Name}"
                                      TextTrimming="CharacterEllipsis" />
                           <Path Grid.Column="2" Classes="icon" Width="24" Height="24" Margin="12,0,0,0"
-                                Stroke="{DynamicResource AccentBrush}" Data="{StaticResource IconCheck}"
+                                Stroke="{DynamicResource AccentInkBrush}" Data="{StaticResource IconCheck}"
                                 IsVisible="{Binding IsCurrent}" VerticalAlignment="Center" />
                         </Grid>
                       </Button>

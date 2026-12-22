@@ -1,34 +1,164 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Direction B: dark, flat, a warm accent. Every colour in the app comes from these tokens. -->
-  <Color x:Key="Bg">#0F1115</Color>
-  <Color x:Key="Rail">#0B0C0F</Color>
-  <Color x:Key="Surface">#171A20</Color>
-  <Color x:Key="SurfaceHover">#1F232B</Color>
-  <Color x:Key="Stroke">#262A33</Color>
-  <Color x:Key="Text">#ECEEF2</Color>
-  <Color x:Key="TextMuted">#9AA0AB</Color>
-  <Color x:Key="Accent">#F0B44C</Color>
-  <Color x:Key="OnAccent">#111318</Color>
-  <Color x:Key="ProgressTrack">#3A3F49</Color>
+  <!-- Every colour in the app comes from these tokens, named for what they are for: use {DynamicResource …Brush}, never a
+       colour of its own. Only what sits on a video or a picture, or belongs to the brand, keeps fixed colours in its view.
 
-  <SolidColorBrush x:Key="BgBrush" Color="{StaticResource Bg}" />
-  <SolidColorBrush x:Key="RailBrush" Color="{StaticResource Rail}" />
-  <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource Surface}" />
-  <SolidColorBrush x:Key="SurfaceHoverBrush" Color="{StaticResource SurfaceHover}" />
-  <SolidColorBrush x:Key="StrokeBrush" Color="{StaticResource Stroke}" />
-  <SolidColorBrush x:Key="TextBrush" Color="{StaticResource Text}" />
-  <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMuted}" />
-  <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource Accent}" />
-  <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccent}" />
-  <SolidColorBrush x:Key="ProgressTrackBrush" Color="{StaticResource ProgressTrack}" />
+       Bg, Rail            the page and the side rail
+       Surface(Hover)      cards and buttons; under the pointer, and controls on a card
+       Accent(Hover)       fills: buttons, badges, switches, progress. Text on them is OnAccent.
+       AccentInk(Hover)    the accent as text and icons on a page (links)
+       AccentLine          the bar beside the open page
+       ProgressTrack       lies on artwork
+       BackdropFade        over the picture that heads a page: clear at the top, Bg at the bottom
+
+       To add a theme:
+       1. A dictionary here with the colours that differ and their brushes, under a ThemeVariant of its own that inherits
+          from Light or Dark and so gives it the rest.
+       2. Its name in AppTheme and a line in Themes.All (Theming/Themes.cs); Settings lists it from there.
+       3. ThemeColorTests checks its contrast; look at every screen in it. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <!-- Dark: flat, with a warm accent. -->
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="Bg">#0F1115</Color>
+      <Color x:Key="Rail">#0B0C0F</Color>
+      <Color x:Key="Surface">#171A20</Color>
+      <Color x:Key="SurfaceHover">#1F232B</Color>
+      <Color x:Key="Stroke">#262A33</Color>
+      <Color x:Key="Text">#ECEEF2</Color>
+      <Color x:Key="TextMuted">#9AA0AB</Color>
+      <Color x:Key="Accent">#F0B44C</Color>
+      <Color x:Key="AccentHover">#F4C46E</Color>
+      <Color x:Key="OnAccent">#111318</Color>
+      <Color x:Key="AccentInk">#F0B44C</Color>
+      <Color x:Key="AccentInkHover">#F4C46E</Color>
+      <Color x:Key="AccentLine">#F0B44C</Color>
+      <Color x:Key="Danger">#E5806F</Color>
+      <Color x:Key="DangerHover">#F09A8B</Color>
+      <Color x:Key="ProgressTrack">#3A3F49</Color>
+      <Color x:Key="SwatchOutline">#66FFFFFF</Color>
+
+      <LinearGradientBrush x:Key="BackdropFadeBrush" StartPoint="0%,40%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#000F1115" />
+        <GradientStop Offset="1" Color="#0F1115" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="BgBrush" Color="{StaticResource Bg}" />
+      <SolidColorBrush x:Key="RailBrush" Color="{StaticResource Rail}" />
+      <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource Surface}" />
+      <SolidColorBrush x:Key="SurfaceHoverBrush" Color="{StaticResource SurfaceHover}" />
+      <SolidColorBrush x:Key="StrokeBrush" Color="{StaticResource Stroke}" />
+      <SolidColorBrush x:Key="TextBrush" Color="{StaticResource Text}" />
+      <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMuted}" />
+      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource Accent}" />
+      <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHover}" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="AccentInkBrush" Color="{StaticResource AccentInk}" />
+      <SolidColorBrush x:Key="AccentInkHoverBrush" Color="{StaticResource AccentInkHover}" />
+      <SolidColorBrush x:Key="AccentLineBrush" Color="{StaticResource AccentLine}" />
+      <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource Danger}" />
+      <SolidColorBrush x:Key="DangerHoverBrush" Color="{StaticResource DangerHover}" />
+      <SolidColorBrush x:Key="ProgressTrackBrush" Color="{StaticResource ProgressTrack}" />
+      <SolidColorBrush x:Key="SwatchOutlineBrush" Color="{StaticResource SwatchOutline}" />
+
+      <!-- Fluent's own keys, pointed at our tokens so stock controls match. -->
+      <Color x:Key="SystemAccentColor">#F0B44C</Color>
+      <Color x:Key="SystemAccentColorLight1">#F4C46E</Color>
+      <Color x:Key="SystemAccentColorDark1">#D99A30</Color>
+      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{StaticResource Accent}" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="{StaticResource AccentHover}" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="{StaticResource SystemAccentColorDark1}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="{StaticResource OnAccent}" />
+      <!-- As Fluent has them: set because what a theme leaves out comes from Default. -->
+      <SolidColorBrush x:Key="AccentButtonForeground" Color="White" />
+      <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White" />
+      <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="White" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="White" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="White" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#99FFFFFF" />
+      <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#FF2B2B2B" />
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FF2B2B2B" />
+      <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FF2B2B2B" />
+      <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#33FFFFFF" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#33FFFFFF" />
+    </ResourceDictionary>
+
+    <!-- Light: the same cool greys. The accent is too pale for text here, so links and marks are deeper. Keyed Default, as
+         Fluent keys its own light colours: under Light, Fluent's brushes don't find our accent and stay blue. -->
+    <ResourceDictionary x:Key="Default">
+      <Color x:Key="Bg">#F3F4F7</Color>
+      <Color x:Key="Rail">#E9EBF0</Color>
+      <Color x:Key="Surface">#FFFFFF</Color>
+      <Color x:Key="SurfaceHover">#E6E9EF</Color>
+      <Color x:Key="Stroke">#D3D7DF</Color>
+      <Color x:Key="Text">#15181E</Color>
+      <Color x:Key="TextMuted">#575E6B</Color>
+      <Color x:Key="Accent">#F0B44C</Color>
+      <Color x:Key="AccentHover">#F4C46E</Color>
+      <Color x:Key="OnAccent">#111318</Color>
+      <Color x:Key="AccentInk">#8A5600</Color>
+      <Color x:Key="AccentInkHover">#6B4200</Color>
+      <Color x:Key="AccentLine">#BC7600</Color>
+      <Color x:Key="Danger">#B23A26</Color>
+      <Color x:Key="DangerHover">#8C2B1B</Color>
+      <Color x:Key="ProgressTrack">#3A3F49</Color>
+      <Color x:Key="SwatchOutline">#66000000</Color>
+
+      <!-- Nearly solid behind the text, which is dark and would be lost on a dark picture; eased, so that no edge shows. -->
+      <LinearGradientBrush x:Key="BackdropFadeBrush" StartPoint="0%,20%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#00F3F4F7" />
+        <GradientStop Offset="0.15" Color="#24F3F4F7" />
+        <GradientStop Offset="0.3" Color="#72F3F4F7" />
+        <GradientStop Offset="0.42" Color="#BEF3F4F7" />
+        <GradientStop Offset="0.51" Color="#E8F3F4F7" />
+        <GradientStop Offset="1" Color="#F3F4F7" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="BgBrush" Color="{StaticResource Bg}" />
+      <SolidColorBrush x:Key="RailBrush" Color="{StaticResource Rail}" />
+      <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource Surface}" />
+      <SolidColorBrush x:Key="SurfaceHoverBrush" Color="{StaticResource SurfaceHover}" />
+      <SolidColorBrush x:Key="StrokeBrush" Color="{StaticResource Stroke}" />
+      <SolidColorBrush x:Key="TextBrush" Color="{StaticResource Text}" />
+      <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMuted}" />
+      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource Accent}" />
+      <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHover}" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="AccentInkBrush" Color="{StaticResource AccentInk}" />
+      <SolidColorBrush x:Key="AccentInkHoverBrush" Color="{StaticResource AccentInkHover}" />
+      <SolidColorBrush x:Key="AccentLineBrush" Color="{StaticResource AccentLine}" />
+      <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource Danger}" />
+      <SolidColorBrush x:Key="DangerHoverBrush" Color="{StaticResource DangerHover}" />
+      <SolidColorBrush x:Key="ProgressTrackBrush" Color="{StaticResource ProgressTrack}" />
+      <SolidColorBrush x:Key="SwatchOutlineBrush" Color="{StaticResource SwatchOutline}" />
+
+      <!-- Fluent's own keys, pointed at our tokens so stock controls match. -->
+      <Color x:Key="SystemAccentColor">#F0B44C</Color>
+      <Color x:Key="SystemAccentColorLight1">#F4C46E</Color>
+      <Color x:Key="SystemAccentColorDark1">#D99A30</Color>
+      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{StaticResource Accent}" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="{StaticResource AccentHover}" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="{StaticResource SystemAccentColorDark1}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="{StaticResource OnAccent}" />
+      <!-- Not Fluent's white on the accent. Placeholders are drawn at half opacity, so they start from the full text colour. -->
+      <SolidColorBrush x:Key="AccentButtonForeground" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="{StaticResource OnAccent}" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="{StaticResource Text}" />
+      <!-- Pop-ups on a card's white, and disabled buttons no darker than the others. -->
+      <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="{StaticResource Surface}" />
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{StaticResource Surface}" />
+      <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{StaticResource Surface}" />
+      <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="{StaticResource SurfaceHover}" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="{StaticResource SurfaceHover}" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
 
   <CornerRadius x:Key="CardRadius">8</CornerRadius>
   <CornerRadius x:Key="ControlRadius">6</CornerRadius>
-
-  <!-- Fluent's own keys, pointed at our tokens so stock controls match. -->
-  <Color x:Key="SystemAccentColor">#F0B44C</Color>
-  <Color x:Key="SystemAccentColorLight1">#F4C46E</Color>
-  <SolidColorBrush x:Key="AccentHoverBrush" Color="#F4C46E" />
-  <Color x:Key="SystemAccentColorDark1">#D99A30</Color>
 </ResourceDictionary>

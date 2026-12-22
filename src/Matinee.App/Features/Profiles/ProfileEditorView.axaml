@@ -19,7 +19,7 @@
                     Command="{Binding RemovePictureCommand}" IsVisible="{Binding HasPicture}" />
           </StackPanel>
         </StackPanel>
-        <TextBlock x:Name="PictureError" Classes="caption" TextWrapping="Wrap" Foreground="#E5806F" Text="{Binding PictureError}"
+        <TextBlock x:Name="PictureError" Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}" Text="{Binding PictureError}"
                    IsVisible="{Binding PictureError, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
 
@@ -30,7 +30,7 @@
             <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
           </TextBox.KeyBindings>
         </TextBox>
-        <TextBlock x:Name="NameError" Classes="caption" Foreground="#E5806F" Text="{Binding NameError}"
+        <TextBlock x:Name="NameError" Classes="caption" Foreground="{DynamicResource DangerBrush}" Text="{Binding NameError}"
                    IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
 

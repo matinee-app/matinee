@@ -12,14 +12,7 @@
       <StackPanel>
         <Grid Height="380">
           <Image Classes="remote" img:RemoteImage.Source="{Binding Backdrop}" img:RemoteImage.DecodeWidth="1280" />
-          <Border>
-            <Border.Background>
-              <LinearGradientBrush StartPoint="0%,40%" EndPoint="0%,100%">
-                <GradientStop Offset="0" Color="#000F1115" />
-                <GradientStop Offset="1" Color="{DynamicResource Bg}" />
-              </LinearGradientBrush>
-            </Border.Background>
-          </Border>
+          <Border Background="{DynamicResource BackdropFadeBrush}" />
           <StackPanel VerticalAlignment="Bottom" Margin="40,0,40,8" Spacing="6">
             <!-- Episodes: "Dragon Ball › Season 2 · S2 E5", the show and the season as links. -->
             <StackPanel x:Name="EpisodeLinks" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasSeriesLink}">

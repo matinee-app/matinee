@@ -150,6 +150,8 @@ internal sealed class SettingsFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? NightMode { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? FillScreen { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? RailOpen { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] [JsonConverter(typeof(AppThemeConverter))]
+    public AppTheme? Theme { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? IntroKeywords { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? OutroKeywords { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AutoSkipMode? AutoSkip { get; set; }
@@ -186,6 +188,7 @@ internal sealed class SettingsFile
             NightMode = s.NightMode == d.NightMode ? null : s.NightMode,
             FillScreen = s.FillScreen == d.FillScreen ? null : s.FillScreen,
             RailOpen = s.RailOpen == d.RailOpen ? null : s.RailOpen,
+            Theme = s.Theme == d.Theme ? null : s.Theme,
             IntroKeywords = s.IntroKeywords.SequenceEqual(d.IntroKeywords) ? null : [.. s.IntroKeywords],
             OutroKeywords = s.OutroKeywords.SequenceEqual(d.OutroKeywords) ? null : [.. s.OutroKeywords],
             AutoSkip = s.AutoSkip == d.AutoSkip ? null : s.AutoSkip,
@@ -218,6 +221,7 @@ internal sealed class SettingsFile
             NightMode = NightMode ?? d.NightMode,
             FillScreen = FillScreen ?? d.FillScreen,
             RailOpen = RailOpen ?? d.RailOpen,
+            Theme = Theme ?? d.Theme,
             IntroKeywords = IntroKeywords is null ? d.IntroKeywords : Segments.ChapterKeywords.Normalize(IntroKeywords),
             OutroKeywords = OutroKeywords is null ? d.OutroKeywords : Segments.ChapterKeywords.Normalize(OutroKeywords),
             AutoSkip = AutoSkip is { } skip && Enum.IsDefined(skip) ? skip : d.AutoSkip,
