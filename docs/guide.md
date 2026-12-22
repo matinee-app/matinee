@@ -126,9 +126,11 @@ A single click on the video never pauses.
 
 ## Gamepad
 
-Gamepads work on every screen and in the player: connect one and press a button. The buttons here have their Xbox names; on
-a PlayStation, Switch or other gamepad, use the ones in the same places. A on a text box opens a keyboard on the screen,
-with its buttons shown below the keys.
+Gamepads work on every screen and in the player: connect one and press a button. A on a text box opens a keyboard on the
+screen, with its buttons shown below the keys.
+
+The table has the Xbox names. On a PlayStation or Switch controller, the buttons in the same places do the same, and Matinee
+shows them as they are printed on yours: see **Settings → Shortcuts**.
 
 | Button | Browsing | In a video |
 |---|---|---|
