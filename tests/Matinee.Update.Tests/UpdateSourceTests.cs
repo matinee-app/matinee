@@ -26,17 +26,36 @@ public sealed class UpdateSourceTests : IDisposable
         public void Report(double value) => report(value);
     }
 
+    private sealed class UnknownLengthContent(byte[] body) : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            stream.WriteAsync(body).AsTask();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = -1;
+            return false;
+        }
+    }
+
     private static HttpResponseMessage Bytes(byte[] body) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
 
-    private List<IUpdateSource> Sources(byte[] body)
+    /// <summary>A source of <c>pkg.zip</c>: "folder", "http", or "chunked" (HTTP without a Content-Length).</summary>
+    private IUpdateSource Source(string kind, byte[] body)
     {
-        File.WriteAllBytes(Path.Combine(_dir, "pkg.zip"), body);
-        return
-        [
-            new FolderUpdateSource(_dir),
-            new HttpUpdateSource(new HttpClient(new StubHandler(_ => Bytes(body))), new Uri("https://example.test/dl/")),
-        ];
+        if (kind == "folder")
+        {
+            File.WriteAllBytes(Path.Combine(_dir, "pkg.zip"), body);
+            return new FolderUpdateSource(_dir);
+        }
+
+        var handler = new StubHandler(_ => kind == "chunked"
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new UnknownLengthContent(body) }
+            : Bytes(body));
+        return new HttpUpdateSource(new HttpClient(handler), new Uri("https://example.test/dl/"));
     }
+
+    private List<IUpdateSource> Sources(byte[] body) => [Source("folder", body), Source("http", body)];
 
     private string Destination() => Path.Combine(_dir, "out-" + Guid.NewGuid().ToString("N") + ".zip");
 
@@ -47,14 +66,16 @@ public sealed class UpdateSourceTests : IDisposable
             Assert.Equal(new byte[] { 1, 2, 3 }, await source.ReadAsync("pkg.zip", 100, CancellationToken.None));
     }
 
-    [Fact]
-    public async Task ReadOverTheLimitThrowsSize()
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("http")]
+    [InlineData("chunked")]
+    public async Task ReadOverTheLimitThrowsSize(string kind)
     {
-        foreach (var source in Sources(new byte[50]))
-        {
-            var e = await Assert.ThrowsAsync<UpdateCheckException>(() => source.ReadAsync("pkg.zip", 10, CancellationToken.None));
-            Assert.Equal("size", e.Message);
-        }
+        var e = await Assert.ThrowsAsync<UpdateCheckException>(() =>
+            Source(kind, new byte[5000]).ReadAsync("pkg.zip", 1000, CancellationToken.None));
+
+        Assert.Equal("size", e.Message);
     }
 
     [Fact]
@@ -72,35 +93,45 @@ public sealed class UpdateSourceTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task DownloadOverExpectedSizeAbortsAndLeavesNoFile()
+    [Theory]
+    [InlineData("folder", 150_000)]
+    [InlineData("http", 150_000)]
+    [InlineData("chunked", 150_000)]
+    [InlineData("chunked", 50_000)]
+    public async Task DownloadOfTheWrongSizeThrowsSizeAndLeavesNoFile(string kind, int actual)
     {
-        foreach (var source in Sources(new byte[100_000]))
-        {
-            var destination = Destination();
-            var e = await Assert.ThrowsAsync<UpdateCheckException>(() =>
-                source.DownloadAsync("pkg.zip", destination, 1000, null, CancellationToken.None));
+        var destination = Destination();
 
-            Assert.Equal("size", e.Message);
-            Assert.False(File.Exists(destination));
-            Assert.False(File.Exists(destination + ".part"));
-        }
+        var e = await Assert.ThrowsAsync<UpdateCheckException>(() =>
+            Source(kind, new byte[actual]).DownloadAsync("pkg.zip", destination, 100_000, null, CancellationToken.None));
+
+        Assert.Equal("size", e.Message);
+        Assert.False(File.Exists(destination));
+        Assert.False(File.Exists(destination + ".part"));
     }
 
-    [Fact]
-    public async Task CancelledDownloadLeavesNoFile()
+    [Theory]
+    [InlineData("folder", false)]
+    [InlineData("folder", true)]
+    [InlineData("http", false)]
+    [InlineData("http", true)]
+    public async Task CancelledDownloadLeavesNoFile(string kind, bool midStream)
     {
+        var body = new byte[500_000];
         using var cts = new CancellationTokenSource();
-        cts.Cancel();
-        foreach (var source in Sources(new byte[100_000]))
+        var destination = Destination();
+        var progress = new SyncProgress(_ =>
         {
-            var destination = Destination();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                source.DownloadAsync("pkg.zip", destination, 100_000, null, cts.Token));
+            Assert.True(File.Exists(destination + ".part"));
+            cts.Cancel();
+        });
+        if (!midStream) cts.Cancel();
 
-            Assert.False(File.Exists(destination));
-            Assert.False(File.Exists(destination + ".part"));
-        }
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Source(kind, body).DownloadAsync("pkg.zip", destination, body.Length, progress, cts.Token));
+
+        Assert.False(File.Exists(destination));
+        Assert.False(File.Exists(destination + ".part"));
     }
 
     [Fact]
@@ -183,70 +214,6 @@ public sealed class UpdateSourceTests : IDisposable
         Assert.Equal("https://github.com/mtfarkas/matinee/releases/tag/v0.7.0", UpdateSources.ReleasePage("v0.7.0").AbsoluteUri);
         // The tag comes from the signed manifest, but it is one path segment all the same.
         Assert.Equal("https://github.com/mtfarkas/matinee/releases/tag/a%2F..%3Fb", UpdateSources.ReleasePage("a/..?b").AbsoluteUri);
-    }
-
-    private sealed class UnknownLengthContent(byte[] body) : HttpContent
-    {
-        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
-            stream.WriteAsync(body).AsTask();
-
-        protected override bool TryComputeLength(out long length)
-        {
-            length = -1;
-            return false;
-        }
-    }
-
-    private static HttpUpdateSource Chunked(byte[] body)
-    {
-        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new UnknownLengthContent(body) });
-        return new HttpUpdateSource(new HttpClient(handler), new Uri("https://example.test/dl/"));
-    }
-
-    [Theory]
-    [InlineData(150_000, 100_000)]
-    [InlineData(50_000, 100_000)]
-    public async Task StreamedDownloadOfTheWrongSizeThrowsSizeAndLeavesNoFile(int actual, int expected)
-    {
-        var destination = Destination();
-
-        var e = await Assert.ThrowsAsync<UpdateCheckException>(() =>
-            Chunked(new byte[actual]).DownloadAsync("pkg.zip", destination, expected, null, CancellationToken.None));
-
-        Assert.Equal("size", e.Message);
-        Assert.False(File.Exists(destination));
-        Assert.False(File.Exists(destination + ".part"));
-    }
-
-    [Fact]
-    public async Task StreamedReadOverTheLimitThrowsSize()
-    {
-        var e = await Assert.ThrowsAsync<UpdateCheckException>(() =>
-            Chunked(new byte[5000]).ReadAsync("release.json", 1000, CancellationToken.None));
-
-        Assert.Equal("size", e.Message);
-    }
-
-    [Fact]
-    public async Task CancelMidStreamLeavesNoPart()
-    {
-        var body = new byte[500_000];
-        foreach (var source in Sources(body))
-        {
-            using var cts = new CancellationTokenSource();
-            var destination = Destination();
-            var progress = new SyncProgress(_ =>
-            {
-                Assert.True(File.Exists(destination + ".part"));
-                cts.Cancel();
-            });
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                source.DownloadAsync("pkg.zip", destination, body.Length, progress, cts.Token));
-
-            Assert.False(File.Exists(destination));
-            Assert.False(File.Exists(destination + ".part"));
-        }
     }
 
     [Fact]

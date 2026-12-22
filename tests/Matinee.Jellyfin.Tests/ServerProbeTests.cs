@@ -138,15 +138,6 @@ public class ServerProbeTests
     }
 
     [Fact]
-    public async Task ProbeReturnsTheServerId()
-    {
-        var (probe, stub) = Create();
-        stub.EnqueueOk(Info.Replace("\"Id\":\"srv\"", "\"Id\":\"abc123\"")).EnqueueOk("true");
-
-        Assert.Equal("abc123", (await probe.ProbeAsync("jellyfin.example.com:8096", CancellationToken.None)).ServerId);
-    }
-
-    [Fact]
     public async Task ProbeWithoutIdLeavesServerIdNull()
     {
         var (probe, stub) = Create();

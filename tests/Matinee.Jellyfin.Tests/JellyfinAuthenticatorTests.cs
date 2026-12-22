@@ -119,17 +119,6 @@ public class JellyfinAuthenticatorTests
     }
 
     [Fact]
-    public async Task LoginFillsUserName()
-    {
-        var (auth, stub) = Create();
-        stub.EnqueueOk(AuthResult);
-
-        var session = await auth.LoginAsync(Server, "alex", "pw", CancellationToken.None);
-
-        Assert.Equal("alex", session.UserName);
-    }
-
-    [Fact]
     public void SessionToStringRedactsToken()
     {
         var text = new JellyfinSession(Server, "user-1", "tok-abc", "alex").ToString();

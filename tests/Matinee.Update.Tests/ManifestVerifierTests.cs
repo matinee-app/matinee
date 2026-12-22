@@ -5,13 +5,8 @@ namespace Matinee.Update.Tests;
 
 public class ManifestVerifierTests
 {
-    private const string Sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-
-    private static string Manifest(int schema = 1, string? package = null)
-    {
-        package ??= $"\"file\":\"Matinee-0.7.0-win-x64.zip\",\"size\":1234,\"sha256\":\"{Sha}\"";
-        return $"{{\"schema\":{schema},\"version\":\"0.7.0\",\"tag\":\"v0.7.0\",\"packages\":{{\"win-x64\":{{{package}}}}}}}";
-    }
+    private const string Manifest =
+        """{"schema":1,"version":"0.7.0","tag":"v0.7.0","packages":{"win-x64":{"file":"a.zip","size":1234,"sha256":"aa","installer":{"file":"s.exe","size":12,"sha256":"bb"}}}}""";
 
     private static (byte[] Json, byte[] Signature, string PublicPem) Sign(string manifest)
     {
@@ -24,21 +19,21 @@ public class ManifestVerifierTests
     [Fact]
     public void VerifiesAndParsesASignedManifest()
     {
-        var (json, signature, pem) = Sign(Manifest());
+        var (json, signature, pem) = Sign(Manifest);
 
         var manifest = ManifestVerifier.VerifyAndParse(json, signature, pem);
 
         Assert.Equal(new AppVersion(0, 7, 0), manifest.Version);
         Assert.Equal("v0.7.0", manifest.Tag);
-        Assert.Equal(Sha, manifest.Packages["win-x64"].Sha256);
-        Assert.Equal("Matinee-0.7.0-win-x64.zip", manifest.Packages["win-x64"].File);
+        Assert.Equal("aa", manifest.Packages["win-x64"].Sha256);
+        Assert.Equal("a.zip", manifest.Packages["win-x64"].File);
         Assert.Equal(1234, manifest.Packages["win-x64"].Size);
     }
 
     [Fact]
     public void RejectsATamperedManifest()
     {
-        var (json, signature, pem) = Sign(Manifest());
+        var (json, signature, pem) = Sign(Manifest);
         json[^3] ^= 1;
 
         var e = Assert.Throws<UpdateCheckException>(() => ManifestVerifier.VerifyAndParse(json, signature, pem));
@@ -48,7 +43,7 @@ public class ManifestVerifierTests
     [Fact]
     public void RejectsASignatureFromAnotherKey()
     {
-        var (json, signature, _) = Sign(Manifest());
+        var (json, signature, _) = Sign(Manifest);
         using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
         Assert.Throws<UpdateCheckException>(() =>
@@ -58,26 +53,25 @@ public class ManifestVerifierTests
     [Fact]
     public void RejectsAGarbageSignatureOrKey()
     {
-        var (json, _, pem) = Sign(Manifest());
+        var (json, _, pem) = Sign(Manifest);
 
         Assert.Throws<UpdateCheckException>(() => ManifestVerifier.VerifyAndParse(json, [1, 2, 3], pem));
         Assert.Throws<UpdateCheckException>(() => ManifestVerifier.VerifyAndParse(json, [1, 2, 3], "not a key"));
     }
 
-    [Fact]
-    public void RejectsSchema2()
+    [Theory]
+    [InlineData("\"packages\"", "packages")]                                               // not JSON
+    [InlineData("\"schema\":1", "\"schema\":2")]
+    [InlineData("\"version\":\"0.7.0\"", "\"version\":\"0.7.0-beta\"")]
+    [InlineData(",\"sha256\":\"aa\"", "")]                                                // package without sha256
+    [InlineData(",\"sha256\":\"bb\"", "")]                                                // installer without sha256
+    [InlineData(",\"size\":12,", ",")]                                                    // installer without size
+    [InlineData("{\"file\":\"s.exe\",\"size\":12,\"sha256\":\"bb\"}", "\"s.exe\"")]       // installer not an object
+    public void RejectsABadManifest(string valid, string bad)
     {
-        var (json, signature, pem) = Sign(Manifest(schema: 2));
+        var json = Encoding.UTF8.GetBytes(Manifest.Replace(valid, bad));
 
-        Assert.Throws<UpdateCheckException>(() => ManifestVerifier.VerifyAndParse(json, signature, pem));
-    }
-
-    [Fact]
-    public void RejectsAPackageWithoutSha256()
-    {
-        var (json, signature, pem) = Sign(Manifest(package: "\"file\":\"Matinee-0.7.0-win-x64.zip\",\"size\":1234"));
-
-        Assert.Throws<UpdateCheckException>(() => ManifestVerifier.VerifyAndParse(json, signature, pem));
+        Assert.Throws<UpdateCheckException>(() => ReleaseManifest.Parse(json));
     }
 
     [Fact]
@@ -93,27 +87,6 @@ public class ManifestVerifierTests
     {
         var json = """{"schema":1,"version":"0.11.1","tag":"v0.11.1","packages":{"win-x64":{"file":"a.zip","size":1,"sha256":"aa"}}}"""u8;
         Assert.Null(ReleaseManifest.Parse(json).Packages["win-x64"].Installer);
-    }
-
-    [Theory]
-    [InlineData("""{"file":"s.exe","size":1}""")]          // no sha256
-    [InlineData("""{"file":"s.exe","sha256":"bb"}""")]     // no size
-    [InlineData("\"s.exe\"")]                              // not an object
-    public void AMalformedInstallerIsRefused(string installer)
-    {
-        var json = Encoding.UTF8.GetBytes(
-            """{"schema":1,"version":"0.12.0","tag":"v0.12.0","packages":{"win-x64":{"file":"a.zip","size":1,"sha256":"aa","installer":INSTALLER}}}""".Replace("INSTALLER", installer));
-        Assert.Throws<UpdateCheckException>(() => ReleaseManifest.Parse(json));
-    }
-
-    [Fact]
-    public void RejectsABadVersionAndBadJson()
-    {
-        var (json, signature, pem) = Sign(Manifest().Replace("\"0.7.0\"", "\"0.7.0-beta\""));
-        Assert.Throws<UpdateCheckException>(() => ManifestVerifier.VerifyAndParse(json, signature, pem));
-
-        var (junk, junkSignature, junkPem) = Sign("{not json");
-        Assert.Throws<UpdateCheckException>(() => ManifestVerifier.VerifyAndParse(junk, junkSignature, junkPem));
     }
 
     [Fact]
