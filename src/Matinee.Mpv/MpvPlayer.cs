@@ -248,6 +248,8 @@ public sealed class MpvPlayer : IPlayer
         if (!File.Exists(path)) throw new PlayerException("No frame saved.");
     });
 
+    public void SetSubtitleScale(double scale) => TrySetProperty("sub-scale", SubtitleOptions.Number(scale));
+
     public void SetSubtitleDelay(TimeSpan delay) => TrySetProperty("sub-delay", Seconds(delay));
 
     public void SetAudioDelay(TimeSpan delay) => TrySetProperty("audio-delay", Seconds(delay));

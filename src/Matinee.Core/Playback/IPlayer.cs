@@ -109,6 +109,10 @@ public interface IPlayer : IAsyncDisposable
     /// <summary>mpv <c>sub-delay</c>: positive shows subtitles later. Reset to 0 for every new file.</summary>
     void SetSubtitleDelay(TimeSpan delay);
 
+    /// <summary>mpv <c>sub-scale</c>: 1 is normal size; resizes text and picture-based subtitles alike. Kept across
+    /// files: a new player starts at the saved size.</summary>
+    void SetSubtitleScale(double scale);
+
     /// <summary>mpv <c>audio-delay</c>: positive plays audio later. Reset to 0 for every new file.</summary>
     void SetAudioDelay(TimeSpan delay);
 

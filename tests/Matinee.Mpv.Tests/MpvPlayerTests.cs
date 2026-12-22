@@ -407,6 +407,7 @@ public sealed class MpvPlayerTests : IDisposable
         await player.LoadAsync(Media(), CancellationToken.None).WaitAsync(Timeout);
         player.SetSubtitleDelay(TimeSpan.FromMilliseconds(500));
         player.SetAudioDelay(TimeSpan.FromMilliseconds(-300));
+        player.SetSubtitleScale(1.3);
         await Wait.Until(() => player.Handle.GetDouble("sub-delay") is 0.5, "sub-delay set");
         Assert.Equal(-0.3, player.Handle.GetDouble("audio-delay")!.Value, 3);
 
@@ -414,5 +415,6 @@ public sealed class MpvPlayerTests : IDisposable
 
         Assert.Equal(0, player.Handle.GetDouble("sub-delay"));
         Assert.Equal(0, player.Handle.GetDouble("audio-delay"));
+        Assert.Equal(1.3, player.Handle.GetDouble("sub-scale")!.Value, 3); // the size is the profile's, not the file's
     }
 }

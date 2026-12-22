@@ -95,6 +95,10 @@ public sealed class FakePlayer : IPlayer
 
     public void SelectSubtitle(int? serverIndex) => SelectedSubtitle = serverIndex;
 
+    /// <summary>Null until it was set.</summary>
+    public double? SubtitleScale { get; private set; }
+    public void SetSubtitleScale(double scale) => SubtitleScale = scale;
+
     public TimeSpan SubtitleDelay { get; private set; }
     public TimeSpan AudioDelay { get; private set; }
     public void SetSubtitleDelay(TimeSpan delay) => SubtitleDelay = delay;

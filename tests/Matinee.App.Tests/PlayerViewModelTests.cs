@@ -775,6 +775,43 @@ public sealed class PlayerViewModelTests : IDisposable
         vm.HandleKey(Key.Z, KeyModifiers.None);
         Assert.Equal(TimeSpan.FromMilliseconds(-100), _player.SubtitleDelay);
         Assert.Equal("Subtitle delay −100 ms", vm.Notice);
+
+        vm.SubtitleDelay.DownCommand.Execute(null); // the menu carries on from the keys
+        Assert.Equal(TimeSpan.FromMilliseconds(-200), _player.SubtitleDelay);
+        Assert.Equal("−200 ms", vm.SubtitleDelay.Value);
+        vm.SubtitleDelay.ResetCommand.Execute(null);
+        Assert.Equal(TimeSpan.Zero, _player.SubtitleDelay);
+        Assert.Equal("0 ms", vm.SubtitleDelay.Value);
+    }
+
+    [Fact]
+    public async Task TheSubtitleSizeChangesAtOnceAndIsSavedOnClose()
+    {
+        await _settings.SaveAsync(AppSettings.Default with { SubtitleScale = 1.8 }, CancellationToken.None);
+        var vm = await Started();
+        Assert.Equal("180%", vm.SubtitleSize.Value);
+
+        for (var i = 0; i < 3; i++) vm.SubtitleSize.UpCommand.Execute(null);
+        Assert.Equal(2.0, _player.SubtitleScale); // the end of the range in Settings
+        Assert.Equal("200%", vm.SubtitleSize.Value);
+        vm.SubtitleSize.ResetCommand.Execute(null);
+        vm.SubtitleSize.DownCommand.Execute(null);
+        Assert.Equal(0.9, _player.SubtitleScale);
+
+        await vm.CloseAsync();
+        Assert.Equal(0.9, _settings.Load().SubtitleScale);
+    }
+
+    [Fact]
+    public async Task ASubtitleSizeSetElsewhereIsKeptWhenThePlayerDidNotChangeIt()
+    {
+        var vm = await Started();
+        vm.HandleKey(Key.N, KeyModifiers.None); // something to save
+        await _settings.UpdateAsync(s => s with { SubtitleScale = 1.5 }, CancellationToken.None);
+
+        await vm.CloseAsync();
+
+        Assert.Equal(1.5, _settings.Load().SubtitleScale);
     }
 
     [Fact]
@@ -787,6 +824,11 @@ public sealed class PlayerViewModelTests : IDisposable
         Assert.Equal(TimeSpan.FromMilliseconds(-100), _player.AudioDelay);
         Assert.Equal(TimeSpan.Zero, _player.SubtitleDelay);
         Assert.Equal("Audio delay −100 ms", vm.Notice);
+
+        vm.AudioDelay.UpCommand.Execute(null);
+        vm.AudioDelay.UpCommand.Execute(null);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), _player.AudioDelay);
+        Assert.Equal("+100 ms", vm.AudioDelay.Value);
     }
 
     [Fact]
@@ -814,6 +856,7 @@ public sealed class PlayerViewModelTests : IDisposable
         _player.RaiseEnded();
         _time.Advance(TimeSpan.FromSeconds(10)); // autoplay countdown
         Assert.Equal(2, _player.Loads.Count);
+        Assert.Equal(("0 ms", "0 ms"), (vm.SubtitleDelay.Value, vm.AudioDelay.Value));
 
         vm.HandleKey(Key.X, KeyModifiers.None);
         vm.HandleKey(Key.X, KeyModifiers.Control);
