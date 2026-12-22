@@ -26,6 +26,7 @@ public sealed class FocusNavigator
 
     // An item the focus is on its way to: it's still loading. Moves go on from here.
     private (Control Group, int Index)? _wanted;
+    private bool _building;
 
     /// <param name="root">Everything the focus may go to is in here.</param>
     /// <param name="rail">The part of <paramref name="root"/> that arrows never enter by themselves.</param>
@@ -43,7 +44,7 @@ public sealed class FocusNavigator
 
     private bool PageTakesPart => _pageHost is null || (_pageHost.Presenter?.Child is { } page && NavGroup.GetIsPage(page));
 
-    private Control? Focused => TopLevel.GetTopLevel(_root)?.FocusManager?.GetFocusedElement() as Control;
+    internal Control? Focused => TopLevel.GetTopLevel(_root)?.FocusManager?.GetFocusedElement() as Control;
 
     /// <param name="isRepeat">The key is being held down.</param>
     /// <returns>True when the key has done its work, also when there was nowhere to go: a control must not scroll the
@@ -95,17 +96,35 @@ public sealed class FocusNavigator
         return true;
     }
 
+    /// <summary>The focus is on its way to an item that is still loading.</summary>
+    internal bool IsWaiting => _wanted is not null;
+
+    /// <summary>The focus goes nowhere after all.</summary>
+    internal void Forget() => _wanted = null;
+
+    internal bool Contains(Control control) => _root.IsVisualAncestorOf(control);
+
     private void FocusWanted()
     {
-        if (_wanted is not { } wanted) return;
-        if (!wanted.Group.IsEffectivelyVisible || ItemsOf(wanted.Group) is not { } items || wanted.Index >= items.Count)
+        if (_wanted is not { } wanted || _building) return; // building an item lays out, and that comes here again
+        if (!wanted.Group.IsAttachedToVisualTree() || !wanted.Group.IsEffectivelyVisible || ItemsOf(wanted.Group) is not { } items || wanted.Index >= items.Count)
         {
             _wanted = null;
             return;
         }
-        if (items.Build(wanted.Index) is not { } control) return;
+        _building = true;
+        InputElement? control;
+        try
+        {
+            control = items.Build(wanted.Index);
+        }
+        finally
+        {
+            _building = false;
+        }
+        if (control is null) return;
         _wanted = null;
-        Focus(control);
+        Focus((Control)control);
     }
 
     /// <summary>A group remembers its last item, however the focus got there.</summary>
@@ -120,14 +139,12 @@ public sealed class FocusNavigator
         }
     }
 
-    private static bool Focus(Control control)
+    internal static bool Focus(Control control)
     {
         if (!control.Focus(NavigationMethod.Directional)) return false;
         control.BringIntoView(new Rect(control.Bounds.Size).Inflate(Peek));
         return true;
     }
-
-    private static bool Focus(InputElement element) => element is Control control && Focus(control);
 
     /// <summary>Keys the focused control needs itself.</summary>
     private static bool KeepsFor(Control focused, NavAction action) => focused switch
@@ -139,9 +156,9 @@ public sealed class FocusNavigator
 
     // ---- What can have the focus ----
 
-    private sealed record Stop(Control Element, NavGroupKind Kind, bool IsRail);
+    internal sealed record Stop(Control Element, NavGroupKind Kind, bool IsRail);
 
-    private List<Stop> Stops()
+    internal List<Stop> Stops()
     {
         var stops = new List<Stop>();
         Collect(_root, false);
@@ -177,7 +194,7 @@ public sealed class FocusNavigator
 
     private static bool TakesFocus(Control control) => control.Focusable && KeyboardNavigation.GetIsTabStop(control);
 
-    private static INavItems? ItemsOf(Control group) => group as INavItems ?? NavGroup.GetItems(group);
+    internal static INavItems? ItemsOf(Control group) => group as INavItems ?? NavGroup.GetItems(group);
 
     /// <summary>What can have the focus in a group whose controls all exist.</summary>
     private static List<Control> Members(Control group)
@@ -267,7 +284,7 @@ public sealed class FocusNavigator
     }
 
     /// <summary>Goes to a group: to where the focus was in it, else to what is nearest to <paramref name="from"/>.</summary>
-    private bool Enter(Stop stop, Rect? from, NavAction action)
+    internal bool Enter(Stop stop, Rect? from, NavAction action)
     {
         _wanted = null;
         switch (stop.Kind)

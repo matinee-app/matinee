@@ -17,7 +17,7 @@
         </Panel>
 
         <WrapPanel ItemSpacing="12" LineSpacing="12" nav:NavGroup.Kind="Cluster">
-          <Button Classes="accent" IsVisible="{Binding CanPlayAll}" Command="{Binding PlayAllCommand}" ToolTip.Tip="Play the playlist in order">
+          <Button Classes="accent" nav:NavGroup.IsStart="True" IsVisible="{Binding CanPlayAll}" Command="{Binding PlayAllCommand}" ToolTip.Tip="Play the playlist in order">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Path Fill="{DynamicResource OnAccentBrush}" Data="{StaticResource IconPlay}" Width="16" Height="16" Stretch="Uniform" />
               <TextBlock Foreground="{DynamicResource OnAccentBrush}" Text="Play all" />
@@ -46,7 +46,7 @@
         <TextBlock Classes="muted" Text="{x:Static vm:PlaylistViewModel.EmptyMessage}" IsVisible="{Binding IsEmpty}" />
 
         <!-- One row per entry in the playlist's order: number, 16:9 thumb, title and episode, then the time. -->
-        <controls:ReorderList x:Name="RowsList" nav:NavGroup.Kind="Items" ItemsSource="{Binding Rows}" Source="{Binding Reorder}">
+        <controls:ReorderList x:Name="RowsList" nav:NavGroup.Kind="Items" nav:NavGroup.IsStart="True" ItemsSource="{Binding Rows}" Source="{Binding Reorder}">
           <controls:ReorderList.ItemsPanel>
             <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
           </controls:ReorderList.ItemsPanel>

@@ -33,6 +33,10 @@ public static class NavGroup
     public static readonly AttachedProperty<bool> IsPageProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("IsPage", typeof(NavGroup));
 
+    /// <summary>Where the focus is when the page opens. Of several, the first that shows and can be used.</summary>
+    public static readonly AttachedProperty<bool> IsStartProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("IsStart", typeof(NavGroup));
+
     /// <summary>Where Down goes from here, instead of to the nearest.</summary>
     public static readonly AttachedProperty<Control?> DownProperty =
         AvaloniaProperty.RegisterAttached<Control, Control?>("Down", typeof(NavGroup));
@@ -53,6 +57,8 @@ public static class NavGroup
     public static void SetId(Control control, string? value) => control.SetValue(IdProperty, value);
     public static bool GetIsPage(Control control) => control.GetValue(IsPageProperty);
     public static void SetIsPage(Control control, bool value) => control.SetValue(IsPageProperty, value);
+    public static bool GetIsStart(Control control) => control.GetValue(IsStartProperty);
+    public static void SetIsStart(Control control, bool value) => control.SetValue(IsStartProperty, value);
     public static Control? GetDown(Control control) => control.GetValue(DownProperty);
     public static void SetDown(Control control, Control? value) => control.SetValue(DownProperty, value);
     public static INavItems? GetItems(Control control) => control.GetValue(ItemsProperty);

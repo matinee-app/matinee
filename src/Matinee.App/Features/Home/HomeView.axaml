@@ -24,12 +24,12 @@
                   </ContextMenu>
                 </TextBlock.ContextMenu>
               </TextBlock>
-              <cards:CardRow nav:NavGroup.Id="{Binding Id}" IsVisible="{Binding IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="320" ImageHeight="180">
+              <cards:CardRow nav:NavGroup.Id="{Binding Id}" nav:NavGroup.IsStart="True" IsVisible="{Binding IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="320" ImageHeight="180">
                 <cards:CardRow.ItemTemplate>
                   <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:LandscapeCard /></DataTemplate>
                 </cards:CardRow.ItemTemplate>
               </cards:CardRow>
-              <cards:CardRow nav:NavGroup.Id="{Binding Id}" IsVisible="{Binding !IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="150" ImageHeight="225">
+              <cards:CardRow nav:NavGroup.Id="{Binding Id}" nav:NavGroup.IsStart="True" IsVisible="{Binding !IsLandscape}" ItemsSource="{Binding Items}" ItemWidth="150" ImageHeight="225">
                 <cards:CardRow.ItemTemplate>
                   <DataTemplate x:DataType="cards:MediaCardViewModel"><cards:PosterCard /></DataTemplate>
                 </cards:CardRow.ItemTemplate>

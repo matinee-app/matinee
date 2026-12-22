@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -7,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Diagnostics;
 using Matinee.App.Focusing;
+using Matinee.App.Navigation;
 
 namespace Matinee.App.Features.Shell;
 
@@ -22,11 +24,45 @@ public partial class ShellView : UserControl
     /// <summary>Moves the focus over the rail and the page; the window gives it the keys.</summary>
     public FocusNavigator Keyboard { get; }
 
+    /// <summary>Where the focus starts on a page and returns to.</summary>
+    public PageFocus PageFocus { get; }
+
     public ShellView()
     {
         InitializeComponent();
         Keyboard = new FocusNavigator(this, RailPanel, PageHost);
+        PageFocus = new PageFocus(Keyboard, PageHost, FocusBesidePage);
         RailScroller.ScrollChanged += (_, _) => FadeRailEdges();
+    }
+
+    /// <summary>A key that moves the focus, on its way to the control that has it.</summary>
+    public bool HandleKey(NavAction action, bool isRepeat)
+    {
+        if (Keyboard.Focused is null && !Keyboard.IsWaiting)
+            return action is not (NavAction.Select or NavAction.Back or NavAction.Menu) && PageFocus.Reveal(action);
+        // Held, Enter would open a title and then press Play on its page.
+        if (action == NavAction.Select && isRepeat && Keyboard.Focused is Button) return true;
+        if (action is not (NavAction.Select or NavAction.Back)) PageFocus.Forget();
+        return Keyboard.Handle(action, isRepeat);
+    }
+
+    private bool FocusBesidePage() => FocusNavigator.Focus(PageBackButton)
+        || (Keyboard.Stops().Find(s => s.IsRail) is { } rail && Keyboard.Enter(rail, null, NavAction.Left));
+
+    private Navigator? _pages;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_pages is not null) _pages.PropertyChanged -= OnPagesChanged;
+        _pages = (DataContext as ShellViewModel)?.Pages;
+        if (_pages is not null) _pages.PropertyChanged += OnPagesChanged;
+        PageFocus.PageChanged(_pages?.Current);
+    }
+
+    private void OnPagesChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Navigator.Current)) PageFocus.PageChanged(_pages?.Current);
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)

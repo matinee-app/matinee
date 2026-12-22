@@ -117,7 +117,7 @@
 
     <!-- Rows are virtualized: only the visible ones (plus a small buffer) exist as controls. -->
     <ScrollViewer Grid.Row="1" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl x:Name="RowsList" nav:NavGroup.Kind="Items" ItemsSource="{Binding Rows}" Margin="40,0,40,40">
+      <ItemsControl x:Name="RowsList" nav:NavGroup.Kind="Items" nav:NavGroup.IsStart="True" ItemsSource="{Binding Rows}" Margin="40,0,40,40">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>

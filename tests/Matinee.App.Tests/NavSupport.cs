@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -49,6 +50,14 @@ public sealed class NavWindow : IDisposable
 
     public void Down(Key key, RawInputModifiers modifiers = RawInputModifiers.None) =>
         Window.KeyPress(key, modifiers, PhysicalKey.None, null);
+
+    /// <summary>Clicks near the control's corner: a card has its play button in the middle.</summary>
+    public void Click(Control control)
+    {
+        var at = control.TranslatePoint(new Point(12, 12), Window)!.Value;
+        Window.MouseDown(at, MouseButton.Left);
+        Window.MouseUp(at, MouseButton.Left);
+    }
 
     public Control? Focused => Window.FocusManager!.GetFocusedElement() as Control;
 

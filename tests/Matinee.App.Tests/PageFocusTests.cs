@@ -1,0 +1,182 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Matinee.App.Features.Cards;
+using Matinee.App.Features.Details;
+using Matinee.App.Features.Home;
+using Matinee.App.Features.Shell;
+using Matinee.Core;
+
+namespace Matinee.App.Tests;
+
+/// <summary>Where the focus is when a page opens, and when it is shown again.</summary>
+public sealed class PageFocusTests : IDisposable
+{
+    private readonly NavWindow _nav = new();
+
+    public PageFocusTests()
+    {
+        _nav.Server.Libraries = [new MediaLibrary("lib", "Movies", LibraryKind.Movies)];
+        _nav.Server.Resume = NavWindow.Movies(0, 12);
+        _nav.Server.Latest = _ => NavWindow.Movies(0, 16); // the same titles again, in another row
+        _nav.Server.LibraryPage = (_, _, start, count) => new(NavWindow.Movies(start, Math.Min(count, 200 - start)), 200);
+    }
+
+    public void Dispose() => _nav.Dispose();
+
+    private Button RailEntry(string label) => _nav.Window.GetVisualDescendants().OfType<Button>()
+        .First(b => b.Classes.Contains("rail") && (b.DataContext as RailItem)?.Label == label);
+
+    private bool IsInLibraryRow => _nav.Focused?.FindAncestorOfType<CardRow>()?.ItemWidth == 150;
+
+    private async Task FocusInLibraryRowAsync(int index)
+    {
+        await _nav.StartAsync();
+        _nav.Focus("m0"); // Continue Watching
+        _nav.Press(Key.Down);
+        _nav.Press(Key.Home);
+        for (var i = 0; i < index; i++) _nav.Press(Key.Right);
+        Assert.True(IsInLibraryRow);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)] // something was marked as watched meanwhile, so Home builds its rows anew
+    public async Task GoingBackReturnsToTheCardYouLeft(bool reloads)
+    {
+        await FocusInLibraryRowAsync(7);
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        var details = Assert.IsType<DetailsViewModel>(_nav.Page);
+        Assert.Same(details.PlayCommand, (_nav.Focused as Button)?.Command);
+        if (reloads) await details.UserState.ToggleWatchedCommand.ExecuteAsync(null);
+
+        _nav.Press(Key.Escape);
+        await _nav.SettleAsync();
+
+        Assert.IsType<HomeViewModel>(_nav.Page);
+        Assert.Equal("m7", _nav.FocusedId);
+        Assert.True(IsInLibraryRow);
+    }
+
+    [AvaloniaFact]
+    public async Task ATitleThatIsGoneGivesItsPlaceToTheNext()
+    {
+        await _nav.StartAsync();
+        _nav.Focus("m3");
+        _nav.Press(Key.Right);
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        _nav.Server.Resume = [.. NavWindow.Movies(0, 12).Where(m => m.Id != "m4")];
+        await ((DetailsViewModel)_nav.Page).UserState.ToggleWatchedCommand.ExecuteAsync(null);
+
+        _nav.Press(Key.Escape);
+        await _nav.SettleAsync();
+
+        Assert.Equal("m5", _nav.FocusedId);
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingThePlayerReturnsToTheButtonYouLeft()
+    {
+        await _nav.StartAsync();
+        _nav.Focus("m0");
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        _nav.Press(Key.Tab); // from Play to something else
+        var left = _nav.Focused;
+        Assert.NotNull(left);
+
+        var player = await _nav.Fixture.PlayAsync();
+        await _nav.SettleAsync();
+        await player.CloseAsync();
+        await _nav.SettleAsync();
+
+        Assert.Null(_nav.Fixture.Root.Player);
+        Assert.Same(left, _nav.Focused);
+    }
+
+    /// <summary>With the mouse nothing is highlighted, until a key shows where you are. That key does nothing else.</summary>
+    [AvaloniaFact]
+    public async Task WithTheMouseThePlaceShowsOnlyOnceAKeyIsPressed()
+    {
+        await _nav.StartAsync();
+        Assert.Null(_nav.Focused);
+        _nav.Press(Key.Down);
+        Assert.Equal("m0", _nav.FocusedId);
+
+        _nav.Click(_nav.Card("m2"));
+        await _nav.SettleAsync();
+        Assert.IsType<DetailsViewModel>(_nav.Page);
+        Assert.Null(_nav.Focused);
+        _nav.Click(_nav.Window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "PageBackButton"));
+        await _nav.SettleAsync();
+        Assert.Null(_nav.Focused);
+
+        _nav.Press(Key.Right);
+        Assert.IsType<HomeViewModel>(_nav.Page);
+        Assert.Equal("m2", _nav.FocusedId);
+    }
+
+    /// <summary>The clicked entry is still there, but the arrows are about the page it opened.</summary>
+    [AvaloniaFact]
+    public async Task AfterAClickInTheRailTheKeysAreAboutThePage()
+    {
+        await _nav.StartAsync();
+        _nav.Click(RailEntry("Movies"));
+        await _nav.SettleAsync();
+
+        _nav.Press(Key.Down);
+
+        Assert.Equal("m0", _nav.FocusedId);
+    }
+
+    [AvaloniaFact]
+    public async Task ANarrowerWindowKeepsTheFocusOnTheSameTitle()
+    {
+        await _nav.StartAsync();
+        _nav.Click(RailEntry("Movies"));
+        await _nav.SettleAsync();
+        _nav.Press(Key.Down);
+        for (var i = 0; i < 6; i++) _nav.Press(Key.Down);
+        _nav.Press(Key.Right);
+        await _nav.SettleAsync();
+        var title = _nav.FocusedId;
+        Assert.NotNull(title);
+
+        _nav.Window.Width = 800;
+        await _nav.SettleAsync();
+
+        Assert.Equal(title, _nav.FocusedId);
+    }
+
+    /// <summary>A page that can't be loaded offers Retry; its other buttons have nothing to act on.</summary>
+    [AvaloniaFact]
+    public async Task APageThatFailedStartsAtRetry()
+    {
+        await _nav.StartAsync();
+        _nav.Focus("m0");
+        _nav.Server.Details = _ => throw new HttpRequestException("no route");
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+
+        Assert.Same(_nav.Page.RetryCommand, (_nav.Focused as Button)?.Command);
+    }
+
+    /// <summary>Held a moment too long, Enter must not go on to press Play on the page it opened.</summary>
+    [AvaloniaFact]
+    public async Task HoldingEnterOnlyOpensTheTitle()
+    {
+        await _nav.StartAsync();
+        _nav.Focus("m0");
+        _nav.Down(Key.Enter);
+        await _nav.SettleAsync();
+        var details = Assert.IsType<DetailsViewModel>(_nav.Page);
+        Assert.Same(details.PlayCommand, (_nav.Focused as Button)?.Command);
+
+        _nav.Down(Key.Enter);
+
+        Assert.Null(details.PlayCommand.ExecutionTask);
+    }
+}

@@ -55,7 +55,7 @@
 
         <StackPanel Margin="40,8,40,40" Spacing="24">
           <StackPanel Orientation="Horizontal" Spacing="12" nav:NavGroup.Kind="Cluster">
-            <Button Command="{Binding PlayAllCommand}" ToolTip.Tip="Play every episode in order">
+            <Button nav:NavGroup.IsStart="True" Command="{Binding PlayAllCommand}" ToolTip.Tip="Play every episode in order">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Path Classes="toolbar" Data="{StaticResource IconPlay}" />
                 <TextBlock Text="Play all" VerticalAlignment="Center" />

@@ -126,6 +126,8 @@ public partial class MainWindow : Window
     private void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
         var isRepeat = !_heldKeys.Add(e.Key);
+        if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin))
+            Shell?.PageFocus.InputWas(keyboard: true);
         if (Root?.Dialog is { } dialog)
         {
             // A dialog owns the keyboard: Esc cancels it, and nothing reaches the page or the player under it.
@@ -148,8 +150,10 @@ public partial class MainWindow : Window
     /// <summary>Tab and the arrows move the focus. On the way down, before the controls: a scroll viewer would scroll with the
     /// arrow, and take the focused card out of the list with it.</summary>
     private bool Navigate(KeyEventArgs e, bool isRepeat) =>
-        Root?.Shortcuts.IsRecording == false && ShellHost.Presenter?.Child is ShellView shell
-        && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } action && shell.Keyboard.Handle(action, isRepeat);
+        Root?.Shortcuts.IsRecording == false && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } action
+        && Shell?.HandleKey(action, isRepeat) == true;
+
+    private ShellView? Shell => ShellHost.Presenter?.Child as ShellView;
 
     /// <summary>The shortcuts outside the player. Handled at the window, so they work with nothing focused too. Those that
     /// beat text editing run on the way down; the others once the focused control has passed on the key.</summary>
@@ -169,6 +173,7 @@ public partial class MainWindow : Window
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        Shell?.PageFocus.InputWas(keyboard: false);
         if (Root?.Dialog is null && e.GetCurrentPoint(this).Properties.IsXButton1Pressed && Root?.TryGoBack() == true) e.Handled = true;
     }
 
@@ -185,6 +190,11 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(RootViewModel.IsPinnedPlayback))
         {
             Topmost = _root.IsPinnedPlayback; // the owned controls overlay rides above it
+            return;
+        }
+        if (e.PropertyName is nameof(RootViewModel.Player) or nameof(RootViewModel.Dialog) && Shell is { } shell)
+        {
+            shell.PageFocus.IsSuspended = _root.Player is not null || _root.Dialog is not null;
             return;
         }
         if (e.PropertyName != nameof(RootViewModel.IsFullscreenPlayback)) return;

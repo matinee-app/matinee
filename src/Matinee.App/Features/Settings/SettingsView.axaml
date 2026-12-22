@@ -7,6 +7,7 @@
              xmlns:playback="using:Matinee.Core.Playback"
              xmlns:controls="using:Matinee.App.Controls"
              xmlns:theming="using:Matinee.App.Theming"
+             xmlns:focus="using:Matinee.App.Focusing"
              x:Class="Matinee.App.Features.Settings.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <UserControl.Styles>
@@ -99,7 +100,7 @@
               <!-- The group's heading (Personal settings, Application settings) above its first category. -->
               <TextBlock Classes="caption" Margin="16,16,12,6" FontWeight="SemiBold" Text="{Binding Heading}"
                          IsVisible="{Binding Heading, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <Button Classes="settingsNav" Classes.selected="{Binding IsSelected}"
+              <Button Classes="settingsNav" Classes.selected="{Binding IsSelected}" focus:NavGroup.IsStart="{Binding IsSelected}"
                       Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).SelectCategoryCommand}"
                       CommandParameter="{Binding}">
                 <Grid ColumnDefinitions="3,*">
