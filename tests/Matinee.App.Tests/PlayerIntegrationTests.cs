@@ -476,7 +476,8 @@ public sealed class KeyRoutingTests : IDisposable
     [AvaloniaFact]
     public async Task OnlyTheBarsContentKeepsTheControlsUp()
     {
-        // The bars' faded strips cover a lot of a windowed video: resting there must not hold the controls up.
+        // The bars' faded strips cover a lot of a windowed video: resting there must not hold the controls up, and a
+        // double-click there is one on the video.
         await _f.OpenDetailsAsync();
         var player = await _f.PlayAsync();
         var view = new PlayerOverlayView { DataContext = player };
@@ -493,6 +494,10 @@ public sealed class KeyRoutingTests : IDisposable
         Assert.False(player.IsPointerOverControls);
         overlay.MouseMove(new Avalonia.Point(640, top.Bounds.Bottom - 8)); // the top strip, under the title
         Assert.False(player.IsPointerOverControls);
+
+        var video = Named("VideoArea");
+        Assert.Same(video, view.InputHitTest(new Avalonia.Point(640, bottom.Bounds.Top + 10)));
+        Assert.Same(video, view.InputHitTest(new Avalonia.Point(640, top.Bounds.Bottom - 8)));
 
         overlay.MouseMove(Centre(Named("SeekBarControl")));
         Assert.True(player.IsPointerOverControls);
