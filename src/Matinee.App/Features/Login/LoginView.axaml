@@ -19,6 +19,8 @@
       <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
     </Style>
   </UserControl.Styles>
+  <!-- Taller than the window at its smallest. -->
+  <ScrollViewer>
   <Border Width="380" HorizontalAlignment="Center" VerticalAlignment="Center"
           Padding="32,36,32,32" CornerRadius="{DynamicResource CardRadius}" Background="{DynamicResource SurfaceBrush}">
     <StackPanel Spacing="20">
@@ -104,4 +106,5 @@
       </StackPanel>
     </StackPanel>
   </Border>
+  </ScrollViewer>
 </UserControl>

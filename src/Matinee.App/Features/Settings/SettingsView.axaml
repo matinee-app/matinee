@@ -509,8 +509,8 @@
                                 ClipToBounds="False">
                         <CheckBox.FocusAdorner>
                           <FocusAdornerTemplate>
-                            <Border Margin="-7,0" BorderThickness="2"
-                                    BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                            <Border Margin="-7,0" BorderThickness="2" CornerRadius="8"
+                                    BorderBrush="{DynamicResource AccentLineBrush}" />
                           </FocusAdornerTemplate>
                         </CheckBox.FocusAdorner>
                       </CheckBox>
@@ -564,8 +564,8 @@
                                   ClipToBounds="False">
                           <CheckBox.FocusAdorner>
                             <FocusAdornerTemplate>
-                              <Border Margin="-7,0" BorderThickness="2"
-                                      BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                              <Border Margin="-7,0" BorderThickness="2" CornerRadius="8"
+                                      BorderBrush="{DynamicResource AccentLineBrush}" />
                             </FocusAdornerTemplate>
                           </CheckBox.FocusAdorner>
                         </CheckBox>
@@ -586,8 +586,8 @@
                                   ClipToBounds="False">
                           <CheckBox.FocusAdorner>
                             <FocusAdornerTemplate>
-                              <Border Margin="-7,0" BorderThickness="2"
-                                      BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+                              <Border Margin="-7,0" BorderThickness="2" CornerRadius="8"
+                                      BorderBrush="{DynamicResource AccentLineBrush}" />
                             </FocusAdornerTemplate>
                           </CheckBox.FocusAdorner>
                         </CheckBox>

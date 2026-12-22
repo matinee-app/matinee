@@ -4,6 +4,8 @@
              xmlns:focus="using:Matinee.App.Focusing"
              x:Class="Matinee.App.Features.Profiles.ProfileEditorView"
              x:DataType="vm:ProfileEditorViewModel">
+  <!-- Taller than the window at its smallest. -->
+  <ScrollViewer>
   <Border Width="480" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="32"
           CornerRadius="{DynamicResource CardRadius}" Background="{DynamicResource SurfaceBrush}">
     <StackPanel Spacing="22">
@@ -68,4 +70,5 @@
                  IsVisible="{Binding ShowsRemoveNote}" />
     </StackPanel>
   </Border>
+  </ScrollViewer>
 </UserControl>

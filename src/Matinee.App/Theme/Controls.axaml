@@ -181,7 +181,7 @@
     <Setter Property="ClipToBounds" Value="False" />
   </Style>
   <!-- Inside those that fill their list from edge to edge, where there is no room around them. -->
-  <Style Selector="Button.rail, Button.menuItem, Button.settingsNav, Button.jump, Button.recent, ComboBoxItem">
+  <Style Selector="Button.rail, Button.menuItem, Button.settingsNav, Button.jump, Button.recent, ComboBoxItem, ListBoxItem">
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
         <Border Margin="2" BorderThickness="2" CornerRadius="6" BorderBrush="{DynamicResource AccentLineBrush}" />

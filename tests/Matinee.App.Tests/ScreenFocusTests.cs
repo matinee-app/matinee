@@ -295,4 +295,32 @@ public sealed class ScreenFocusTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(("Mate", true), (Focused, HasRing));
     }
+
+    /// <summary>Sign-in and the profile editor are taller than the window at its smallest, and what was past its edge had the
+    /// focus out of sight.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InTheSmallestWindowTheFocusStaysInView(bool login)
+    {
+        if (login)
+        {
+            await ShowLoginAsync();
+        }
+        else
+        {
+            ShowPicker();
+            Press(Key.Down, Key.Enter, Key.Up, Key.Right, Key.Enter);
+        }
+        _root.Update = UpdateBannerViewTests.Banner(BannerState.Available); // takes a row of its own
+        (_window.Width, _window.Height) = (720, 480);
+        Dispatcher.UIThread.RunJobs();
+        foreach (var key in (Key[])[.. Enumerable.Repeat(Key.Down, 8), .. Enumerable.Repeat(Key.Up, 8)])
+        {
+            Press(key);
+            var focused = FocusedControl!;
+            var top = focused.TranslatePoint(default, _window)!.Value.Y;
+            Assert.True(top >= 0 && top + focused.Bounds.Height <= 480, $"{Focused} is at {top:0}");
+        }
+    }
 }
