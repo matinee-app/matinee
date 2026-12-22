@@ -156,7 +156,7 @@ A single click on the video never pauses.
 
 ## Install
 
-Download from the [releases page](https://github.com/mtfarkas/matinee/releases). Nothing else is needed: everything is
+Download from the [releases page](https://github.com/matinee-app/matinee/releases). Nothing else is needed: everything is
 self-contained and includes mpv.
 
 - **Setup (recommended):** run `Matinee-<version>-win-x64-setup.exe`. It shows the license, then asks whether to
@@ -206,7 +206,7 @@ encrypted for your Windows account (DPAPI). Settings, the image cache and previe
 
 ## Reporting a problem
 
-[Open an issue](https://github.com/mtfarkas/matinee/issues/new/choose). The bug form asks for your Matinee, Windows and
+[Open an issue](https://github.com/matinee-app/matinee/issues/new/choose). The bug form asks for your Matinee, Windows and
 Jellyfin versions and what happened.
 
 Errors are written to `%LOCALAPPDATA%\Matinee\logs\matinee.log` (with one previous file beside it, about 2 MB in all).

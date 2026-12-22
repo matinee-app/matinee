@@ -6,7 +6,7 @@ Thanks for your interest. Matinee is a one-person hobby project, so changes go l
    good they are: it keeps both of us from spending time on something that won't be merged.
 2. Then send a pull request that links the issue, with tests for what it changes.
 
-Bug reports and ideas are welcome any time through the [issue forms](https://github.com/mtfarkas/matinee/issues/new/choose).
+Bug reports and ideas are welcome any time through the [issue forms](https://github.com/matinee-app/matinee/issues/new/choose).
 Security problems go through [SECURITY.md](SECURITY.md).
 
 By contributing you agree your contribution is licensed under the GNU General Public License, version 3 or later, like
@@ -94,7 +94,7 @@ Both files hold numbers only. See [the performance notes](docs/superpowers/notes
 
 libmpv isn't in this repository. Matinee uses [shinchiro](https://github.com/shinchiro/mpv-winbuild-cmake)'s Windows
 build, release `20261111`, mirrored unchanged into this repository's
-[`deps-libmpv-20261111`](https://github.com/mtfarkas/matinee/releases/tag/deps-libmpv-20261111) release next to mpv's
+[`deps-libmpv-20261111`](https://github.com/matinee-app/matinee/releases/tag/deps-libmpv-20261111) release next to mpv's
 source and the build recipe. `fetch-deps` downloads it, checks every file against the SHA-256 in `build/deps.json`, and
 puts `libmpv-2.dll` in `lib/mpv/` and the source archives in `lib/mpv/source/` (git-ignored). It uses `gh` when it's
 installed and signed in, and plain HTTPS otherwise. Files already in place with the right hash are left alone.

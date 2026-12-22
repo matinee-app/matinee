@@ -20,9 +20,9 @@ AppVerName=Matinee {#AppVersion}
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
 AppPublisher=Matinee
-AppPublisherURL=https://github.com/mtfarkas/matinee
-AppSupportURL=https://github.com/mtfarkas/matinee
-AppUpdatesURL=https://github.com/mtfarkas/matinee
+AppPublisherURL=https://github.com/matinee-app/matinee
+AppSupportURL=https://github.com/matinee-app/matinee
+AppUpdatesURL=https://github.com/matinee-app/matinee
 ; {autopf} is %LOCALAPPDATA%\Programs for an only-me install, Program Files for all users.
 DefaultDirName={autopf}\Matinee
 PrivilegesRequired=lowest

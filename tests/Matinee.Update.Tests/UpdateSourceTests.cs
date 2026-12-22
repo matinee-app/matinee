@@ -203,7 +203,7 @@ public sealed class UpdateSourceTests : IDisposable
     {
         using var http = new HttpClient();
 
-        Assert.Equal("https://github.com/mtfarkas/matinee/releases/latest/download/", UpdateSources.Default.AbsoluteUri);
+        Assert.Equal("https://github.com/matinee-app/matinee/releases/latest/download/", UpdateSources.Default.AbsoluteUri);
         Assert.IsType<HttpUpdateSource>(UpdateSources.Resolve(null, http));
         Assert.IsType<HttpUpdateSource>(UpdateSources.Resolve("", http));
     }
@@ -211,9 +211,9 @@ public sealed class UpdateSourceTests : IDisposable
     [Fact]
     public void ReleasePageIsTheTagsGithubPage()
     {
-        Assert.Equal("https://github.com/mtfarkas/matinee/releases/tag/v0.7.0", UpdateSources.ReleasePage("v0.7.0").AbsoluteUri);
+        Assert.Equal("https://github.com/matinee-app/matinee/releases/tag/v0.7.0", UpdateSources.ReleasePage("v0.7.0").AbsoluteUri);
         // The tag comes from the signed manifest, but it is one path segment all the same.
-        Assert.Equal("https://github.com/mtfarkas/matinee/releases/tag/a%2F..%3Fb", UpdateSources.ReleasePage("a/..?b").AbsoluteUri);
+        Assert.Equal("https://github.com/matinee-app/matinee/releases/tag/a%2F..%3Fb", UpdateSources.ReleasePage("a/..?b").AbsoluteUri);
     }
 
     [Fact]

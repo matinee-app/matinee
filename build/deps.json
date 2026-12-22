@@ -1,5 +1,5 @@
 {
-  "repository": "mtfarkas/matinee",
+  "repository": "matinee-app/matinee",
   "platforms": {
     "win-x64": {
       "release": "deps-libmpv-20261111",

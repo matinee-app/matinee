@@ -82,11 +82,11 @@ public sealed class FolderUpdateSource(string folder) : IUpdateSource
 /// <summary>Picks the update source: the default GitHub release, an <c>http(s)</c> base URL, or a local folder.</summary>
 public static class UpdateSources
 {
-    public static readonly Uri Default = new("https://github.com/mtfarkas/matinee/releases/latest/download/");
+    public static readonly Uri Default = new("https://github.com/matinee-app/matinee/releases/latest/download/");
 
     /// <summary>The release's page on GitHub, where the user of a portable copy downloads the new version by hand.</summary>
     public static Uri ReleasePage(string tag) =>
-        new("https://github.com/mtfarkas/matinee/releases/tag/" + Uri.EscapeDataString(tag));
+        new("https://github.com/matinee-app/matinee/releases/tag/" + Uri.EscapeDataString(tag));
 
     public static IUpdateSource Resolve(string? overrideValue, HttpClient http)
     {
