@@ -231,6 +231,9 @@ public sealed partial class SettingsViewModel : PageViewModel
         context.UseGamepad?.Invoke(value);
     }
 
+    /// <summary>The list of what a gamepad's buttons do names them as on the one in use.</summary>
+    public Gamepads.PadNamesInUse PadNames => field ??= context.PadNames ?? new();
+
     /// <summary>The result of the last "Check for updates", or null (an available update shows in the banner instead).</summary>
     [ObservableProperty]
     public partial string? UpdateResult { get; private set; }

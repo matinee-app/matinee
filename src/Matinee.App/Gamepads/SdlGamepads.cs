@@ -15,6 +15,7 @@ public sealed partial class SdlGamepads(Action<string, Exception> log) : IGamepa
     private static readonly Lock Sdl = new(); // one reader at a time: the last one may still be closing
     private ManualResetEventSlim? _stop; // of the reader that runs
 
+    public event Action<uint, PadNames>? Found;
     public event Action<uint, PadButton, bool>? ButtonChanged;
     public event Action<uint, PadAxis, double>? AxisChanged;
     public event Action<uint>? Lost;
@@ -83,8 +84,10 @@ public sealed partial class SdlGamepads(Action<string, Exception> log) : IGamepa
                 switch (e.Type)
                 {
                     case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED:
-                        if (!open.ContainsKey(e.gdevice.which) && SDL_OpenGamepad(e.gdevice.which) is var pad && pad != null)
-                            open[e.gdevice.which] = (nint)pad;
+                        if (open.ContainsKey(e.gdevice.which) || SDL_OpenGamepad(e.gdevice.which) is var pad && pad == null) break;
+                        open[e.gdevice.which] = (nint)pad;
+                        var (found, names) = ((uint)e.gdevice.which, NamesOf(SDL_GetGamepadType(pad)));
+                        Dispatcher.UIThread.Post(() => Found?.Invoke(found, names), DispatcherPriority.Input);
                         break;
                     case SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED:
                         if (open.Remove(e.gdevice.which, out var gone)) SDL_CloseGamepad((SDL_Gamepad*)gone);
@@ -112,6 +115,41 @@ public sealed partial class SdlGamepads(Action<string, Exception> log) : IGamepa
         }
 
         void Lose(SDL_JoystickID id) => Dispatcher.UIThread.Post(() => Lost?.Invoke((uint)id), DispatcherPriority.Input);
+    }
+
+    /// <summary>SDL knows what is printed on the four buttons that differ most, and only on those.</summary>
+    internal static PadNames NamesOf(SDL_GamepadType type)
+    {
+        var others = type switch
+        {
+            SDL_GamepadType.SDL_GAMEPAD_TYPE_PS3 => PadNames.PlayStation3,
+            SDL_GamepadType.SDL_GAMEPAD_TYPE_PS4 => PadNames.PlayStation4,
+            SDL_GamepadType.SDL_GAMEPAD_TYPE_PS5 => PadNames.PlayStation5,
+            SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO or SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT
+                or SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT
+                or SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR => PadNames.Switch,
+            _ => PadNames.Xbox,
+        };
+        return others with
+        {
+            A = Printed(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH) ?? others.A,
+            B = Printed(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST) ?? others.B,
+            X = Printed(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST) ?? others.X,
+            Y = Printed(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH) ?? others.Y,
+        };
+
+        string? Printed(SDL_GamepadButton button) => SDL_GetGamepadButtonLabelForType(type, button) switch
+        {
+            SDL_GamepadButtonLabel.SDL_GAMEPAD_BUTTON_LABEL_A => "A",
+            SDL_GamepadButtonLabel.SDL_GAMEPAD_BUTTON_LABEL_B => "B",
+            SDL_GamepadButtonLabel.SDL_GAMEPAD_BUTTON_LABEL_X => "X",
+            SDL_GamepadButtonLabel.SDL_GAMEPAD_BUTTON_LABEL_Y => "Y",
+            SDL_GamepadButtonLabel.SDL_GAMEPAD_BUTTON_LABEL_CROSS => PadNames.Cross,
+            SDL_GamepadButtonLabel.SDL_GAMEPAD_BUTTON_LABEL_CIRCLE => PadNames.Circle,
+            SDL_GamepadButtonLabel.SDL_GAMEPAD_BUTTON_LABEL_SQUARE => PadNames.Square,
+            SDL_GamepadButtonLabel.SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE => PadNames.Triangle,
+            _ => null,
+        };
     }
 
     private static PadButton? ButtonOf(SDL_GamepadButton button) => button switch

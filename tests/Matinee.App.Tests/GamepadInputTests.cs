@@ -1,14 +1,17 @@
 using Matinee.App.Gamepads;
 using Microsoft.Extensions.Time.Testing;
+using SDL;
 
 namespace Matinee.App.Tests;
 
 public sealed class FakeGamepads : IGamepadSource
 {
+    public event Action<uint, PadNames>? Found;
     public event Action<uint, PadButton, bool>? ButtonChanged;
     public event Action<uint, PadAxis, double>? AxisChanged;
     public event Action<uint>? Lost;
 
+    public void Find(PadNames names, uint pad = 1) => Found?.Invoke(pad, names);
     public void Down(PadButton button, uint pad = 1) => ButtonChanged?.Invoke(pad, button, true);
     public void Up(PadButton button, uint pad = 1) => ButtonChanged?.Invoke(pad, button, false);
     public void Axis(PadAxis axis, double value, uint pad = 1) => AxisChanged?.Invoke(pad, axis, value);
@@ -23,11 +26,12 @@ public sealed class GamepadInputTests
     private readonly FakeGamepads _pads = new();
     private readonly Queue<Action> _ui = new();
     private readonly List<string> _log = [];
+    private readonly PadNamesInUse _names = new();
     private readonly GamepadInput _input;
 
     public GamepadInputTests()
     {
-        _input = new GamepadInput(_time, _ui.Enqueue) { IsListening = true };
+        _input = new GamepadInput(_time, _ui.Enqueue, _names) { IsListening = true };
         _input.Attach(_pads);
         _input.Pressed += (button, isRepeat) => _log.Add(isRepeat ? $"{button} again" : $"{button}");
         _input.Released += button => _log.Add($"{button} up");
@@ -181,6 +185,46 @@ public sealed class GamepadInputTests
         Expect("Down again");
         _pads.Up(PadButton.Down, pad: 2);
         Expect("Down up");
+    }
+
+    [Fact]
+    public void ButtonsAreNamedAsOnTheControllerUsedLast()
+    {
+        Assert.Equal(PadNames.Xbox, _names.Current);
+        _pads.Find(PadNames.Switch, pad: 1);
+        _pads.Find(PadNames.PlayStation5, pad: 2);
+        Assert.Equal(PadNames.Switch, _names.Current); // the first, while none is used
+
+        _pads.Axis(PadAxis.LeftX, 0.2, pad: 2); // a stick that doesn't quite rest
+        Assert.Equal(PadNames.Switch, _names.Current);
+        _pads.Down(PadButton.A, pad: 1);
+        _pads.Down(PadButton.A, pad: 2); // held on both
+        Assert.Equal(PadNames.PlayStation5, _names.Current);
+
+        _input.IsListening = false; // pressed for a game
+        _pads.Down(PadButton.B, pad: 1);
+        Assert.Equal(PadNames.PlayStation5, _names.Current);
+
+        _pads.Lose(2);
+        Assert.Equal(PadNames.PlayStation5, _names.Current);
+        _pads.Find(PadNames.Xbox, pad: 3);
+        Assert.Equal(PadNames.Xbox, _names.Current);
+    }
+
+    /// <summary>SDL's own answer for the four, and ours for the rest.</summary>
+    [Theory]
+    [InlineData(SDL_GamepadType.SDL_GAMEPAD_TYPE_UNKNOWN, "A B X Y LB RB LT RT ≡")]
+    [InlineData(SDL_GamepadType.SDL_GAMEPAD_TYPE_N64, "A B X Y LB RB LT RT ≡")] // it has no X and Y
+    [InlineData(SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO, "B A Y X L R ZL ZR +")]
+    [InlineData(SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR, "B A Y X L R ZL ZR +")]
+    [InlineData(SDL_GamepadType.SDL_GAMEPAD_TYPE_PS3, "Cross Circle Square Triangle L1 R1 L2 R2 Start")]
+    [InlineData(SDL_GamepadType.SDL_GAMEPAD_TYPE_PS4, "Cross Circle Square Triangle L1 R1 L2 R2 Options")]
+    [InlineData(SDL_GamepadType.SDL_GAMEPAD_TYPE_PS5, "Cross Circle Square Triangle L1 R1 L2 R2 ≡")]
+    public void EachKindOfControllerHasItsNames(SDL_GamepadType type, string expected)
+    {
+        var names = SdlGamepads.NamesOf(type);
+        PadButton[] buttons = [PadButton.A, PadButton.B, PadButton.X, PadButton.Y, PadButton.LB, PadButton.RB, PadButton.LT, PadButton.RT, PadButton.Menu];
+        Assert.Equal(expected, string.Join(' ', buttons.Select(names.Of)));
     }
 
     [Fact]

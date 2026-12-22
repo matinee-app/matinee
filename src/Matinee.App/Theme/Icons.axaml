@@ -51,4 +51,9 @@
   <StreamGeometry x:Key="IconPlus">M12,5 V19 M5,12 H19</StreamGeometry>
   <StreamGeometry x:Key="IconDelete">M4.5,7 H19.5 M9.5,7 V4.5 H14.5 V7 M6.5,7 L7.5,19.5 H16.5 L17.5,7 M10,10.5 V16 M14,10.5 V16</StreamGeometry>
   <StreamGeometry x:Key="IconEdit">M4.5,19.5 L5.5,15 L15.5,5 L19,8.5 L9,18.5 Z M13.5,7 L17,10.5</StreamGeometry>
+  <!-- What is printed on PlayStation's buttons. -->
+  <StreamGeometry x:Key="IconPadCross">M5,5 L19,19 M19,5 L5,19</StreamGeometry>
+  <StreamGeometry x:Key="IconPadCircle">M12,3.5 A8.5,8.5 0 1 1 12,20.5 A8.5,8.5 0 1 1 12,3.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconPadSquare">M4.5,4.5 H19.5 V19.5 H4.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconPadTriangle">M12,3.5 L21,19 H3 Z</StreamGeometry>
 </ResourceDictionary>

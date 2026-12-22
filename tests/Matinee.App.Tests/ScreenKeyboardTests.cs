@@ -285,6 +285,21 @@ public sealed class ScreenKeyboardTests : IDisposable
         Assert.Equal((false, "QueryBox"), (IsOpen, Box.Name));
     }
 
+    /// <summary>Another controller is picked up while it is open.</summary>
+    [AvaloniaFact]
+    public void ItsHintsNameTheButtonsOfTheControllerInUse()
+    {
+        _ = Ask("");
+        var pads = new FakeGamepads();
+        _window.UseGamepads(pads);
+        Press(PadButton.A);
+        List<string?> Hints() => [.. Keyboard!.GetVisualDescendants().OfType<PadButtonName>().Select(n => n.Text)];
+        Assert.Equal(["A", "X", "Y", "LB", "RB", "LT", "RT", "≡", "B"], Hints());
+        pads.Find(PadNames.Switch);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["B", "Y", "X", "L", "R", "ZL", "ZR", "+", "A"], Hints());
+    }
+
     /// <summary>From the controller on: what was held for the page isn't held for the keyboard, nor the other way round.</summary>
     [AvaloniaFact]
     public void HeldButtonsRepeatWhereThatHelps()

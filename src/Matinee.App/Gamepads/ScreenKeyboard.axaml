@@ -18,7 +18,7 @@
     </Style>
     <Style Selector="Button.hint">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="Padding" Value="5,4" />
     </Style>
   </UserControl.Styles>
   <!-- Over everything: a click beside the keyboard closes it, and does only that. -->

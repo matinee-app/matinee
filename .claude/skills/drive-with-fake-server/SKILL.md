@@ -41,7 +41,8 @@ That opens the page of Next Up's episode from Home, plays it, pauses it and ente
 the last picture, at its full size.
 
 - `pad:a`, `pad:x+down` and `padhold:left,2` press a made-up controller, through SDL as a real one. Debug builds only. The
-  controllers connected to the PC aren't read meanwhile.
+  controllers connected to the PC aren't read meanwhile. It counts as an unknown brand; with `MATINEE_MADE_UP_PAD=054c:0ce6` set
+  for `start` it is a PlayStation 5 one, with `057e:2009` a Switch Pro one.
 - The player's controls hide while it plays, and `move:` doesn't bring them back: `key:space` (pause) keeps them up, and
   `key:tab` shows them. Pause before you click them.
 - `key:esc` leaves the controls, then the player, then the page. A click on a Next Up card plays at once; Enter on it, or a click

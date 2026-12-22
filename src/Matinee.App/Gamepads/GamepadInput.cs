@@ -3,7 +3,8 @@ namespace Matinee.App.Gamepads;
 /// <summary>Turns what the controllers report into presses, repeats and releases. All of it on the UI thread; several
 /// controllers act as one.</summary>
 /// <param name="post">Runs work on the UI thread, for the repeats.</param>
-public sealed class GamepadInput(TimeProvider time, Action<Action> post)
+/// <param name="names">Kept at those of the controller used last.</param>
+public sealed class GamepadInput(TimeProvider time, Action<Action> post, PadNamesInUse names)
 {
     private static readonly TimeSpan RepeatDelay = TimeSpan.FromMilliseconds(400), RepeatInterval = TimeSpan.FromMilliseconds(100);
 
@@ -20,6 +21,8 @@ public sealed class GamepadInput(TimeProvider time, Action<Action> post)
     private readonly HashSet<Holder> _held = [];
     private readonly HashSet<Holder> _ignored = []; // down, but doing nothing until pressed again
     private readonly Dictionary<uint, (double X, double Y)> _sticks = [];
+    private readonly Dictionary<uint, PadNames> _names = [];
+    private uint? _usedLast; // or, until one is used, the first one there
     private (PadButton Button, ITimer Timer)? _repeat;
 
     /// <summary>A button, and whether it is only still held.</summary>
@@ -49,6 +52,11 @@ public sealed class GamepadInput(TimeProvider time, Action<Action> post)
 
     public void Attach(IGamepadSource source)
     {
+        source.Found += (pad, printed) =>
+        {
+            _names[pad] = printed;
+            if (_usedLast is null) UseNamesOf(pad);
+        };
         source.ButtonChanged += (pad, button, isDown) => Set(new Holder(pad, false, button), isDown);
         source.AxisChanged += OnAxis;
         source.Lost += OnLost;
@@ -62,8 +70,16 @@ public sealed class GamepadInput(TimeProvider time, Action<Action> post)
         foreach (var holder in held) Remove(holder);
     }
 
+    private void UseNamesOf(uint pad)
+    {
+        _usedLast = pad;
+        if (_names.TryGetValue(pad, out var printed)) names.Current = printed;
+    }
+
     private void OnLost(uint pad)
     {
+        _names.Remove(pad);
+        if (_usedLast == pad) _usedLast = null; // its names stay until another one is used or found
         _sticks.Remove(pad);
         _ignored.RemoveWhere(h => h.Pad == pad);
         foreach (var holder in _held.Where(h => h.Pad == pad).ToList()) Remove(holder);
@@ -131,6 +147,7 @@ public sealed class GamepadInput(TimeProvider time, Action<Action> post)
             _ignored.Add(holder);
             return;
         }
+        UseNamesOf(holder.Pad);
         var isHeldAlready = _held.Any(h => h.Button == holder.Button);
         if (!_held.Add(holder) || isHeldAlready) return;
         StopRepeat();

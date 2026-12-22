@@ -23,6 +23,7 @@ namespace Matinee.App;
 public partial class MainWindow
 {
     private GamepadInput? _gamepad;
+    private PadNamesInUse _padNames = new();
     private readonly Dictionary<PadButton, (Key Key, KeyModifiers Modifiers)> _padKeys = []; // down now
     private IKeepAwake? _keepAwake;
     private bool _xIsHeld;
@@ -34,10 +35,11 @@ public partial class MainWindow
 
     private bool TypesOnScreen => _screenKeyboard is { IsOpen: true };
 
-    public void UseGamepads(IGamepadSource source, IKeepAwake? keepAwake = null, TimeProvider? time = null)
+    public void UseGamepads(IGamepadSource source, IKeepAwake? keepAwake = null, TimeProvider? time = null, PadNamesInUse? names = null)
     {
+        _padNames = names ?? _padNames;
         _keepAwake = keepAwake;
-        _gamepad = new GamepadInput(time ?? TimeProvider.System, work => Dispatcher.UIThread.Post(work, DispatcherPriority.Input))
+        _gamepad = new GamepadInput(time ?? TimeProvider.System, work => Dispatcher.UIThread.Post(work, DispatcherPriority.Input), _padNames)
         {
             Repeats = button => TypesOnScreen ? ScreenKeyboard.Repeats(button) : GamepadInput.RepeatsOnAPage(button),
         };
@@ -121,7 +123,7 @@ public partial class MainWindow
     {
         if (_screenKeyboard is null)
         {
-            _screenKeyboard = new ScreenKeyboard();
+            _screenKeyboard = new ScreenKeyboard(_padNames);
             Grid.SetRowSpan(_screenKeyboard, 2);
             Layers.Children.Add(_screenKeyboard);
             // What is held as it opens or closes was pressed for the other: B held to close it mustn't leave the page too.

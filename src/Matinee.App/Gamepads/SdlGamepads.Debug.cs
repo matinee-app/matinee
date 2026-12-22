@@ -36,6 +36,9 @@ public sealed partial class SdlGamepads
             description.version = (uint)sizeof(SDL_VirtualJoystickDesc);
             description.type = (ushort)SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD;
             (description.naxes, description.nbuttons) = (6, 15);
+            // Another brand's, by its USB numbers: 054c:0ce6 is a PlayStation 5 controller, 057e:2009 a Switch Pro one.
+            if (Environment.GetEnvironmentVariable("MATINEE_MADE_UP_PAD")?.Split(':') is [var vendor, var product])
+                (description.vendor_id, description.product_id) = (Convert.ToUInt16(vendor, 16), Convert.ToUInt16(product, 16));
             _madeUpPad = SDL_AttachVirtualJoystick(&description);
             return;
         }

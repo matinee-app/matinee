@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Data;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -18,11 +21,15 @@ public partial class ScreenKeyboard : UserControl
 
     private readonly List<Button> _keyButtons = [];
     private readonly TextBlock _capitals = HintText(), _nextSet = HintText();
+    private readonly PadNamesInUse _names;
     private ScreenKeyboardModel _keys = new();
     private TextBox? _box;
 
-    public ScreenKeyboard()
+    public ScreenKeyboard() : this(new()) { } // for the XAML loader
+
+    public ScreenKeyboard(PadNamesInUse names)
     {
+        _names = names;
         InitializeComponent();
         IsVisible = false;
         for (var i = 0; i < 4 * RowLength; i++)
@@ -38,15 +45,15 @@ public partial class ScreenKeyboard : UserControl
             _keyButtons.Add(key);
             KeyGrid.Children.Add(key);
         }
-        AddHint("A", PadButton.A, HintText("Type"));
-        AddHint("X", PadButton.X, HintText("Delete"));
-        AddHint("Y", PadButton.Y, HintText("Space"));
-        AddHint("LB", PadButton.LB, HintText("Left"));
-        AddHint("RB", PadButton.RB, HintText("Right"));
-        AddHint("LT", PadButton.LT, _capitals);
-        AddHint("RT", PadButton.RT, _nextSet);
-        AddHint("≡", PadButton.Menu, HintText("Done"));
-        AddHint("B", PadButton.B, HintText("Close"));
+        AddHint(PadButton.A, HintText("Type"));
+        AddHint(PadButton.X, HintText("Delete"));
+        AddHint(PadButton.Y, HintText("Space"));
+        AddHint(PadButton.LB, HintText("Left"));
+        AddHint(PadButton.RB, HintText("Right"));
+        AddHint(PadButton.LT, _capitals);
+        AddHint(PadButton.RT, _nextSet);
+        AddHint(PadButton.Menu, HintText("Done"));
+        AddHint(PadButton.B, HintText("Close"));
 
         Panel.PointerPressed += (_, e) => e.Handled = true;
         Beside.PointerPressed += (_, e) =>
@@ -223,10 +230,17 @@ public partial class ScreenKeyboard : UserControl
         if (at < from || at > from + width - 4) TextScroll.Offset = new Vector(Math.Max(0, at - width / 2), 0);
     }
 
-    private static TextBlock HintText(string text = "") => new() { Text = text, Classes = { "caption" } };
+    private static TextBlock HintText(string text = "") => new() { Text = text, Classes = { "caption" }, VerticalAlignment = VerticalAlignment.Center };
 
-    private void AddHint(string glyph, PadButton button, TextBlock text)
+    private void AddHint(PadButton button, TextBlock text)
     {
+        var name = new PadButtonName { VerticalAlignment = VerticalAlignment.Center };
+        name.Bind(PadButtonName.TextProperty, new Binding(nameof(PadNamesInUse.Current))
+        {
+            Source = _names, Converter = new FuncValueConverter<PadNames, string>(names => names?.Of(button) ?? ""),
+        });
+        TextElement.SetFontSize(name, 12);
+        TextElement.SetFontWeight(name, FontWeight.SemiBold);
         var hint = new Button
         {
             Classes = { "hint" },
@@ -235,7 +249,7 @@ public partial class ScreenKeyboard : UserControl
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 5,
-                Children = { new TextBlock { Text = glyph, FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, text },
+                Children = { name, text },
             },
         };
         hint.Bind(AutomationProperties.NameProperty, text.GetObservable(TextBlock.TextProperty));
