@@ -71,6 +71,29 @@ public sealed class ShellViewTests : IDisposable
         Assert.True(shell.RailState.ShowsNames);
     }
 
+    /// <summary>With Home and Search fixed, the shortest window had no room left for a library.</summary>
+    [AvaloniaFact]
+    public async Task InAShortWindowHomeAndSearchScrollWithTheLibraries()
+    {
+        var (shell, view) = await ShowAsync(1280);
+        var scroller = view.FindControl<ScrollViewer>("RailScroller")!;
+        var home = Home();
+        Assert.False(scroller.IsVisualAncestorOf(home));
+        var place = home.TranslatePoint(default, view);
+
+        _window!.Height = 480;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(scroller.IsVisualAncestorOf(Home()));
+        Assert.Equal(place, Home().TranslatePoint(default, view));
+
+        _window.Height = 800;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(scroller.IsVisualAncestorOf(Home()));
+        Assert.Equal(place, Home().TranslatePoint(default, view));
+
+        Button Home() => view.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext == shell.Home && b.Classes.Contains("rail"));
+    }
+
     [AvaloniaFact]
     public async Task AnOpenRailShowsATooltipOnlyForANameThatIsCutOff()
     {

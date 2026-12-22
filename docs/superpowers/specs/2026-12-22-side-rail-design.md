@@ -43,7 +43,8 @@ From top to bottom:
 5. divider, then profile and server
 6. divider, then Refresh and Settings
 
-Parts 3 and 4 scroll together; the rest is always visible. An edge of the scrolling part fades when there is more in that
+Parts 3 and 4 scroll together; the rest is always visible. In a window lower than about 640 px, Home and Search scroll
+with them, so that libraries keep some room (added after the review, at the owner's request). An edge of the scrolling part fades when there is more in that
 direction. A group with nothing to show has no divider.
 
 ### Slim and open

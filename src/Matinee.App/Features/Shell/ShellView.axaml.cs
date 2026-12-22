@@ -14,6 +14,10 @@ public partial class ShellView : UserControl
     /// <summary>How far the list of libraries fades out at an edge with more behind it.</summary>
     private const double FadeHeight = 24;
 
+    /// <summary>In a shell lower than this, a fixed Home and Search would leave room for fewer than about three
+    /// libraries.</summary>
+    private const double MinFixedTopHeight = 640;
+
     public ShellView()
     {
         InitializeComponent();
@@ -24,6 +28,23 @@ public partial class ShellView : UserControl
     {
         base.OnSizeChanged(e);
         if (DataContext is ShellViewModel shell) shell.RailState.IsWide = e.NewSize.Width >= RailState.MinOpenWidth;
+        ScrollRailTop(e.NewSize.Height < MinFixedTopHeight);
+    }
+
+    /// <summary>Home and Search scroll with the libraries, or stay fixed above them.</summary>
+    private void ScrollRailTop(bool scroll)
+    {
+        if (scroll == (RailTop.Parent == RailList)) return;
+        if (scroll)
+        {
+            Rail.Children.Remove(RailTop);
+            RailList.Children.Insert(0, RailTop);
+        }
+        else
+        {
+            RailList.Children.Remove(RailTop);
+            Rail.Children.Insert(Rail.Children.IndexOf(RailScroller), RailTop); // the scroller fills what is left, so it stays last
+        }
     }
 
     /// <summary>Fades the top or bottom of the libraries while there are more that way.</summary>

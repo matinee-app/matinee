@@ -154,12 +154,15 @@
             <TextBlock Grid.Column="1" Classes="railName" Text="Matinee" />
           </Grid>
         </Button>
-        <ContentControl DockPanel.Dock="Top" Content="{Binding Home}" Margin="0,0,0,4" />
-        <ContentControl DockPanel.Dock="Top" Content="{Binding Search}" />
-        <Border DockPanel.Dock="Top" Classes="railDivider" IsVisible="{Binding Libraries.Count}" />
+        <!-- Fixed above the libraries; in a short window the view moves it to the top of the scrolling list. -->
+        <StackPanel x:Name="RailTop" DockPanel.Dock="Top">
+          <ContentControl Content="{Binding Home}" Margin="0,0,0,4" />
+          <ContentControl Content="{Binding Search}" />
+          <Border Classes="railDivider" IsVisible="{Binding Libraries.Count}" />
+        </StackPanel>
         <!-- The libraries fill the rest; with many of them, or on a short window, they scroll. -->
         <ScrollViewer x:Name="RailScroller" VerticalScrollBarVisibility="Hidden">
-          <StackPanel>
+          <StackPanel x:Name="RailList">
             <ItemsControl ItemsSource="{Binding Libraries}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
