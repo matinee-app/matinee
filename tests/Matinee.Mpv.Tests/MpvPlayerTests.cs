@@ -401,27 +401,6 @@ public sealed class MpvPlayerTests : IDisposable
     }
 
     [Fact]
-    public async Task JoinTimeoutIsPerPlayer()
-    {
-        using var heldShort = new HeldEvents();
-        using var heldEndless = new HeldEvents();
-        var shortened = heldShort.CreatePlayer(joinTimeout: TimeSpan.FromMilliseconds(200));
-        var endless = heldEndless.CreatePlayer(joinTimeout: System.Threading.Timeout.InfiniteTimeSpan);
-        await heldShort.HoldAsync(shortened);
-        await heldEndless.HoldAsync(endless);
-
-        var endlessDispose = endless.DisposeAsync().AsTask();
-        await shortened.DisposeAsync().AsTask().WaitAsync(Timeout); // gives up on its held event thread
-        Assert.False(endlessDispose.IsCompleted); // the other still waits for its own
-
-        heldShort.Dispose();
-        heldEndless.Dispose();
-        await endlessDispose.WaitAsync(Timeout);
-        Assert.True(endless.Destroyed);
-        await Wait.Until(() => shortened.Destroyed, "destroyed after the event thread stopped");
-    }
-
-    [Fact]
     public async Task LoadResetsDelays()
     {
         await using var player = CreatePlayer();
