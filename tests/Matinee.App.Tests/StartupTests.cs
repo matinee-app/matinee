@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Matinee.App.Navigation;
@@ -48,6 +49,29 @@ public sealed class StartupTests : IDisposable
 
     private static Dictionary<string, string> Snapshot(string folder) =>
         Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(f => f, File.ReadAllText);
+
+    /// <summary>Saved at once, not when closing: a TV's PC may just be switched off.</summary>
+    [AvaloniaFact]
+    public void FullscreenComesBackAfterARestartWithTheWindowItLeavesTo()
+    {
+        var first = Create(new InMemorySecretStore(), new StubHttpHandler());
+        first.UiState.SaveWindow(new Core.Settings.WindowPlacement(100, 100, 900, 600, Maximized: true));
+        first.Root.ToggleFullscreenCommand.Execute(null);
+
+        var second = Create(new InMemorySecretStore(), new StubHttpHandler());
+        var window = new MainWindow { UiState = second.UiState, DataContext = second.Root };
+        window.Show();
+        Assert.Equal(WindowState.FullScreen, window.WindowState);
+        window.Close();
+        Assert.Equal(new Core.Settings.UiState(new(100, 100, 900, 600, Maximized: true), IsFullscreen: true), second.UiState.Load());
+
+        window = new MainWindow { UiState = second.UiState, DataContext = second.Root };
+        window.Show();
+        second.Root.ToggleFullscreenCommand.Execute(null);
+        Assert.Equal(WindowState.Maximized, window.WindowState);
+        window.Close();
+        Assert.False(second.UiState.Load().IsFullscreen);
+    }
 
     [Fact]
     public async Task SignedInStartFromNewLayoutShowsShell()

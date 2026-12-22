@@ -63,8 +63,8 @@ public partial class MainWindow : Window
     private UiStateStore? _uiState;
     private PixelRect? _normalBounds; // the last bounds in the normal state, in screen pixels
 
-    /// <summary>Where the window's placement is kept. Setting it (before the window is shown) restores the saved
-    /// placement, moved onto a connected screen when its monitor is gone.</summary>
+    /// <summary>Where the window's placement is kept. Setting it (before the window is shown, and before the data context,
+    /// which may make it fullscreen) restores the saved placement, moved onto a connected screen when its monitor is gone.</summary>
     public UiStateStore? UiState
     {
         get => _uiState;
@@ -102,17 +102,18 @@ public partial class MainWindow : Window
 
     private void TrackNormalBounds()
     {
-        if (WindowState != WindowState.Normal || !IsVisible) return;
+        if (WindowState != WindowState.Normal || !IsVisible || _root?.IsFullscreen == true) return;
         _normalBounds = new PixelRect(Position, PixelSize.FromSize(ClientSize, DesktopScaling));
     }
 
-    /// <summary>Maximized or fullscreen: the normal bounds plus whether it was maximized (fullscreen itself isn't
-    /// restored; the state from before it is).</summary>
+    /// <summary>Maximized or fullscreen: the normal bounds plus whether it was maximized (fullscreen itself is saved when it
+    /// is switched).</summary>
     private void SavePlacement()
     {
         TrackNormalBounds();
         if (_uiState is null || _normalBounds is not { } b) return;
-        var maximized = WindowPlacementRules.SavedAsMaximized(WindowState, _stateBeforeFullscreen, _lastShownState);
+        var state = _root is { IsFullscreen: true } ? WindowState.FullScreen : WindowState;
+        var maximized = WindowPlacementRules.SavedAsMaximized(state, _stateBeforeFullscreen, _lastShownState);
         _uiState.SaveWindow(new WindowPlacement(b.X, b.Y, b.Width, b.Height, maximized));
     }
 
@@ -134,6 +135,21 @@ public partial class MainWindow : Window
         }
         // The system draws the title bar: the window title is the caption ("Matinee", or what's playing).
         if (_root is not null) Title = _root.TitleText;
+        if (_root is { IsFullscreen: true }) FollowFullscreen();
+    }
+
+    private void FollowFullscreen()
+    {
+        if (_root is { IsFullscreen: true })
+        {
+            _stateBeforeFullscreen = _lastShownState;
+            WindowState = WindowState.FullScreen;
+            return;
+        }
+        // Maximized, then fullscreen, then minimized and back, it fills the screen but says it is maximized (Avalonia 12.2.2).
+        // Maximizing it would then do nothing.
+        WindowState = WindowState.FullScreen;
+        WindowState = _stateBeforeFullscreen;
     }
 
     // A menu is a window of its own, or laid over this one, and this one isn't told of the keys used there: the release of
@@ -235,6 +251,10 @@ public partial class MainWindow : Window
             {
                 e.Handled = true;
             }
+            else if (RunShortcut(e, beatsTextEditing: true))
+            {
+                e.Handled = true;
+            }
             return;
         }
         if (Root?.Player is { } player)
@@ -266,13 +286,19 @@ public partial class MainWindow : Window
         if (e is PadKeyEventArgs || Root is not { Shortcuts: { IsRecording: false } shortcuts } root) return false;
         var chord = KeyChord.From(e.Key, e.KeyModifiers, e.PhysicalKey);
         if (chord.BeatsTextEditing != beatsTextEditing || shortcuts.Set.Find(ShortcutGroup.App, chord)?.App is not { } command) return false;
+        if (command == AppCommand.ToggleFullscreen)
+        {
+            if (!_isRepeat) root.ToggleFullscreenCommand.Execute(null);
+            return true;
+        }
+        if (root.Dialog is not null) return false; // it has the keyboard
         return command == AppCommand.Back ? root.TryGoBack() : root.Current is ShellViewModel shell && shell.Run(command);
     }
 
     private void OnKeyDownBubble(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || Root is not { Player: null, Dialog: null } root) return;
-        if (RunShortcut(e, beatsTextEditing: false) || (e.Key == Key.Escape && !root.Shortcuts.IsRecording && Escape(root))) e.Handled = true;
+        if (e.Handled || Root is not { } root || root is { Player: not null, Dialog: null }) return;
+        if (RunShortcut(e, beatsTextEditing: false) || (root.Dialog is null && e.Key == Key.Escape && !root.Shortcuts.IsRecording && Escape(root))) e.Handled = true;
     }
 
     /// <summary>Back; where there is nothing to go back to, between the page and the rail. Held, it goes on going back if that
@@ -291,8 +317,7 @@ public partial class MainWindow : Window
         if (Root?.Dialog is null && e.GetCurrentPoint(this).Properties.IsXButton1Pressed && Root?.TryGoBack() == true) e.Handled = true;
     }
 
-    /// <summary>Pinned playback keeps the window on top. Fullscreen playback: remember the window state to restore when
-    /// leaving it (or the player).</summary>
+    /// <summary>Pinned playback keeps the window on top.</summary>
     private void OnRootPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_root is null) return;
@@ -318,16 +343,7 @@ public partial class MainWindow : Window
             SuspendPageFocus();
             return;
         }
-        if (e.PropertyName != nameof(RootViewModel.IsFullscreenPlayback)) return;
-        if (_root.IsFullscreenPlayback)
-        {
-            if (WindowState != WindowState.FullScreen) _stateBeforeFullscreen = WindowState;
-            WindowState = WindowState.FullScreen;
-        }
-        else if (WindowState == WindowState.FullScreen)
-        {
-            WindowState = _stateBeforeFullscreen;
-        }
+        if (e.PropertyName == nameof(RootViewModel.IsFullscreen)) FollowFullscreen();
     }
 
     private Features.Player.PlayerInput? _playerInput; // of the player that is open

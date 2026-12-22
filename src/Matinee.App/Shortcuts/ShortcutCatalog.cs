@@ -4,7 +4,7 @@ using Matinee.App.Features.Player;
 namespace Matinee.App.Shortcuts;
 
 /// <summary>What the shortcuts outside the player do.</summary>
-public enum AppCommand { Search, FocusSearchBox, Refresh, Back }
+public enum AppCommand { Search, FocusSearchBox, Refresh, Back, ToggleFullscreen }
 
 /// <summary>Where a shortcut works. The player gets every key while a video is open, so the same key can be in both.</summary>
 public enum ShortcutGroup { Player, App }
@@ -106,7 +106,7 @@ public static class ShortcutCatalog
         Add(PlayerCommand.ToggleFullscreen, "Fullscreen", Key(PhysicalKey.F), Key(PhysicalKey.F11));
         Add(PlayerCommand.ToggleInfo, "Show / hide playback info", Key(PhysicalKey.I));
         Add(PlayerCommand.ShowKeyHelp, "Show these keys", Shift(PhysicalKey.Slash));
-        AddFixed(PlayerCommand.Escape, "Close a menu, leave fullscreen, or close the player", [Key(PhysicalKey.Escape)]);
+        AddFixed(PlayerCommand.Escape, "Close a menu, or close the player", [Key(PhysicalKey.Escape)]);
         Add(PlayerCommand.Back, "Close the player", Alt(PhysicalKey.ArrowLeft));
 
         section = ShortcutSection.Jump;
@@ -118,6 +118,7 @@ public static class ShortcutCatalog
         AddApp(AppCommand.FocusSearchBox, "Go to the search box", Ctrl(PhysicalKey.L));
         AddApp(AppCommand.Refresh, "Refresh", Key(PhysicalKey.F5));
         AddApp(AppCommand.Back, "Back", Alt(PhysicalKey.ArrowLeft));
+        AddApp(AppCommand.ToggleFullscreen, "Fullscreen", Key(PhysicalKey.F11));
         return list;
     }
 }

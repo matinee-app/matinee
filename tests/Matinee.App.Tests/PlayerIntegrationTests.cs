@@ -352,19 +352,25 @@ public sealed class PlayerIntegrationTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task FullscreenPlaybackRestoresWindowState()
+    public async Task FullscreenIsTheSameInTheLibraryAndInAVideo()
     {
         await _f.OpenDetailsAsync();
         var window = Window();
-        var player = await _f.PlayAsync();
 
-        player.IsFullscreen = true;
+        _f.Root.ToggleFullscreenCommand.Execute(null);
+        Assert.Equal(WindowState.FullScreen, window.WindowState);
+        var player = await _f.PlayAsync();
+        Assert.True(player.IsFullscreen);
+        await player.CloseAsync();
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(WindowState.FullScreen, window.WindowState);
 
+        player = await _f.PlayAsync();
+        player.ToggleFullscreenCommand.Execute(null);
+        Assert.Equal(WindowState.Normal, window.WindowState);
         await player.CloseAsync();
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(WindowState.Normal, window.WindowState);
+        Assert.Equal((WindowState.Normal, false), (window.WindowState, _f.Root.IsFullscreen));
     }
 }
 

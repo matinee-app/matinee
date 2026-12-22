@@ -142,7 +142,11 @@
                 <Button Classes="menuItem" HorizontalContentAlignment="Left" Command="{Binding ManageCommand}">
                   <TextBlock Text="Manage profiles…" />
                 </Button>
-                <!-- A gamepad has no other way out. -->
+                <!-- A gamepad has no other way to these two outside a video. -->
+                <Button x:Name="FullscreenButton" Classes="menuItem" HorizontalContentAlignment="Left"
+                        Command="{Binding $parent[Window].((nav:RootViewModel)DataContext).ToggleFullscreenCommand}">
+                  <TextBlock Text="{Binding $parent[Window].((nav:RootViewModel)DataContext).FullscreenLabel}" />
+                </Button>
                 <Button x:Name="CloseAppButton" Classes="menuItem" HorizontalContentAlignment="Left" Click="OnCloseAppClick">
                   <TextBlock Text="Close Matinee" />
                 </Button>

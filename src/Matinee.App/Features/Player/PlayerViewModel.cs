@@ -104,6 +104,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial string NextButtonTip { get; private set; } = "Next episode";
 
     [ObservableProperty] public partial bool ControlsVisible { get; private set; } = true;
+    /// <summary>The whole app's, which follows it: see <see cref="Navigation.RootViewModel.IsFullscreen"/>.</summary>
     [ObservableProperty] public partial bool IsFullscreen { get; set; }
     /// <summary>Keep the window above other windows while this player is open (not remembered).</summary>
     [ObservableProperty] public partial bool IsPinned { get; set; }
@@ -307,15 +308,15 @@ public sealed partial class PlayerViewModel : ObservableObject
         ShowSeekNotice();
     }
 
-    /// <summary>Esc: close an open menu, else the key help, else the playback info, else leave fullscreen, else close the player.
-    /// With the connection lost it closes the player from fullscreen too: the way out takes one press.</summary>
+    /// <summary>Esc: close an open menu, else the key help, else the playback info, else close the player.
+    /// With the connection lost it closes the player from the playback info too: the way out takes one press. It never leaves
+    /// fullscreen, which is the whole app's: on a TV, a gamepad's B would put Matinee in a window.</summary>
     private void Escape()
     {
         if (IsMenuOpen) IsMenuOpen = false;
         else if (IsKeyHelpOpen) IsKeyHelpOpen = false;
         else if (IsConnectionLost) PendingClose = CloseAsync();
         else if (Info.IsOpen) Info.IsOpen = false;
-        else if (IsFullscreen) IsFullscreen = false;
         else PendingClose = CloseAsync();
     }
 

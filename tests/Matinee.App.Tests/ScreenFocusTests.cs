@@ -140,6 +140,29 @@ public sealed class ScreenFocusTests : IDisposable
         Assert.False(await answer);
     }
 
+    [AvaloniaFact]
+    public async Task F11SwitchesFullscreenWithoutTheRailAndOverADialog()
+    {
+        ShowPicker();
+        PressF11(times: 2); // held
+        Assert.Equal((true, WindowState.FullScreen), (_root.IsFullscreen, _window.WindowState));
+
+        var answer = _root.PromptAsync("New playlist", "Name", "Create");
+        Dispatcher.UIThread.RunJobs();
+        PressF11();
+        Assert.Equal((false, WindowState.Normal), (_root.IsFullscreen, _window.WindowState));
+        Assert.NotNull(_root.Dialog);
+        Press(Key.Escape);
+        Assert.Null(await answer);
+
+        void PressF11(int times = 1)
+        {
+            for (var i = 0; i < times; i++) _window.KeyPress(Key.F11, RawInputModifiers.None, PhysicalKey.F11, null);
+            _window.KeyRelease(Key.F11, RawInputModifiers.None, PhysicalKey.F11, null);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     // "Who's watching?"
 
     [AvaloniaFact]

@@ -144,8 +144,21 @@ public sealed partial class RootViewModel(
     [ObservableProperty]
     public partial string TitleText { get; private set; } = AppTitle;
 
+    /// <summary>Whether the whole app is fullscreen, the library as well as a video. The window and the player follow it.</summary>
     [ObservableProperty]
-    public partial bool IsFullscreenPlayback { get; private set; }
+    [NotifyPropertyChangedFor(nameof(FullscreenLabel))]
+    public partial bool IsFullscreen { get; set; }
+
+    /// <summary>What the profile menu's line does.</summary>
+    public string FullscreenLabel => IsFullscreen ? "Exit full screen" : "Full screen";
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void ToggleFullscreen() => IsFullscreen = !IsFullscreen;
+
+    partial void OnIsFullscreenChanged(bool value)
+    {
+        if (Player is { } player) player.IsFullscreen = value;
+    }
 
     /// <summary>The player asked to keep the window on top; off whenever no player is open.</summary>
     [ObservableProperty]
@@ -211,6 +224,7 @@ public sealed partial class RootViewModel(
         if (Player is not null) return;
         CloseDialog();
         _refreshAfterPlayer = true;
+        player.IsFullscreen = IsFullscreen;
         Player = player;
         player.PropertyChanged += OnPlayerPropertyChanged;
         player.Failed += ShowNotice;
@@ -223,7 +237,7 @@ public sealed partial class RootViewModel(
     {
         if (sender != Player || Player is null) return;
         if (e.PropertyName is nameof(PlayerViewModel.Title) or nameof(PlayerViewModel.Subtitle)) TitleText = Caption(Player);
-        else if (e.PropertyName == nameof(PlayerViewModel.IsFullscreen)) IsFullscreenPlayback = Player.IsFullscreen;
+        else if (e.PropertyName == nameof(PlayerViewModel.IsFullscreen)) IsFullscreen = Player.IsFullscreen;
         else if (e.PropertyName == nameof(PlayerViewModel.IsPinned)) IsPinnedPlayback = Player.IsPinned;
     }
 
@@ -238,7 +252,6 @@ public sealed partial class RootViewModel(
         player.Failed -= ShowNotice;
         player.Closed -= OnPlayerClosed;
         Player = null;
-        IsFullscreenPlayback = false;
         IsPinnedPlayback = false;
         TitleText = AppTitle;
         UpdateCanGoBack();

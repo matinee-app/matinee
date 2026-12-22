@@ -520,7 +520,7 @@ public sealed class PlayerViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task EscClosesMenuThenLeavesFullscreenThenCloses()
+    public async Task EscClosesTheMenuThenThePlayerAndNeverLeavesFullscreen()
     {
         var vm = await Started();
         var closed = 0;
@@ -532,17 +532,15 @@ public sealed class PlayerViewModelTests : IDisposable
         Assert.False(vm.IsMenuOpen);
         Assert.True(vm.IsFullscreen);
 
-        vm.HandleKeyUp(Key.Escape);
-        vm.HandleKey(Key.Escape, KeyModifiers.None);
-        Assert.False(vm.IsFullscreen);
         vm.HandleKey(Key.Escape, KeyModifiers.None); // still held: doesn't go on to close the player
         Assert.Null(vm.PendingClose);
         Assert.Equal(0, closed);
 
         vm.HandleKeyUp(Key.Escape);
         vm.HandleKey(Key.Escape, KeyModifiers.None);
-        await vm.CloseAsync();
+        await vm.PendingClose!;
         Assert.Equal(1, closed);
+        Assert.True(vm.IsFullscreen);
     }
 
     [Fact]

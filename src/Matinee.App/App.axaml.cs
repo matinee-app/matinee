@@ -37,7 +37,7 @@ public partial class App : Application
                 Diagnostics.TaskExtensions.Report(e.Exception);
                 e.SetObserved();
             };
-            var window = new MainWindow { DataContext = services.Root, UiState = services.UiState };
+            var window = new MainWindow { UiState = services.UiState, DataContext = services.Root };
             desktop.MainWindow = window;
             services.FilePicker = new Features.Profiles.StoragePictureFilePicker(window);
             if (OperatingSystem.IsWindows())
@@ -63,6 +63,7 @@ public partial class App : Application
             services.Exit = () => desktop.Shutdown();
             if (OperatingSystem.IsWindows())
             {
+                Platform.Windows.FullscreenFit.Watch(window, () => services.Root.IsFullscreen);
                 WatchTheSession(desktop, window, services);
                 WatchTheKeyboardLayout(services);
                 // Held until the process ends: the uninstaller waits while it exists (see Matinee.iss). Only by an

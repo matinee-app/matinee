@@ -55,6 +55,7 @@ public sealed class OverlayLink : IDisposable
         main.ScalingChanged += OnMainScalingChanged;
         main.PropertyChanged += OnMainPropertyChanged;
         overlay.Opened += OnOverlayOpened;
+        overlay.ScalingChanged += OnOverlayScalingChanged;
 
         overlay.Show(main); // owned: stays above the owner, hides and minimizes with it
     }
@@ -130,6 +131,14 @@ public sealed class OverlayLink : IDisposable
 
     private void OnMainScalingChanged(object? sender, EventArgs e) => Sync();
 
+    /// <summary>Windows proposes the overlay a size of its own then, and Avalonia takes it once it has told of the scaling.</summary>
+    private void OnOverlayScalingChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+    {
+        if (_disposed) return;
+        Sync();
+        FullscreenFit.LayOutForItsSize(_overlay);
+    }, DispatcherPriority.Send);
+
     private void OnMainPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property != Window.WindowStateProperty) return;
@@ -147,6 +156,7 @@ public sealed class OverlayLink : IDisposable
         _main.ScalingChanged -= OnMainScalingChanged;
         _main.PropertyChanged -= OnMainPropertyChanged;
         _overlay.Opened -= OnOverlayOpened;
+        _overlay.ScalingChanged -= OnOverlayScalingChanged;
         WndProcHookChain.Remove(_main, _mainHook);
         WndProcHookChain.Remove(_overlay, _overlayHook);
         _overlay.Close();

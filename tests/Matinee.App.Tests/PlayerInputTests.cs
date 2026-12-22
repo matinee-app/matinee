@@ -94,7 +94,6 @@ public sealed class PlayerInputTests : IDisposable
     public async Task WhileWatchingAnActionSeeksPausesChangesChapterAndGoesBack()
     {
         var vm = await Started();
-        vm.IsFullscreen = true;
 
         vm.Input.Handle(NavAction.Left);
         vm.Input.Handle(NavAction.Right);
@@ -104,8 +103,8 @@ public sealed class PlayerInputTests : IDisposable
         vm.Input.Handle(NavAction.Select);
         Assert.True(vm.IsPaused);
         vm.Input.Handle(NavAction.Back);
-        Assert.False(vm.IsFullscreen);
-        Assert.Null(vm.PendingClose);
+        Assert.NotNull(vm.PendingClose);
+        await vm.PendingClose;
         Assert.Empty(_controls.Asked);
     }
 

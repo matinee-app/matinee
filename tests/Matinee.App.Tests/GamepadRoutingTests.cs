@@ -275,7 +275,7 @@ public sealed class GamepadRoutingTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task TheProfileMenuEndsWithClosingMatinee()
+    public async Task TheProfileMenuEndsWithFullscreenAndClosingMatinee()
     {
         _nav.Fixture.Shell.Context = _nav.Fixture.Shell.Context with { Profiles = new FakeProfiles() };
         await _nav.StartAsync();
@@ -285,7 +285,15 @@ public sealed class GamepadRoutingTests : IDisposable
         profile.Focus(NavigationMethod.Directional);
 
         await PressAsync(PadButton.A);
-        for (var i = 0; i < 5; i++) await PressAsync(PadButton.Down);
+        for (var i = 0; i < 6; i++) await PressAsync(PadButton.Down);
+        await PressAsync(PadButton.Up);
+        Assert.Equal("FullscreenButton", _nav.Focused?.Name);
+        await PressAsync(PadButton.A);
+        Assert.Equal(WindowState.FullScreen, _nav.Window.WindowState);
+        Assert.Equal("ProfileButton", _nav.Focused?.Name);
+
+        await PressAsync(PadButton.A);
+        for (var i = 0; i < 6; i++) await PressAsync(PadButton.Down);
         Assert.Equal("CloseAppButton", _nav.Focused?.Name);
         _nav.Window.OnPad(PadButton.A, isRepeat: false);
 
