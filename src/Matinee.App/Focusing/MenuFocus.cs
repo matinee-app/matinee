@@ -39,6 +39,14 @@ public static class MenuFocus
         if (NavKeys.ActionOf(e.Key, e.KeyModifiers) == NavAction.Menu) e.Handled = true;
     }, RoutingStrategies.Tunnel);
 
+    private static readonly AttachedProperty<Func<NavAction, bool>?> MovesProperty =
+        AvaloniaProperty.RegisterAttached<Control, Func<NavAction, bool>?>("Moves", typeof(MenuFocus));
+
+    /// <summary>Moves in the open menu or panel <paramref name="content"/>, whatever asked for it.</summary>
+    /// <returns>False for what isn't a move: Select, Back and Menu.</returns>
+    public static bool Handle(Control content, NavAction action) =>
+        action is not (NavAction.Select or NavAction.Back or NavAction.Menu) && content.GetValue(MovesProperty)?.Invoke(action) == true;
+
     public static bool GetIsMenu(Control control) => control.GetValue(IsMenuProperty);
     public static void SetIsMenu(Control control, bool value) => control.SetValue(IsMenuProperty, value);
     public static bool GetIsPanel(Control control) => control.GetValue(IsPanelProperty);
@@ -51,10 +59,15 @@ public static class MenuFocus
         var (opening, withKeys) = (false, false);
         menu.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            if (NavKeys.ActionOf(e.Key, e.KeyModifiers) is not { } action) return;
-            action = action switch { NavAction.NextGroup => NavAction.Down, NavAction.PreviousGroup => NavAction.Up, _ => action };
-            if (navigator.Handle(action, isRepeat: false)) e.Handled = true;
+            if (NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } action && Handle(menu, action)) e.Handled = true;
         }, RoutingStrategies.Tunnel);
+        menu.SetValue(MovesProperty, action =>
+        {
+            // What had it is gone: the list was built anew.
+            if (navigator.Focused is not { } focused || !navigator.Contains(focused))
+                return navigator.Stops() is [var all, ..] && navigator.Enter(all, null, NavAction.Down);
+            return navigator.Handle(action switch { NavAction.NextGroup => NavAction.Down, NavAction.PreviousGroup => NavAction.Up, _ => action }, isRepeat: false);
+        });
 
         // Avalonia focuses the first button: the current one is the place to start. Only the keyboard's focus is seen.
         menu.AddHandler(InputElement.GotFocusEvent, (_, e) =>
@@ -116,12 +129,15 @@ public static class MenuFocus
         {
             // Taken away with the focus on itself, it would leave that to the first control of the window.
             if (e.Key == Key.Escape && panel.IsFocused) opener?.Focus(NavigationMethod.Directional);
-            if (NavKeys.ActionOf(e.Key, e.KeyModifiers) is not { } action || action is NavAction.Select or NavAction.Back or NavAction.Menu) return;
+            if (NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } action && Handle(panel, action)) e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+        panel.SetValue(MovesProperty, action =>
+        {
             (waiting, withKeys) = (false, true);
             if (panel.IsFocused) FocusFirst();
             else navigator.Handle(action, isRepeat: false);
-            e.Handled = true;
-        }, RoutingStrategies.Tunnel);
+            return true;
+        });
 
         panel.LayoutUpdated += (_, _) =>
         {
@@ -149,7 +165,9 @@ public static class MenuFocus
         {
             if (navigator.Stops() is not [var first, ..]) return false;
             if (withKeys) return navigator.Enter(first, null, NavAction.Down);
-            return (first.Kind == NavGroupKind.None ? first.Element : FocusNavigator.Members(first.Element)[0]).Focus();
+            if (first.Kind == NavGroupKind.None) return first.Element.Focus();
+            var members = FocusNavigator.Members(first.Element);
+            return (members.Find(NavGroup.GetIsStart) ?? members[0]).Focus();
         }
     }
 }

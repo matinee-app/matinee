@@ -27,13 +27,26 @@ internal sealed class PlayerFocus : IPlayerControls
         _navigator = new FocusNavigator(view.RootGrid) { Keeps = (_, _) => false };
         view.RootGrid.AddHandler(InputElement.GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         view.RootGrid.LayoutUpdated += (_, _) => Settle();
-        // Before the button sees the press: a click works as it does while watching.
-        view.AddHandler(InputElement.PointerPressedEvent, (_, _) => Leave(), RoutingStrategies.Tunnel, handledEventsToo: true);
+        view.AttachedToVisualTree += (_, _) => UsesKeyboard = false;
     }
 
     private PlayerViewModel? Vm => _view.DataContext as PlayerViewModel;
 
-    public bool IsActive => _isIn;
+    public bool IsActive => _isIn || _view.OpenMenu is not null;
+
+    /// <summary>The focus is shown: a key or an action moved it last. Menus go by it when they open.</summary>
+    public bool UsesKeyboard
+    {
+        get => TopLevel.GetTopLevel(_view)?.GetValue(MenuFocus.UsesKeyboardProperty) == true;
+        private set => TopLevel.GetTopLevel(_view)?.SetValue(MenuFocus.UsesKeyboardProperty, value);
+    }
+
+    /// <summary>A click works as it does while watching, also on what has the focus: this comes before the button sees it.</summary>
+    public void OnPointerPressed()
+    {
+        Leave();
+        UsesKeyboard = false;
+    }
 
     private Control[] Cards => [_view.ConnectionErrorCard, _view.ReconnectingCard, _view.UpNextCard];
 
@@ -55,6 +68,14 @@ internal sealed class PlayerFocus : IPlayerControls
         {
             if (action is NavAction.Up or NavAction.Down) _view.KeyHelpCard.Scroll(action == NavAction.Down ? 1 : -1);
             else if (action is NavAction.Select or NavAction.Back) vm.IsKeyHelpOpen = false;
+            return true;
+        }
+        if (_view.OpenMenu is { } menu)
+        {
+            UsesKeyboard = true;
+            if (action == NavAction.Back) vm.IsMenuOpen = false;
+            else if (action != NavAction.Select) MenuFocus.Handle(menu, action);
+            else if (TopLevel.GetTopLevel(menu)?.FocusManager?.GetFocusedElement() is InputElement choice) vm.Input.Press(choice);
             return true;
         }
         if (action == NavAction.Back)
@@ -105,7 +126,7 @@ internal sealed class PlayerFocus : IPlayerControls
     /// over.</summary>
     public void Restore()
     {
-        if (!_isIn || Focused is not null) return;
+        if (!_isIn || _view.OpenMenu is not null || Focused is not null) return;
         if (_place is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }) FocusNavigator.Focus(_place);
         else Settle();
     }
@@ -117,6 +138,7 @@ internal sealed class PlayerFocus : IPlayerControls
     private void SetIn(bool value)
     {
         _isIn = value;
+        UsesKeyboard = value;
         _view.Classes.Set(InControls, value);
     }
 

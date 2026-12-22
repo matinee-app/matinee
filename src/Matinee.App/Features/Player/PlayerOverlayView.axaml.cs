@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Matinee.App.Focusing;
 using Matinee.Core.Playback;
 
 namespace Matinee.App.Features.Player;
@@ -84,7 +85,20 @@ public partial class PlayerOverlayView : UserControl
             if (e.InitialPressMouseButton == MouseButton.Left && e.Source is Visual source
                 && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null) SpeedFlyout.Hide();
         }, handledEventsToo: true);
+        SpeedList.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Enter && e.Source is Visual source && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null) SpeedFlyout.Hide();
+        }, handledEventsToo: true);
+        EpisodesScroll.AddHandler(GotFocusEvent, (_, e) => _episodesPlace = (e.Source as Control)?.DataContext, handledEventsToo: true);
     }
+
+    // Whose row or header has the focus in the episode menu, or had it before the menu was built anew.
+    private object? _episodesPlace;
+
+    private Flyout? OpenFlyout => Array.Find([EpisodesFlyout, TracksFlyout, SpeedFlyout, VideoFlyout], f => f.IsOpen);
+
+    /// <summary>What is in the menu that is open.</summary>
+    internal Control? OpenMenu => OpenFlyout?.Content as Control;
 
     /// <summary>The height a menu that opens upwards from <paramref name="button"/> can have and stay in the window.</summary>
     private double RoomAbove(Button button)
@@ -166,7 +180,26 @@ public partial class PlayerOverlayView : UserControl
         var current = _vm?.EpisodeMenu.SelectMany(g => g.Episodes).FirstOrDefault(e => e.IsCurrent)?.Episode.Id;
         var newEpisode = current != _menuCurrentId;
         _menuCurrentId = current;
-        if (newEpisode && EpisodesFlyout.IsOpen) Dispatcher.UIThread.Post(ScrollToCurrentEpisode, DispatcherPriority.Loaded);
+        if (!EpisodesFlyout.IsOpen) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (newEpisode) ScrollToCurrentEpisode();
+            FocusEpisodesAgain(newEpisode);
+        }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>What had the focus is gone with the old list: to the same row of the new one, or to the new episode's.</summary>
+    private void FocusEpisodesAgain(bool newEpisode)
+    {
+        if (!EpisodesFlyout.IsOpen || !_focus.UsesKeyboard) return; // someone using the mouse may have scrolled away
+        var all = FocusNavigator.Members(EpisodesScroll);
+        var same = newEpisode ? null : all.Find(c => (c.DataContext, _episodesPlace) switch
+        {
+            (EpisodeEntry now, EpisodeEntry then) => now.Episode.Id == then.Episode.Id && now.IsPlacedSpecial == then.IsPlacedSpecial,
+            (SeasonGroup now, SeasonGroup then) => now.Title == then.Title,
+            _ => false,
+        });
+        if ((same ?? all.Find(NavGroup.GetIsStart) ?? all.FirstOrDefault()) is { } row) FocusNavigator.Focus(row);
     }
 
     private void SetOverControls(bool value)
@@ -221,6 +254,9 @@ public partial class PlayerOverlayView : UserControl
     /// <summary>One of the player's windows became active.</summary>
     internal void OnActivated() => _focus.Restore();
 
+    /// <summary>The mouse was pressed, in the controls' window or a menu.</summary>
+    internal void OnPointerPressed() => _focus.OnPointerPressed();
+
     /// <summary>Centres the preview over the pointer's spot on the seek bar, kept within the bar, just above it.</summary>
     private void PlacePreview()
     {
@@ -235,6 +271,7 @@ public partial class PlayerOverlayView : UserControl
     private void OnEpisodeClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: EpisodeEntry entry } || _vm is null) return;
+        _focus.Leave(); // to watch it
         EpisodesFlyout.Hide();
         _vm.PlayEpisodeCommand.Execute(entry.Episode);
     }

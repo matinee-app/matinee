@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -12,6 +13,28 @@ namespace Matinee.App.Features.Player;
 /// instead, so the video never keeps playing without its controls.</summary>
 public sealed class PlayerOverlayWindow : Window
 {
+    // A menu is a window of its own, and has the keyboard while it's open. (In tests it lies over this window, which hears no
+    // more of its keys than of the other's.)
+    static PlayerOverlayWindow()
+    {
+        Listen<PopupRoot>();
+        Listen<OverlayPopupHost>();
+
+        static void Listen<T>() where T : Control
+        {
+            KeyDownEvent.AddClassHandler<T>((menu, e) => Of(menu)?.OnKeyDown(menu, e), RoutingStrategies.Tunnel);
+            KeyUpEvent.AddClassHandler<T>((menu, e) => Of(menu)?.OnKeyUp(menu, e), RoutingStrategies.Tunnel);
+            PointerPressedEvent.AddClassHandler<T>((menu, _) => (Of(menu)?.Content as PlayerOverlayView)?.OnPointerPressed(), RoutingStrategies.Tunnel);
+        }
+
+        static PlayerOverlayWindow? Of(Control menu)
+        {
+            var window = TopLevel.GetTopLevel(menu);
+            while (window is PopupRoot { ParentTopLevel: var parent }) window = parent;
+            return window as PlayerOverlayWindow;
+        }
+    }
+
     public PlayerOverlayWindow()
     {
         Title = "Matinee";
@@ -20,7 +43,7 @@ public sealed class PlayerOverlayWindow : Window
         Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(1, 0, 0, 0));
         Content = new PlayerOverlayView();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
-        AddHandler(KeyUpEvent, (_, e) => (DataContext as PlayerViewModel)?.Input.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel);
         Deactivated += (_, _) =>
         {
             if (Owner is Window owner) ForgetHeldKeyOnceInactive(owner, DataContext as PlayerViewModel);
@@ -33,6 +56,7 @@ public sealed class PlayerOverlayWindow : Window
             owner.Activated += OnOwnerActivated;
             Closed += (_, _) => owner.Activated -= OnOwnerActivated;
         };
+        AddHandler(PointerPressedEvent, (_, _) => ((PlayerOverlayView)Content).OnPointerPressed(), RoutingStrategies.Tunnel);
         // The mouse back button over the video closes the player, as it goes back everywhere else.
         AddHandler(PointerPressedEvent, (_, e) =>
         {
@@ -73,6 +97,8 @@ public sealed class PlayerOverlayWindow : Window
         }
         base.OnClosing(e);
     }
+
+    private void OnKeyUp(object? sender, KeyEventArgs e) => (DataContext as PlayerViewModel)?.Input.HandleKeyUp(e.Key, e.PhysicalKey);
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
