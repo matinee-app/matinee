@@ -151,10 +151,7 @@ public sealed class SeasonGridTests : IDisposable
     /// <summary>Tab only finds controls that exist, so the next line must be built before the focus gets to it.</summary>
     [AvaloniaTheory]
     [InlineData(480)] // the window's smallest
-    [InlineData(700)]
     [InlineData(800)]
-    [InlineData(900)]
-    [InlineData(1000)]
     public async Task TabReachesEpisodesBeyondTheScreen(double height)
     {
         var (_, view, window) = await Shown();

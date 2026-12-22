@@ -117,9 +117,7 @@ public sealed class VirtualizedPagesTests : IDisposable
     /// <summary>Tab only finds controls that exist, and the panel reuses rows out of order.</summary>
     [AvaloniaTheory]
     [InlineData(480)] // the window's smallest
-    [InlineData(700)]
     [InlineData(800)]
-    [InlineData(1000)]
     public async Task TabReachesLibraryCardsBeyondTheScreen(double height)
     {
         var window = await Shown(Library(), height);

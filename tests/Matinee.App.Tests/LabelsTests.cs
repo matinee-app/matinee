@@ -40,46 +40,43 @@ public class LabelsTests
     public void NumberAndNameFallsBackToTheName(int? episode, string expected) =>
         Assert.Equal(expected, Labels.NumberAndName(Named("Show", 1, episode)));
 
+    [Theory]
+    [InlineData(2, 5, 44.0, 22.0, "S2 E5 · The Trial · 22 min left")]
+    [InlineData(2, 5, 44.0, 42.5, "S2 E5 · The Trial · 2 min left")] // rounded up
+    [InlineData(1, 1, 44.0, null, "S1 E1 · The Trial · 44 min")]
+    [InlineData(null, 5, 44.0, null, "The Trial · 44 min")]
+    [InlineData(2, 5, null, 10.0, "S2 E5 · The Trial")]
+    [InlineData(null, null, null, null, "The Trial")]
+    public void NextUpShowsCodeNameAndTimeLeftDroppingWhatIsMissing(int? season, int? episode, double? runtimeMin, double? resumeMin, string expected) =>
+        Assert.Equal(expected, Labels.NextUp(Ep(season, episode, runtimeMin, resumeMin)));
+
+    /// <summary>A movie's card already shows its name as the title.</summary>
     [Fact]
-    public void MovieHasNoEpisodeCode() => Assert.Null(Labels.EpisodeCode(Named(null, null, null, MediaItemKind.Movie)));
+    public void NextUpOfAMovieIsOnlyTheTimeLeft() =>
+        Assert.Equal("60 min left", Labels.NextUp(new MediaItem(
+            "m", "Film", MediaItemKind.Movie, null, null, null, null, TimeSpan.FromMinutes(90), TimeSpan.FromMinutes(30), false)));
 
-    [Fact]
-    public void NextUpShowsSeasonEpisodeAndTimeLeft() => Assert.Equal("S2 E5 · The Trial · 22 min left", Labels.NextUp(Ep(2, 5, 44, 22)));
+    [Theory]
+    [InlineData("01:42:00", "1 h 42 min")]
+    [InlineData("02:00:00", "2 h")]
+    [InlineData("00:22:00", "22 min")]
+    [InlineData("00:00:20", "1 min")]
+    [InlineData(null, "")]
+    public void RuntimeIsHoursAndMinutes(string? runtime, string expected) =>
+        Assert.Equal(expected, Labels.Runtime(runtime is null ? null : TimeSpan.Parse(runtime, CultureInfo.InvariantCulture)));
 
-    [Fact]
-    public void NextUpRoundsMinutesLeftUp() => Assert.Equal("S2 E5 · The Trial · 1 min left", Labels.NextUp(Ep(2, 5, 44, 43.5)));
+    [Theory]
+    [InlineData("00:18:40", "18:40")]
+    [InlineData("00:00:05", "0:05")]
+    [InlineData("01:02:03", "1:02:03")]
+    public void PositionShowsHoursOnlyWhenThereAreAny(string position, string expected) =>
+        Assert.Equal(expected, Labels.Position(TimeSpan.Parse(position, CultureInfo.InvariantCulture)));
 
-    [Fact]
-    public void NextUpWithoutResumeShowsRuntime() => Assert.Equal("S1 E1 · The Trial · 44 min", Labels.NextUp(Ep(1, 1, 44, null)));
-
-    [Fact]
-    public void NextUpLabelHandlesMissingNumbersAndRuntime()
-    {
-        Assert.Equal("The Trial · 44 min", Labels.NextUp(Ep(null, 5, 44, null)));
-        Assert.Equal("S2 E5 · The Trial", Labels.NextUp(Ep(2, 5, null, 10)));
-        Assert.Equal("The Trial", Labels.NextUp(Ep(null, null, null, null)));
-        // A movie's card already shows its name as the title.
-        var movie = new MediaItem("m", "Film", MediaItemKind.Movie, null, null, null, null, TimeSpan.FromMinutes(90), TimeSpan.FromMinutes(30), false);
-        Assert.Equal("60 min left", Labels.NextUp(movie));
-    }
-
-    [Fact]
-    public void LabelsFormatPositionsRuntimesAndBitrates()
-    {
-        Assert.Equal("1 h 42 min", Labels.Runtime(TimeSpan.FromMinutes(102)));
-        Assert.Equal("2 h", Labels.Runtime(TimeSpan.FromMinutes(120)));
-        Assert.Equal("22 min", Labels.Runtime(TimeSpan.FromMinutes(22)));
-        Assert.Equal("1 min", Labels.Runtime(TimeSpan.FromSeconds(20)));
-        Assert.Equal("", Labels.Runtime(null));
-
-        Assert.Equal("18:40", Labels.Position(TimeSpan.Parse("00:18:40", CultureInfo.InvariantCulture)));
-        Assert.Equal("0:05", Labels.Position(TimeSpan.FromSeconds(5)));
-        Assert.Equal("1:02:03", Labels.Position(TimeSpan.Parse("01:02:03", CultureInfo.InvariantCulture)));
-
-        Assert.Equal("12.4 Mbps", Labels.Bitrate(12_400_000));
-        Assert.Equal("850 kbps", Labels.Bitrate(850_000));
-        Assert.Equal("", Labels.Bitrate(null));
-    }
+    [Theory]
+    [InlineData(12_400_000, "12.4 Mbps")]
+    [InlineData(850_000, "850 kbps")]
+    [InlineData(null, "")]
+    public void BitrateIsInMbpsOrKbps(int? bitrate, string expected) => Assert.Equal(expected, Labels.Bitrate(bitrate));
 
     [Fact]
     public void VersionLabelNamesResolutionRangeCodecAndSize()
@@ -94,14 +91,13 @@ public class LabelsTests
         Assert.Equal("", Labels.Version(new MediaVersion(null, null, null, null, null, null, null)));
     }
 
-    [Fact]
-    public void ProgressIsResumeOverRuntimeOrNull()
-    {
-        Assert.Equal(0.5, Labels.Progress(Ep(1, 1, 44, 22)));
-        Assert.Null(Labels.Progress(Ep(1, 1, 44, null)));
-        Assert.Null(Labels.Progress(Ep(1, 1, null, 10)));
-        Assert.Equal(1.0, Labels.Progress(Ep(1, 1, 44, 60)));
-    }
+    [Theory]
+    [InlineData(44.0, 22.0, 0.5)]
+    [InlineData(44.0, null, null)]
+    [InlineData(null, 10.0, null)]
+    [InlineData(44.0, 60.0, 1.0)]
+    public void ProgressIsResumeOverRuntimeOrNull(double? runtimeMin, double? resumeMin, double? expected) =>
+        Assert.Equal(expected, Labels.Progress(Ep(1, 1, runtimeMin, resumeMin)));
 
     [Fact]
     public void BufferingLabel()
@@ -112,13 +108,11 @@ public class LabelsTests
         Assert.Null(Labels.Buffering(false, TimeSpan.FromSeconds(12), 3_400_000));
     }
 
-    [Fact]
-    public void EpisodeCountWords()
-    {
-        Assert.Equal("0 episodes", Labels.EpisodeCount(0));
-        Assert.Equal("1 episode", Labels.EpisodeCount(1));
-        Assert.Equal("12 episodes", Labels.EpisodeCount(12));
-    }
+    [Theory]
+    [InlineData(0, "0 episodes")]
+    [InlineData(1, "1 episode")]
+    [InlineData(12, "12 episodes")]
+    public void EpisodeCountWords(int count, string expected) => Assert.Equal(expected, Labels.EpisodeCount(count));
 
     [Theory]
     [InlineData(7.354, "★ 7.4")]

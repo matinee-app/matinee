@@ -65,15 +65,7 @@ public sealed class DetailsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task OneVersionHidesThePicker()
-    {
-        var vm = await Loaded(Movie());
-
-        Assert.False(vm.HasVersions);
-    }
-
-    [Fact]
-    public async Task VersionsAreListedWithTheFirstSelected()
+    public async Task ThePickerListsTheVersionsWithTheFirstSelectedAndHidesForOnlyOne()
     {
         var vm = await LoadedWithVersions(Movie());
 
@@ -81,10 +73,12 @@ public sealed class DetailsViewModelTests : IDisposable
         Assert.Equal(["Remux · 4K · HDR10 · HEVC · 58.2 GB", "1080p · H.264 · 9.8 GB"], vm.Versions.Select(v => v.Label));
         Assert.Equal("ms-4k", vm.SelectedVersion?.Source.MediaSourceId);
         Assert.Contains("71 Mbps", vm.Meta);
+
+        Assert.False((await Loaded(Movie())).HasVersions);
     }
 
     [Fact]
-    public async Task SwitchingVersionReloadsTracksKeepingThePickByLanguage()
+    public async Task SwitchingVersionReloadsTracksKeepingThePickByLanguageAndPlaysIt()
     {
         var vm = await LoadedWithVersions(Movie());
         vm.Tracks.SelectedAudio = vm.Tracks.AudioOptions.Single(o => o.Audio == Eng);
@@ -96,13 +90,6 @@ public sealed class DetailsViewModelTests : IDisposable
         Assert.Same(EngStereo, vm.Tracks.SelectedAudio?.Audio);
         Assert.Same(EngFull, vm.Tracks.SelectedSubtitle?.Subtitle);
         Assert.Contains("11 Mbps", vm.Meta);
-    }
-
-    [Fact]
-    public async Task ChosenVersionIsWhatPlays()
-    {
-        var vm = await LoadedWithVersions(Movie());
-        vm.SelectedVersion = vm.Versions[1];
 
         await vm.PlayCommand.ExecuteAsync(null);
 
@@ -206,24 +193,17 @@ public sealed class DetailsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task StartOverLaunchesAtZero()
+    public async Task StartOverAndPlayWithoutAResumePointLaunchAtZero()
     {
-        var vm = await Loaded(Episode(TimeSpan.Parse("00:18:40", CultureInfo.InvariantCulture)));
-
-        await vm.StartOverCommand.ExecuteAsync(null);
-
+        var watched = await Loaded(Episode(TimeSpan.Parse("00:18:40", CultureInfo.InvariantCulture)));
+        await watched.StartOverCommand.ExecuteAsync(null);
         Assert.Equal(TimeSpan.Zero, Assert.Single(_f.Launcher.Requests).StartPosition);
-    }
 
-    [Fact]
-    public async Task NoResumeShowsPlayOnly()
-    {
-        var vm = await Loaded(Movie());
-
-        Assert.Null(vm.ResumeLabel);
-        Assert.False(vm.HasResume);
-        await vm.PlayCommand.ExecuteAsync(null);
-        Assert.Equal(TimeSpan.Zero, Assert.Single(_f.Launcher.Requests).StartPosition);
+        var fresh = await Loaded(Movie());
+        Assert.Null(fresh.ResumeLabel);
+        Assert.False(fresh.HasResume);
+        await fresh.PlayCommand.ExecuteAsync(null);
+        Assert.Equal([TimeSpan.Zero, TimeSpan.Zero], _f.Launcher.Requests.Select(r => r.StartPosition));
     }
 
     [Fact]
@@ -391,22 +371,16 @@ public sealed class DetailsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task EpisodeWithoutSeasonIdHidesOnlyTheSeasonLink()
+    public async Task LinksWithNothingToOpenAreHidden()
     {
-        var (_, details) = await OpenedFromShell(DbEpisode(seasonId: null));
+        var (_, episode) = await OpenedFromShell(DbEpisode(seasonId: null));
+        Assert.True(episode.HasSeriesLink);
+        Assert.False(episode.HasSeasonLink);
 
-        Assert.True(details.HasSeriesLink);
-        Assert.False(details.HasSeasonLink);
-    }
-
-    [Fact]
-    public async Task MovieHasNoEpisodeLinks()
-    {
-        var (_, details) = await OpenedFromShell(Movie());
-
-        Assert.False(details.HasSeriesLink);
-        Assert.False(details.HasSeasonLink);
-        Assert.Null(details.SeriesName);
+        var (_, movie) = await OpenedFromShell(Movie());
+        Assert.False(movie.HasSeriesLink);
+        Assert.False(movie.HasSeasonLink);
+        Assert.Null(movie.SeriesName);
     }
 
     [Fact]

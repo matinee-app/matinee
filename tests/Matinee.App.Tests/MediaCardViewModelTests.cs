@@ -186,18 +186,17 @@ public sealed class MediaCardViewModelTests : IDisposable
         return shown;
     }
 
-    [AvaloniaFact]
-    public void PosterBadgesShowFavoriteThenWatched() =>
-        Assert.Equal(["favorite", "watched"], ShownBadges(new PosterCard(), ShellFixture.Item("m1") with { Played = true, IsFavorite = true }));
+    [AvaloniaTheory]
+    [InlineData(CardShape.Poster, true, "favorite", "watched")]
+    [InlineData(CardShape.Landscape, true, "favorite", "watched")]
+    [InlineData(CardShape.Poster, false, "favorite")]
+    public void BadgesShowFavoriteThenWatched(CardShape shape, bool played, params string[] expected)
+    {
+        Control card = shape == CardShape.Poster ? new PosterCard() : new LandscapeCard();
+        var item = ShellFixture.Item("e1", MediaItemKind.Episode, TimeSpan.FromMinutes(5), "s1") with { Played = played, IsFavorite = true };
 
-    [AvaloniaFact]
-    public void LandscapeBadgesShowFavoriteThenWatched() =>
-        Assert.Equal(["favorite", "watched"],
-            ShownBadges(new LandscapeCard(), ShellFixture.Item("e1", MediaItemKind.Episode, TimeSpan.FromMinutes(5), "s1") with { Played = true, IsFavorite = true }));
-
-    [AvaloniaFact]
-    public void OnlyFavoriteShowsOnlyTheHeart() =>
-        Assert.Equal(["favorite"], ShownBadges(new PosterCard(), ShellFixture.Item("m1") with { IsFavorite = true }));
+        Assert.Equal(expected, ShownBadges(card, item));
+    }
 
     [AvaloniaFact]
     public void BadgeFollowsAFavoriteChange()
@@ -216,18 +215,17 @@ public sealed class MediaCardViewModelTests : IDisposable
         window.Close();
     }
 
-    [Fact]
-    public void EpisodePosterShowsSeriesNameAndCode()
+    [Theory]
+    [InlineData(MediaItemKind.Movie, null, null, null, "The Return", null)]
+    [InlineData(MediaItemKind.Episode, "Dragon Ball", 2, 5, "Dragon Ball", "S2 E5 · The Return")]
+    [InlineData(MediaItemKind.Episode, null, 2, 5, "The Return", "S2 E5")] // its name only once
+    [InlineData(MediaItemKind.Episode, null, null, null, "The Return", null)]
+    public void PosterTitles(MediaItemKind kind, string? show, int? season, int? episode, string title, string? subtitle)
     {
-        var episode = new MediaItem("e1", "The Return", MediaItemKind.Episode, "s1", "Dragon Ball", 2, 5, null, null, false);
-        var card = new MediaCardViewModel(episode, CardShape.Poster, new RecordingActions());
-        Assert.Equal("Dragon Ball", card.Title);
-        Assert.Equal("S2 E5 · The Return", card.Subtitle);
+        var item = new MediaItem("i1", "The Return", kind, null, show, season, episode, null, null, false);
+        var card = new MediaCardViewModel(item, CardShape.Poster, new RecordingActions());
+        Assert.Equal((title, subtitle), (card.Title, card.Subtitle));
     }
-
-    [Fact]
-    public void MoviePosterHasNoSubtitle() =>
-        Assert.Null(new MediaCardViewModel(ShellFixture.Item("m1"), CardShape.Poster, new RecordingActions()).Subtitle);
 
     [Fact]
     public void ExplicitTitleAndSubtitleStillWinOnAnEpisodePoster()
@@ -235,20 +233,5 @@ public sealed class MediaCardViewModelTests : IDisposable
         var episode = new MediaItem("e1", "The Return", MediaItemKind.Episode, "s1", "Dragon Ball", 2, 5, null, null, false);
         var card = new MediaCardViewModel(episode, CardShape.Poster, new RecordingActions(), subtitle: "sub", title: "The Return");
         Assert.Equal(("The Return", "sub"), (card.Title, card.Subtitle));
-    }
-
-    [Fact]
-    public void EpisodePosterWithoutAShowNameShowsItsNameOnce()
-    {
-        var episode = new MediaItem("e1", "The Return", MediaItemKind.Episode, null, null, 2, 5, null, null, false);
-        var card = new MediaCardViewModel(episode, CardShape.Poster, new RecordingActions());
-        Assert.Equal(("The Return", "S2 E5"), (card.Title, card.Subtitle));
-    }
-
-    [Fact]
-    public void EpisodePosterWithNeitherShowNorNumbersHasNoSubtitle()
-    {
-        var episode = new MediaItem("e1", "The Return", MediaItemKind.Episode, null, null, null, null, null, null, false);
-        Assert.Null(new MediaCardViewModel(episode, CardShape.Poster, new RecordingActions()).Subtitle);
     }
 }

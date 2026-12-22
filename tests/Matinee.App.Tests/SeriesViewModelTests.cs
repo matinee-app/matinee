@@ -66,6 +66,9 @@ public sealed class SeriesViewModelTests : IDisposable
         Assert.True(vm.HasGenres);
         Assert.Equal(["Crime"], vm.Details?.Genres);
         Assert.False(vm.HasNoSeasons);
+
+        _f.Server.Seasons = _ => [Season(1)];
+        Assert.Equal("1 season", (await Loaded()).SeasonCount);
     }
 
     [Fact]
@@ -77,14 +80,6 @@ public sealed class SeriesViewModelTests : IDisposable
 
         var grid = Assert.IsType<Features.Library.LibraryViewModel>(_shell.Pages.Current);
         Assert.Equal("Crime", grid.Title);
-    }
-
-    [Fact]
-    public async Task OneSeasonIsSingular()
-    {
-        _f.Server.Seasons = _ => [Season(1)];
-
-        Assert.Equal("1 season", (await Loaded()).SeasonCount);
     }
 
     [Fact]
@@ -306,15 +301,19 @@ public sealed class SeriesViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task SingleSeasonHidesRow()
+    public async Task ASingleSeasonOrNoSeriesIdHidesTheRow()
     {
         _f.Server.Seasons = _ => [Season(1)];
         var series = await Loaded();
         series.Seasons[0].OpenCommand.Execute(null);
-        var season = Assert.IsType<SeasonViewModel>(_shell.Pages.Current);
-        await season.CurrentLoad!;
+        var only = Assert.IsType<SeasonViewModel>(_shell.Pages.Current);
+        await only.CurrentLoad!;
+        Assert.False(only.HasSiblingSeasons);
 
-        Assert.False(season.HasSiblingSeasons);
+        var orphan = new SeasonViewModel(Season(1) with { SeriesId = null }, _f.Context, _shell, _ => Task.FromResult<IReadOnlyList<MediaItem>>([]));
+        await orphan.OnNavigatedToAsync(CancellationToken.None);
+        Assert.False(orphan.HasSiblingSeasons);
+        Assert.Null(orphan.ErrorMessage);
     }
 
     [Fact]
@@ -361,16 +360,6 @@ public sealed class SeriesViewModelTests : IDisposable
         season.SiblingSeasons[1].OpenCommand.Execute(null);
 
         Assert.Same(season, _shell.Pages.Current);
-    }
-
-    [Fact]
-    public async Task SeasonWithoutSeriesIdHasNoRow()
-    {
-        var season = new SeasonViewModel(Season(1) with { SeriesId = null }, _f.Context, _shell, _ => Task.FromResult<IReadOnlyList<MediaItem>>([]));
-        await season.OnNavigatedToAsync(CancellationToken.None);
-
-        Assert.False(season.HasSiblingSeasons);
-        Assert.Null(season.ErrorMessage);
     }
 
     private static readonly IReadOnlyList<MediaItem> OneEpisode = [Ep("a", 1, 1)];
