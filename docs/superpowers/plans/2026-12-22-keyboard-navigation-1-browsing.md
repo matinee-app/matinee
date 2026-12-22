@@ -83,20 +83,23 @@ rail already work there.
   moved through by `NavMath.Nearest` (toolbars, sets of links).
 - `NavGroup` attached properties: `Kind`, `Id` (string; Home uses the row's id), `IsPage` (bool), `IsStart` (bool; the
   first visible one in tree order wins), `Down` (Control; where Down goes instead of the nearest).
-- ```csharp
-  public interface INavItems
-  {
-      int Count { get; }
-      int Columns { get; }          // Count for a row
-      int LinesPerPage { get; }
-      int FirstInView { get; }
-      int IndexOf(Visual control);  // -1 when it's not in here
-      string? IdAt(int index);
-      int IndexOfId(string id);     // -1 when it's gone
-      InputElement? Build(int index); // scrolls to it; null while it is still loading
-  }
-  ```
-- `FocusNavigator(Control root)` with `bool Handle(NavAction action, bool isRepeat)`,
+- `INavItems`:
+
+```csharp
+public interface INavItems
+{
+    int Count { get; }
+    int Columns { get; }          // Count for a row
+    int LinesPerPage { get; }
+    IEnumerable<(int Index, InputElement Control)> InView { get; } // built, and inside the list's own scroller
+    int IndexOf(Visual control);  // -1 when it's not in here
+    string? IdAt(int index);
+    int IndexOfId(string id);     // -1 when it's gone
+    InputElement? Build(int index); // scrolls to it; null while it is still loading
+}
+```
+
+- `FocusNavigator(Control root, Control? rail = null, ContentControl? pageHost = null)` with `bool Handle(NavAction action, bool isRepeat)`,
   `bool FocusItem(Control group, int index)` and `event Action? LeavingLeft`, raised for a fresh Left with nothing to the left.
 
 **Decisions:**
