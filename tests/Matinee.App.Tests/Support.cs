@@ -191,7 +191,7 @@ public sealed class SilentHandler : HttpMessageHandler
 
 /// <summary>Holds the signed-in account's next grid write until a change of session waits for it (<see
 /// cref="Core.Settings.GridStateStore.Flush"/> blocks the UI thread), or, were there no such wait, until that change has
-/// moved on without it. Make it on the UI thread.</summary>
+/// moved on without it. The app then waits as long as the write takes, not its usual 2 s. Make it on the UI thread.</summary>
 internal sealed class HeldGridWrite : IDisposable
 {
     private readonly ManualResetEventSlim _changing = new();
@@ -200,6 +200,7 @@ internal sealed class HeldGridWrite : IDisposable
     public HeldGridWrite(AppServices services)
     {
         var ui = Thread.CurrentThread;
+        services.FlushTimeout = Timeout.InfiniteTimeSpan;
         services.Accounts.PropertyChanged += (_, _) =>
         {
             if (services.Accounts.IsBusy) _changing.Set();

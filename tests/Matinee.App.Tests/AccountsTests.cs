@@ -63,6 +63,10 @@ public sealed class AccountsTests : IDisposable
         }
     }
 
+    /// <summary>Waits for a change of session nobody awaits (a login's Cancel): changes run one at a time, so one for an
+    /// account that doesn't exist, which changes nothing, ends after it.</summary>
+    private static Task ChangesSettled(AppServices services) => services.Accounts.SwitchToAsync("no such account");
+
     private static void CountShells(RootViewModel root, List<ShellViewModel> shells)
     {
         root.PropertyChanged += (_, e) =>
@@ -71,7 +75,7 @@ public sealed class AccountsTests : IDisposable
         };
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SignedInListsAccountsWithTokensInTheOrderAdded()
     {
         var secrets = new InMemorySecretStore();
@@ -90,7 +94,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal([true, false], services.Accounts.SignedIn.Select(a => a.IsCurrent));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SwitchingOpensTheOtherAccountAndIsRememberedForNextStart()
     {
         var secrets = new InMemorySecretStore();
@@ -129,7 +133,7 @@ public sealed class AccountsTests : IDisposable
         Assert.True(File.Exists(Path.Combine(services.Profiles.AccountDirectory(bob.Id), "grid-state.json")));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ALate401FromTheOldSessionDoesNothingAfterASwitch()
     {
         var secrets = new InMemorySecretStore();
@@ -148,7 +152,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal("tok-alex", secrets.ReadToken(alex.SignInId));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task TwoSwitchesAtOnceRunOneAfterTheOther()
     {
         var secrets = new InMemorySecretStore();
@@ -167,8 +171,10 @@ public sealed class AccountsTests : IDisposable
         Assert.False(services.Accounts.IsBusy);
     }
 
-    [AvaloniaFact]
-    public async Task AddServerCancelRestoresTheSameShell()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancelOrBackOnAnAddServerLoginRestoresTheSameShell(bool back)
     {
         var secrets = new InMemorySecretStore();
         var (_, bob) = await SeedTwoAsync(secrets);
@@ -181,42 +187,16 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal("", login.ServerAddress);
         Assert.Null(login.ErrorMessage);
         Assert.True(login.CanCancel);
-        login.CancelCommand.Execute(null);
+        Assert.True(services.Root.CanGoBack);
+        if (back) Assert.True(services.Root.TryGoBack());
+        else login.CancelCommand.Execute(null);
 
         Assert.Same(shell, services.Root.Current);
         Assert.Equal(RootScreen.Shell, services.Root.Screen);
         Assert.Equal(bob.Id, services.Account?.Id);
     }
 
-    [AvaloniaFact]
-    public async Task BackOnAnAddServerLoginRestoresTheKeptShell()
-    {
-        var secrets = new InMemorySecretStore();
-        var (_, bob) = await SeedTwoAsync(secrets);
-        var services = Create(secrets, new StubHttpHandler());
-        var shell = services.Root.Current;
-        services.Accounts.AddServer();
-        Assert.True(services.Root.CanGoBack);
-
-        Assert.True(services.Root.TryGoBack());
-
-        Assert.Same(shell, services.Root.Current);
-        Assert.Equal(bob.Id, services.Account?.Id);
-    }
-
-    [AvaloniaFact]
-    public void BackOnAFirstStartLoginDoesNothing()
-    {
-        var services = Create(new InMemorySecretStore(), new StubHttpHandler());
-        var login = Assert.IsType<LoginViewModel>(services.Root.Current);
-
-        Assert.False(services.Root.CanGoBack);
-        Assert.False(services.Root.TryGoBack());
-
-        Assert.Same(login, services.Root.Current);
-    }
-
-    [AvaloniaFact]
+    [Fact]
     public async Task TheNewShellsServerButtonShowsTheAccountItOpensOn()
     {
         var secrets = new InMemorySecretStore();
@@ -234,7 +214,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(("PI", "Server: Pi, signed in as alex", alex.Id), seen);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task AddServerSignInAddsAndSwitches()
     {
         var secrets = new InMemorySecretStore();
@@ -258,7 +238,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal("tok-alex", secrets.ReadToken(alex.SignInId));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task AddServerWithAnExistingAccountUpdatesItAndKeepsItsDeviceId()
     {
         var secrets = new InMemorySecretStore();
@@ -279,7 +259,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal("tok-alex-2", secrets.ReadToken(alex.SignInId));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ASignInFinishingAfterCancelIsIgnored()
     {
         var secrets = new InMemorySecretStore();
@@ -305,7 +285,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(2, secrets.Tokens.Count);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SigningOutOfAnotherAccountKeepsTheCurrentSession()
     {
         var secrets = new InMemorySecretStore();
@@ -316,6 +296,7 @@ public sealed class AccountsTests : IDisposable
         var session = services.Session;
         var changes = new List<string?>();
         services.Accounts.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+        Assert.Empty(services.Accounts.NotSignedIn);
 
         await services.Accounts.SignOutAsync(alex.Id);
 
@@ -329,13 +310,14 @@ public sealed class AccountsTests : IDisposable
         Assert.Same(shell, services.Root.Current);
         Assert.Same(session, services.Session);
         Assert.Equal([bob.Id], services.Accounts.SignedIn.Select(a => a.Id));
+        Assert.Equal([alex.Id], services.Accounts.NotSignedIn.Select(a => a.Id));
         Assert.Contains(nameof(IAccounts.SigningOutId), changes);
         Assert.Contains(nameof(IAccounts.SignedIn), changes);
         Assert.Null(services.Accounts.SigningOutId);
         Assert.False(services.Accounts.IsBusy);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SigningOutOfAnotherAccountOfflineStillSignsItOut()
     {
         var secrets = new InMemorySecretStore();
@@ -355,7 +337,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(bob.Id, services.Account?.Id);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SigningOutOfTheCurrentSwitchesToTheMostRecentOther()
     {
         var secrets = new InMemorySecretStore();
@@ -376,15 +358,22 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(alex.Id, Create(secrets, new StubHttpHandler()).Account?.Id);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SigningOutOfTheCurrentWithNoOtherTokenShowsLogin()
     {
         var secrets = new InMemorySecretStore();
         var (_, bob) = await SeedTwoAsync(secrets, alexToken: false);
-        var services = Create(secrets, new StubHttpHandler().Enqueue(System.Net.HttpStatusCode.NoContent));
+        var http = new StubHttpHandler().Enqueue(System.Net.HttpStatusCode.NoContent);
+        var services = Create(secrets, http);
 
         await services.Accounts.SignOutAsync(bob.Id);
 
+        var logout = Assert.Single(http.Requests);
+        Assert.Equal("/Sessions/Logout", logout.Path);
+        Assert.Contains("Token=\"tok-bob\"", logout.Authorization);
+        Assert.Contains($"DeviceId=\"{DeviceB}\"", logout.Authorization);
+        Assert.Empty(secrets.Tokens);
+        Assert.Null(services.Server);
         var login = Assert.IsType<LoginViewModel>(services.Root.Current);
         Assert.Equal(ServerB, login.ServerAddress);
         Assert.Null(login.ErrorMessage);
@@ -395,7 +384,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(bob, services.Profiles.Load().Current?.Account); // the account is kept
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ExpiryWithAnotherAccountOffersCancelThatSwitches()
     {
         var secrets = new InMemorySecretStore();
@@ -408,15 +397,17 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(SessionGuard.ExpiredMessage, login.ErrorMessage);
         Assert.Equal(ServerB, login.ServerAddress);
         Assert.Null(secrets.ReadToken(bob.SignInId));
+        Assert.Equal("tok-alex", secrets.ReadToken(alex.SignInId));
         Assert.True(login.CanCancel);
 
         login.CancelCommand.Execute(null);
-        await Wait.Until(() => services.Root.Screen == RootScreen.Shell && !services.Accounts.IsBusy, "the switch");
+        await ChangesSettled(services);
 
+        Assert.Equal(RootScreen.Shell, services.Root.Screen);
         Assert.Equal(alex.Id, services.Account?.Id);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ExpiryWithNoOtherAccountHasNoCancel()
     {
         var secrets = new InMemorySecretStore();
@@ -432,7 +423,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Null(secrets.ReadToken(bob.SignInId));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SwitchingToAnAccountWhoseTokenIsGoneShowsItsExpiry()
     {
         var secrets = new InMemorySecretStore();
@@ -447,11 +438,12 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(ServerA, login.ServerAddress);
         Assert.True(login.CanCancel); // back to bob, still signed in
         login.CancelCommand.Execute(null);
-        await Wait.Until(() => services.Root.Screen == RootScreen.Shell && !services.Accounts.IsBusy, "the switch back");
+        await ChangesSettled(services);
+        Assert.Equal(RootScreen.Shell, services.Root.Screen);
         Assert.Equal(bob.Id, services.Account?.Id);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task StartupFallsBackToTheMostRecentAccountWithAToken()
     {
         var secrets = new InMemorySecretStore();
@@ -467,7 +459,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Empty(http.Requests);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task AnUnreadableTokenCountsAsSignedOut()
     {
         var inner = new InMemorySecretStore();
@@ -508,7 +500,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal("tok-alex", inner.ReadToken(alex.SignInId));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SignedInDoesNotReadTokensOnEachGet()
     {
         var inner = new InMemorySecretStore();
@@ -530,7 +522,7 @@ public sealed class AccountsTests : IDisposable
             services.Accounts.SignedIn.Select(a => a.Id));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task StartUpReadsALockedLastAccountsTokenOnce()
     {
         var inner = new InMemorySecretStore();
@@ -593,7 +585,6 @@ public sealed class AccountsTests : IDisposable
         }
     }
 
-    /// <summary>A server that never answers: every request waits until it is cancelled.</summary>
     // Signed-out accounts: listing, signing back in, removing for good
 
     private string ProfilesFile => Path.Combine(_dir.Path, "profiles.json");
@@ -618,7 +609,7 @@ public sealed class AccountsTests : IDisposable
         public void Dispose() => undo();
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task NotSignedInListsTheProfilesAccountsWithoutATokenInFileOrder()
     {
         var secrets = new InMemorySecretStore();
@@ -632,20 +623,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal([bob.Id], services.Accounts.SignedIn.Select(a => a.Id));
     }
 
-    [AvaloniaFact]
-    public async Task SigningOutMovesTheAccountToNotSignedIn()
-    {
-        var secrets = new InMemorySecretStore();
-        var (alex, _) = await SeedTwoAsync(secrets);
-        var services = Create(secrets, new StubHttpHandler());
-        Assert.Empty(services.Accounts.NotSignedIn);
-
-        await services.Accounts.SignOutAsync(alex.Id);
-
-        Assert.Equal([alex.Id], services.Accounts.NotSignedIn.Select(a => a.Id));
-    }
-
-    [AvaloniaFact]
+    [Fact]
     public async Task RemovingASignedOutAccountForgetsItAndDeletesItsFolder()
     {
         var secrets = new InMemorySecretStore();
@@ -664,7 +642,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(bob.Id, services.Account?.Id);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task RemovingDeletesALeftoverTokenFile()
     {
         var inner = new InMemorySecretStore();
@@ -678,7 +656,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Empty(services.Accounts.NotSignedIn);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task RemovingWhenProfilesJsonCantBeWrittenShowsTheNoticeAndKeepsEverything()
     {
         var secrets = new InMemorySecretStore();
@@ -697,7 +675,7 @@ public sealed class AccountsTests : IDisposable
         Assert.False(services.Accounts.IsBusy);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task RemovingWhenProfilesJsonCantBeReadShowsTheNotice()
     {
         var secrets = new InMemorySecretStore();
@@ -711,7 +689,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(2, Assert.Single(services.Profiles.Load().Profiles).Accounts.Count);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task TheCurrentOrASignedInAccountIsNeverRemoved()
     {
         var secrets = new InMemorySecretStore();
@@ -727,7 +705,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Equal(bob.Id, services.Account?.Id);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SignInToASignedOutAccountPrefillsLoginOverTheShell()
     {
         var secrets = new InMemorySecretStore();
@@ -744,7 +722,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Same(shell, services.Root.Current);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SignInToAnUnknownAccountDoesNothing()
     {
         var secrets = new InMemorySecretStore();
@@ -757,7 +735,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Same(shell, services.Root.Current);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SigningInAgainKeepsTheAccountsIdAndFolder()
     {
         var secrets = new InMemorySecretStore();
@@ -778,7 +756,7 @@ public sealed class AccountsTests : IDisposable
         Assert.Empty(services.Accounts.NotSignedIn);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task RemovingShowsTheRowBusyAndTheListBusy()
     {
         var secrets = new InMemorySecretStore();

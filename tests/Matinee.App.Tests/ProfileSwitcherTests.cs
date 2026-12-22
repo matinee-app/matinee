@@ -26,23 +26,15 @@ public sealed class ProfileSwitcherTests : IDisposable
     }
 
     [Fact]
-    public async Task PickOtherSwitches()
-    {
-        var vm = new ProfileSwitcherViewModel(_profiles);
-
-        await vm.PickCommand.ExecuteAsync(vm.Rows[1]);
-
-        Assert.Equal(["p-jill"], _profiles.Switched);
-    }
-
-    [Fact]
-    public async Task PickCurrentDoesNothing()
+    public async Task PickingAnotherRowSwitchesAndPickingTheCurrentDoesNot()
     {
         var vm = new ProfileSwitcherViewModel(_profiles);
 
         await vm.PickCommand.ExecuteAsync(vm.Rows[0]);
-
         Assert.Empty(_profiles.Switched);
+
+        await vm.PickCommand.ExecuteAsync(vm.Rows[1]);
+        Assert.Equal(["p-jill"], _profiles.Switched);
     }
 
     [Fact]

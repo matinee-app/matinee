@@ -37,25 +37,6 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task SignOutRevokesClearsAndShowsLogin()
-    {
-        var (services, _) = SignedIn();
-        var signedIn = services.Account!;
-        _http.Enqueue(System.Net.HttpStatusCode.NoContent);
-
-        await services.Accounts.SignOutAsync(services.Accounts.Current!.Id);
-
-        var logout = Assert.Single(_http.Requests);
-        Assert.Equal("/Sessions/Logout", logout.Path);
-        Assert.Contains("Token=\"tok-abc\"", logout.Authorization);
-        Assert.Contains($"DeviceId=\"{signedIn.DeviceId}\"", logout.Authorization);
-        Assert.Empty(_secrets.Tokens);
-        Assert.Equal(signedIn, services.Profiles.Load().Current?.Account); // the account and its device id are kept
-        Assert.Equal(RootScreen.Login, services.Root.Screen);
-        Assert.Null(services.Server);
-    }
-
-    [AvaloniaFact]
     public async Task LateAuthExpiryFromOldSessionDoesNotSignOutNewOne()
     {
         var (services, account) = SignedIn();
@@ -84,18 +65,6 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(RootScreen.Shell, services.Root.Screen);
     }
 
-    [AvaloniaFact]
-    public async Task SignOutStillSignsOutWhenServerUnreachable()
-    {
-        var (services, _) = SignedIn();
-        _http.EnqueueException(new HttpRequestException("No route to host"));
-
-        await services.Accounts.SignOutAsync(services.Accounts.Current!.Id);
-
-        Assert.Empty(_secrets.Tokens);
-        Assert.Equal(RootScreen.Login, services.Root.Screen);
-    }
-
     private static readonly AccountEntry Home = new("a1", "Home Jellyfin", "mate", "http://home/", false);
     private static readonly AccountEntry Den = new("b1", "Den", "bob", "http://den/", true);
 
@@ -105,10 +74,12 @@ public sealed class SettingsViewModelTests : IDisposable
         return new SettingsViewModel(f.Context with { Accounts = accounts });
     }
 
-    [Fact]
-    public async Task SignOutAsksFirstWithTheServerAndUserName()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SignOutAsksFirstAndSignsOutThatAccountOnlyOnYes(bool answer)
     {
-        var accounts = new FakeAccounts(Home, Den);
+        var accounts = new FakeAccounts(Home, Den) { Answer = answer };
         var vm = Settings(accounts, out var f);
         using var _ = f;
 
@@ -116,30 +87,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.Equal(("Sign out of Home Jellyfin?", "You'll need your password to sign in as mate again.", "Sign out"),
             Assert.Single(accounts.Asked));
-    }
-
-    [Fact]
-    public async Task CancelledSignOutDoesNothing()
-    {
-        var accounts = new FakeAccounts(Home, Den) { Answer = false };
-        var vm = Settings(accounts, out var f);
-        using var _ = f;
-
-        await vm.Accounts[0].SignOutCommand.ExecuteAsync(null);
-
-        Assert.Empty(accounts.SignedOut);
-    }
-
-    [Fact]
-    public async Task ConfirmedSignOutSignsOutThatAccount()
-    {
-        var accounts = new FakeAccounts(Home, Den) { Answer = true };
-        var vm = Settings(accounts, out var f);
-        using var _ = f;
-
-        await vm.Accounts.Single(r => r.ServerName == "Home Jellyfin").SignOutCommand.ExecuteAsync(null);
-
-        Assert.Equal(["a1"], accounts.SignedOut);
+        Assert.Equal(answer ? ["a1"] : [], accounts.SignedOut);
     }
 
     [Fact]
@@ -203,10 +151,12 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(["Attic"], vm.NotSignedInAccounts.Select(r => r.ServerName));
     }
 
-    [Fact]
-    public async Task RemoveAsksFirstAndRemovesOnYes()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RemoveAsksFirstAndRemovesOnlyOnYes(bool answer)
     {
-        var accounts = new FakeAccounts(Den) { Answer = true };
+        var accounts = new FakeAccounts(Den) { Answer = answer };
         accounts.SetNotSignedIn(Old);
         var vm = Settings(accounts, out var f);
         using var _ = f;
@@ -217,21 +167,7 @@ public sealed class SettingsViewModelTests : IDisposable
                 "Matinee forgets this account and your choices for it (track picks, library sort and filter). Signing in again starts fresh.",
                 "Remove"),
             Assert.Single(accounts.Asked));
-        Assert.Equal(["c1"], accounts.Removed);
-    }
-
-    [Fact]
-    public async Task RemoveDoesNothingOnNo()
-    {
-        var accounts = new FakeAccounts(Den) { Answer = false };
-        accounts.SetNotSignedIn(Old);
-        var vm = Settings(accounts, out var f);
-        using var _ = f;
-
-        await vm.NotSignedInAccounts.Single().RemoveCommand.ExecuteAsync(null);
-
-        Assert.Single(accounts.Asked);
-        Assert.Empty(accounts.Removed);
+        Assert.Equal(answer ? ["c1"] : [], accounts.Removed);
     }
 
     [Fact]

@@ -45,8 +45,10 @@ public sealed class UpdateBannerViewTests
         return window;
     }
 
+    /// <summary>The buttons on show, each as its name and its text.</summary>
     private static List<string> VisibleButtons(Window window) => window.GetVisualDescendants().OfType<Button>()
-        .Where(b => b.IsEffectivelyVisible).Select(b => b.Name!).ToList();
+        .Where(b => b.IsEffectivelyVisible)
+        .Select(b => $"{b.Name}: {b.GetVisualDescendants().OfType<TextBlock>().Single().Text}").ToList();
 
     private static T Named<T>(Window window, string name) where T : Control =>
         window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
@@ -58,96 +60,20 @@ public sealed class UpdateBannerViewTests
     private static bool ShieldShown(Window window, string name = "Shield") =>
         Named<Avalonia.Controls.Shapes.Path>(window, name).IsEffectivelyVisible;
 
-    [AvaloniaFact]
-    public void AvailableShowsDownloadAndLater()
+    [AvaloniaTheory]
+    [InlineData(BannerState.Available, "Matinee 0.7.0 is available.", "DownloadButton: Download", "LaterButton: Later")]
+    [InlineData(BannerState.Downloading, "Downloading Matinee 0.7.0… 42%", "CancelButton: Cancel")]
+    [InlineData(BannerState.Ready, "Matinee 0.7.0 is ready.", "RestartButton: Restart to update", "LaterButton: Later")]
+    [InlineData(BannerState.Installing, "Installing Matinee 0.7.0…")]
+    [InlineData(BannerState.Failed, "Couldn't download the update.", "RetryButton: Retry", "LaterButton: Later")]
+    [InlineData(BannerState.Blocked, "Matinee is already being updated.", "LaterButton: Later")]
+    public void EachStateShowsItsMessageAndButtons(BannerState state, string message, params string[] buttons)
     {
-        var window = Show(BannerState.Available);
+        var window = Show(state, percent: state == BannerState.Downloading ? 42 : 0);
 
-        Assert.Equal("Matinee 0.7.0 is available.", Message(window));
-        Assert.Equal(["DownloadButton", "LaterButton"], VisibleButtons(window));
-        Assert.Equal("Download", Named<Button>(window, "DownloadButton").Content);
-        Assert.False(BarShown(window));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void DownloadingShowsProgressAndCancel()
-    {
-        var window = Show(BannerState.Downloading, percent: 42);
-
-        Assert.Equal("Downloading Matinee 0.7.0… 42%", Message(window));
-        Assert.Equal(["CancelButton"], VisibleButtons(window));
-        Assert.True(BarShown(window));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void ReadyShowsRestartAndLater()
-    {
-        var window = Show(BannerState.Ready);
-
-        Assert.Equal("Matinee 0.7.0 is ready.", Message(window));
-        Assert.Equal(["RestartButton", "LaterButton"], VisibleButtons(window));
-        var label = Named<Button>(window, "RestartButton").GetVisualDescendants().OfType<TextBlock>().Single();
-        Assert.Equal("Restart to update", label.Text);
-        Assert.False(ShieldShown(window));
-        Assert.False(BarShown(window));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void ReadyForAllUsersShowsTheShield()
-    {
-        var window = Show(BannerState.Ready, needsAdmin: true);
-
-        Assert.True(ShieldShown(window));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void InstallingShowsNoButtons()
-    {
-        var window = Show(BannerState.Installing);
-
-        Assert.Equal("Installing Matinee 0.7.0…", Message(window));
-        Assert.Empty(VisibleButtons(window));
-        Assert.False(BarShown(window));
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void FailedShowsRetryAndLater()
-    {
-        var window = Show(BannerState.Failed);
-
-        Assert.Equal("Couldn't download the update.", Message(window));
-        Assert.Equal(["RetryButton", "LaterButton"], VisibleButtons(window));
-        var label = Named<Button>(window, "RetryButton").GetVisualDescendants().OfType<TextBlock>().Single();
-        Assert.Equal("Retry", label.Text);
-        Assert.False(ShieldShown(window, "RetryShield"));
-        Assert.False(BarShown(window));
-        window.Close();
-    }
-
-    /// <summary>Retry after a failed install starts the setup again: on an all-users install that is a UAC prompt.</summary>
-    [AvaloniaFact]
-    public void RetryAfterAFailedInstallForAllUsersShowsTheShield()
-    {
-        var window = Show(BannerState.Failed, needsAdmin: true, installFailed: true);
-
-        Assert.Equal("Couldn't install Matinee 0.7.0.", Message(window));
-        Assert.Equal(["RetryButton", "LaterButton"], VisibleButtons(window));
-        Assert.True(ShieldShown(window, "RetryShield"));
-        window.Close();
-    }
-
-    /// <summary>Retry after a failed download only downloads again: no admin prompt, no shield.</summary>
-    [AvaloniaFact]
-    public void RetryAfterAFailedDownloadForAllUsersHasNoShield()
-    {
-        var window = Show(BannerState.Failed, needsAdmin: true);
-
-        Assert.False(ShieldShown(window, "RetryShield"));
+        Assert.Equal(message, Message(window));
+        Assert.Equal(buttons, VisibleButtons(window));
+        Assert.Equal(state == BannerState.Downloading, BarShown(window));
         window.Close();
     }
 
@@ -157,18 +83,23 @@ public sealed class UpdateBannerViewTests
         var window = Show(BannerState.Failed, setupExited: true);
 
         Assert.Equal("The update wasn't installed.", Message(window));
-        Assert.Equal(["RestartButton", "LaterButton"], VisibleButtons(window));
+        Assert.Equal(["RestartButton: Restart to update", "LaterButton: Later"], VisibleButtons(window));
         window.Close();
     }
 
-    [AvaloniaFact]
-    public void BlockedShowsOnlyLater()
+    /// <summary>The shield says an admin prompt comes next: starting setup on an all-users install, also from Retry after
+    /// a failed install. Retry after a failed download only downloads again.</summary>
+    [AvaloniaTheory]
+    [InlineData(BannerState.Ready, false, false, "Shield", false)]
+    [InlineData(BannerState.Ready, true, false, "Shield", true)]
+    [InlineData(BannerState.Failed, true, true, "RetryShield", true)]
+    [InlineData(BannerState.Failed, true, false, "RetryShield", false)]
+    public void TheShieldShowsWhenTheButtonStartsSetupForAllUsers(BannerState state, bool needsAdmin, bool installFailed,
+        string shield, bool shown)
     {
-        var window = Show(BannerState.Blocked);
+        var window = Show(state, needsAdmin: needsAdmin, installFailed: installFailed);
 
-        Assert.Equal("Matinee is already being updated.", Message(window));
-        Assert.Equal(["LaterButton"], VisibleButtons(window));
-        Assert.False(BarShown(window));
+        Assert.Equal(shown, ShieldShown(window, shield));
         window.Close();
     }
 

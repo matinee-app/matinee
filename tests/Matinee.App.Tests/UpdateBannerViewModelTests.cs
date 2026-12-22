@@ -250,35 +250,24 @@ public sealed class UpdateBannerViewModelTests : IDisposable
         Assert.True(File.Exists(StagedSetup));
     }
 
-    [Fact]
-    public async Task AStagedSetupShowsReadyWithoutDownloading()
+    [Theory]
+    [InlineData(false, BannerState.Ready, "Matinee 0.7.0 is ready.")]
+    [InlineData(true, BannerState.Failed, "Couldn't install Matinee 0.7.0.")]
+    public async Task AStagedSetupShowsReadyOrThatItFailedBeforeWithoutDownloading(bool attempted, BannerState state, string text)
     {
-        Stage();
-        var (service, _) = Service(new BrokenSource(new FolderUpdateSource(_release)));
+        Stage(attempted);
+        var (service, launcher) = Service(new BrokenSource(new FolderUpdateSource(_release)));
         var banner = Banner(service);
 
         await service.CheckNowAsync(CancellationToken.None);
-        await ReadyOf(banner);
+        await StateOf(banner, state);
 
-        Assert.Equal("Matinee 0.7.0 is ready.", banner.Text);
-        Assert.Empty(_logged);
-    }
-
-    [Fact]
-    public async Task AnAttemptedSetupShowsCouldNotInstall()
-    {
-        Stage(attempted: true);
-        var (service, launcher) = Service();
-        var banner = Banner(service);
-
-        await service.CheckNowAsync(CancellationToken.None);
-        await StateOf(banner, BannerState.Failed);
-
-        Assert.Equal("Couldn't install Matinee 0.7.0.", banner.Text);
-        Assert.True(banner.CanRetry);
-        Assert.False(banner.CanRestart);
+        Assert.Equal(text, banner.Text);
+        Assert.Equal(attempted, banner.CanRetry);
+        Assert.Equal(!attempted, banner.CanRestart);
         Assert.True(banner.CanDismiss);
         Assert.Empty(launcher.Launches);
+        Assert.Empty(_logged);
     }
 
     [Fact]
@@ -346,39 +335,23 @@ public sealed class UpdateBannerViewModelTests : IDisposable
         Assert.Single(launcher.Launches);
     }
 
-    [Fact]
-    public async Task AllUsersRestartShowsTheShield()
+    /// <summary>Restart, and Retry after a failed install, start setup, which asks for admin rights on an all-users install.</summary>
+    [Theory]
+    [InlineData(false, BannerState.Ready)]
+    [InlineData(true, BannerState.Failed)]
+    public async Task StartingSetupForAllUsersShowsTheShield(bool attempted, BannerState state)
     {
-        Stage();
+        Stage(attempted);
         var allUsers = Banner(Service().Service);
         var perUser = Banner(Service().Service);
 
         allUsers.Show(Offer(InstallKind.AllUsers));
         perUser.Show(Offer(InstallKind.PerUser));
-        await ReadyOf(allUsers);
-        await ReadyOf(perUser);
+        await StateOf(allUsers, state);
+        await StateOf(perUser, state);
 
-        Assert.True(allUsers.ShowsShield);
-        Assert.False(perUser.ShowsShield);
-    }
-
-    /// <summary>Retry after a failed install starts setup again, which asks for admin rights on an all-users install.</summary>
-    [Fact]
-    public async Task RetryAfterAFailedAllUsersInstallShowsTheShield()
-    {
-        Stage(attempted: true);
-        var allUsers = Banner(Service().Service);
-        var perUser = Banner(Service().Service);
-
-        allUsers.Show(Offer(InstallKind.AllUsers));
-        perUser.Show(Offer(InstallKind.PerUser));
-        await StateOf(allUsers, BannerState.Failed);
-        await StateOf(perUser, BannerState.Failed);
-
-        Assert.True(allUsers.CanRetry);
-        Assert.True(allUsers.RetryShowsShield);
-        Assert.False(allUsers.ShowsShield);
-        Assert.False(perUser.RetryShowsShield);
+        Assert.Equal((!attempted, attempted), (allUsers.ShowsShield, allUsers.RetryShowsShield));
+        Assert.Equal((false, false), (perUser.ShowsShield, perUser.RetryShowsShield));
     }
 
     /// <summary>Retry after a failed download only downloads again: no shield, also on an all-users install.</summary>
@@ -660,18 +633,20 @@ public sealed class UpdateBannerViewModelTests : IDisposable
         Assert.Empty(launcher.Launches);
     }
 
-    [Fact]
-    public async Task FailureShowsRetry()
+    [Theory]
+    [InlineData(false, "Couldn't download the update.")]
+    [InlineData(true, "The update didn't pass its check.")]
+    public async Task AFailedDownloadSaysWhyAndOffersRetry(bool tampered, string text)
     {
-        var (service, _) = Service(new BrokenSource(new FolderUpdateSource(_release)));
-        var banner = Banner(service, metered: true);
-        await service.CheckNowAsync(CancellationToken.None);
+        var working = new FolderUpdateSource(_release);
+        var banner = Banner(Service(tampered ? working : new BrokenSource(working)).Service, metered: true);
+        banner.Show(Offer(InstallKind.PerUser, sha: tampered ? new string('0', 64) : null)); // the file served doesn't hash to this
         await StateOf(banner, BannerState.Available);
 
         await banner.DownloadCommand.ExecuteAsync(null);
 
         Assert.Equal(BannerState.Failed, banner.State);
-        Assert.Equal("Couldn't download the update.", banner.Text);
+        Assert.Equal(text, banner.Text);
         Assert.True(banner.RetryCommand.CanExecute(null));
         Assert.False(banner.DownloadCommand.CanExecute(null));
         Assert.False(banner.CanRestart);
@@ -693,19 +668,6 @@ public sealed class UpdateBannerViewModelTests : IDisposable
 
         Assert.Equal(BannerState.Ready, banner.State);
         Assert.Empty(launcher.Launches);
-    }
-
-    [Fact]
-    public async Task TamperedPackageShowsCheckFailure()
-    {
-        var banner = Banner(Service().Service, metered: true);
-        banner.Show(Offer(InstallKind.PerUser, sha: new string('0', 64))); // the file served doesn't hash to this
-        await StateOf(banner, BannerState.Available);
-
-        await banner.DownloadCommand.ExecuteAsync(null);
-
-        Assert.Equal(BannerState.Failed, banner.State);
-        Assert.Equal("The update didn't pass its check.", banner.Text);
     }
 
     [Fact]

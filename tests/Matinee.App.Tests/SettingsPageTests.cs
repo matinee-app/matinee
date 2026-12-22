@@ -46,17 +46,61 @@ public sealed class SettingsPageTests : IDisposable
         Assert.Equal(written, File.GetLastWriteTimeUtc(SettingsFile));
     }
 
-    [Fact]
-    public async Task ChangingAToggleSavesOnlyThatSetting()
-    {
-        await _f.Settings.SaveAsync(AppSettings.Default with { SeekStepSeconds = 30 }, CancellationToken.None);
-        var page = await Loaded();
+    /// <summary>One of the page's settings: what is stored, what the page shows for it, a pick, and what that saves.</summary>
+    private sealed record PageSetting(Func<AppSettings, AppSettings> Store, Func<SettingsViewModel, object?> Shown, object? Loads,
+        Action<SettingsViewModel> Pick, Func<AppSettings, object?> Saved, object? Saves);
 
-        page.HardwareDecoding = false;
+    private static readonly Dictionary<string, PageSetting> PageSettings = new()
+    {
+        ["hardware decoding"] = new(s => s with { HardwareDecoding = true }, p => p.HardwareDecoding, true,
+            p => p.HardwareDecoding = false, s => s.HardwareDecoding, false),
+        ["seek bar previews"] = new(s => s with { SeekBarPreviews = true }, p => p.SeekBarPreviews, true,
+            p => p.SeekBarPreviews = false, s => s.SeekBarPreviews, false),
+        ["cache"] = new(s => s with { CacheMiB = 300 }, p => p.CacheMiB, 300,
+            p => p.CacheMiB = 1000, s => s.CacheMiB, 1000),
+        ["subtitle size"] = new(s => s with { SubtitleScale = 1.25 }, p => p.SubtitleSizePercent, 125,
+            p => p.SubtitleSizePercent = 150, s => s.SubtitleScale, 1.5),
+        ["skip automatically"] = new(s => s with { AutoSkip = AutoSkipMode.Intro }, p => p.AutoSkip, AutoSkipMode.Intro,
+            p => p.AutoSkip = AutoSkipMode.IntroAndCredits, s => s.AutoSkip, AutoSkipMode.IntroAndCredits),
+        ["resolution"] = new(s => s with { MaxResolution = MaxResolution.FullHd }, p => p.MaxResolution, MaxResolution.FullHd,
+            p => p.MaxResolution = MaxResolution.Hd, s => s.Versions, new VersionPreference(MaxResolution.Hd, false)),
+        ["prefer SDR"] = new(s => s with { PreferSdr = true }, p => p.PreferSdr, true,
+            p => p.PreferSdr = false, s => s.PreferSdr, false),
+        ["night mode"] = new(s => s with { NightMode = true }, p => p.NightMode, true,
+            p => p.NightMode = false, s => s.NightMode, false),
+        ["fill screen"] = new(s => s with { FillScreen = true }, p => p.FillScreen, true,
+            p => p.FillScreen = false, s => s.FillScreen, false),
+    };
+
+    public static TheoryData<string> PageSettingNames => [.. PageSettings.Keys];
+
+    [Theory]
+    [MemberData(nameof(PageSettingNames))]
+    public async Task ASettingLoadsAndAPickSavesOnlyIt(string name)
+    {
+        var setting = PageSettings[name];
+        await _f.Settings.SaveAsync(setting.Store(AppSettings.Default with { SeekStepSeconds = 30 }), CancellationToken.None);
+        var page = await Loaded();
+        Assert.Equal(setting.Loads, setting.Shown(page));
+
+        setting.Pick(page);
 
         var saved = await Saved(page);
-        Assert.False(saved.HardwareDecoding);
+        Assert.Equal(setting.Saves, setting.Saved(saved));
         Assert.Equal(30, saved.SeekStepSeconds);
+    }
+
+    [Fact]
+    public void ChoicesAreOfferedInOrderWithTheirLabels()
+    {
+        var page = new SettingsViewModel(_f.Context);
+
+        Assert.Equal([150, 300, 500, 1000], page.CacheChoices);
+        Assert.Equal([AutoSkipMode.Off, AutoSkipMode.Intro, AutoSkipMode.IntroAndCredits], page.AutoSkipModes);
+        Assert.Equal("Off", Labels.AutoSkipMode(AutoSkipMode.Off));
+        Assert.Equal("Intro and credits", Labels.AutoSkipMode(AutoSkipMode.IntroAndCredits));
+        Assert.Equal([MaxResolution.Any, MaxResolution.Uhd, MaxResolution.FullHd, MaxResolution.Hd], page.MaxResolutions);
+        Assert.Equal(["Any", "4K", "1080p", "720p"], page.MaxResolutions.Select(Labels.MaxResolution));
     }
 
     [Fact]
@@ -119,28 +163,6 @@ public sealed class SettingsPageTests : IDisposable
         Assert.Contains(20, page.SeekStepChoices);
         Assert.Equal(20, page.SeekStepSeconds);
         Assert.Equal([5, 10, 15, 20, 30, 60], page.SeekStepChoices);
-    }
-
-    [Fact]
-    public async Task SubtitleSizeMapsToScale()
-    {
-        var page = await Loaded();
-        Assert.Equal(100, page.SubtitleSizePercent);
-
-        page.SubtitleSizePercent = 150;
-
-        Assert.Equal(1.5, (await Saved(page)).SubtitleScale);
-    }
-
-    [Fact]
-    public async Task CacheChoiceSaves()
-    {
-        var page = await Loaded();
-        Assert.Equal([150, 300, 500, 1000], page.CacheChoices);
-
-        page.CacheMiB = 1000;
-
-        Assert.Equal(1000, (await Saved(page)).CacheMiB);
     }
 
     [Fact]
@@ -238,17 +260,6 @@ public sealed class SettingsPageTests : IDisposable
         Assert.Equal(32, page.CacheMiB);
         Assert.Equal("qaa", page.AudioLanguage?.Code);
         Assert.Equal("hun", page.SubtitleLanguage?.Code);
-    }
-
-    [Fact]
-    public async Task SeekBarPreviewsToggleSaves()
-    {
-        var page = await Loaded();
-        Assert.True(page.SeekBarPreviews);
-
-        page.SeekBarPreviews = false;
-
-        Assert.False((await Saved(page)).SeekBarPreviews);
     }
 
     [Fact]
@@ -501,59 +512,5 @@ public sealed class SettingsPageTests : IDisposable
         else Assert.True(at.Y + preview.Bounds.Height <= cards.Y, $"preview at {at}, cards start at {cards.Y}");
         Assert.True(at.X + preview.Bounds.Width <= view.Bounds.Width, "the preview runs off the page");
         window.Close();
-    }
-
-    [Fact]
-    public async Task AutoSkipLoadsAndSaves()
-    {
-        await _f.Settings.SaveAsync(AppSettings.Default with { AutoSkip = AutoSkipMode.Intro }, CancellationToken.None);
-        var page = await Loaded();
-        Assert.Equal(AutoSkipMode.Intro, page.AutoSkip);
-        Assert.Equal([AutoSkipMode.Off, AutoSkipMode.Intro, AutoSkipMode.IntroAndCredits], page.AutoSkipModes);
-
-        page.AutoSkip = AutoSkipMode.IntroAndCredits;
-
-        Assert.Equal(AutoSkipMode.IntroAndCredits, (await Saved(page)).AutoSkip);
-        Assert.Equal("Intro and credits", Labels.AutoSkipMode(AutoSkipMode.IntroAndCredits));
-        Assert.Equal("Off", Labels.AutoSkipMode(AutoSkipMode.Off));
-    }
-
-    [Fact]
-    public async Task VersionPreferenceLoadsAndSaves()
-    {
-        await _f.Settings.SaveAsync(AppSettings.Default with { MaxResolution = MaxResolution.FullHd, PreferSdr = true }, CancellationToken.None);
-        var page = await Loaded();
-        Assert.Equal((MaxResolution.FullHd, true), (page.MaxResolution, page.PreferSdr));
-        Assert.Equal([MaxResolution.Any, MaxResolution.Uhd, MaxResolution.FullHd, MaxResolution.Hd], page.MaxResolutions);
-
-        page.MaxResolution = MaxResolution.Hd;
-        page.PreferSdr = false;
-
-        Assert.Equal(new VersionPreference(MaxResolution.Hd, false), (await Saved(page)).Versions);
-        Assert.Equal(["Any", "4K", "1080p", "720p"], page.MaxResolutions.Select(Labels.MaxResolution));
-    }
-
-    [Fact]
-    public async Task NightModeLoadsAndSaves()
-    {
-        await _f.Settings.SaveAsync(AppSettings.Default with { NightMode = true }, CancellationToken.None);
-        var page = await Loaded();
-        Assert.True(page.NightMode);
-
-        page.NightMode = false;
-
-        Assert.False((await Saved(page)).NightMode);
-    }
-
-    [Fact]
-    public async Task FillScreenLoadsAndSaves()
-    {
-        await _f.Settings.SaveAsync(AppSettings.Default with { FillScreen = true }, CancellationToken.None);
-        var page = await Loaded();
-        Assert.True(page.FillScreen);
-
-        page.FillScreen = false;
-
-        Assert.False((await Saved(page)).FillScreen);
     }
 }
