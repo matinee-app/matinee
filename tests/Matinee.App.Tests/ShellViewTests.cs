@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Features.Shell;
@@ -68,6 +69,29 @@ public sealed class ShellViewTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(shell.RailState.ShowsNames);
+    }
+
+    [AvaloniaFact]
+    public async Task AnOpenRailShowsATooltipOnlyForANameThatIsCutOff()
+    {
+        var (shell, view) = await ShowAsync(1280);
+        _f.Server.Libraries = [new MediaLibrary("m", "Movies", LibraryKind.Movies), new MediaLibrary("a", "Anime with a very long library name", LibraryKind.Shows)];
+        await shell.ReloadAllCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(ShowsTip(shell.Libraries[0]));
+        Assert.True(ShowsTip(shell.Libraries[1]));
+
+        shell.RailState.ToggleCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(ShowsTip(shell.Libraries[0]));
+
+        bool ShowsTip(RailItem item)
+        {
+            var opening = new CancelRoutedEventArgs(ToolTip.ToolTipOpeningEvent);
+            view.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext == item && b.Classes.Contains("rail")).RaiseEvent(opening);
+            return !opening.Cancel;
+        }
     }
 
     [AvaloniaFact]

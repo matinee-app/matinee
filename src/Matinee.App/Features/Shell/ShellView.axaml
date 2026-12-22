@@ -15,7 +15,8 @@
     <DataTemplate x:DataType="vm:RailItem">
       <Button Classes="rail" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding Label}"
               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).SelectCommand}"
-              CommandParameter="{Binding}" ContextRequested="OnRailMenuRequested">
+              CommandParameter="{Binding}" ContextRequested="OnRailMenuRequested"
+              ToolTip.ToolTipOpening="OnRailTipOpening">
         <Button.ContextMenu>
           <ContextMenu>
             <MenuItem Header="Hide from rail" Command="{Binding HideCommand}" />
@@ -175,7 +176,7 @@
       </DockPanel>
     </Border>
 
-    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+    <Grid Grid.Column="1" RowDefinitions="Auto,*" KeyboardNavigation.TabNavigation="Local">
       <!-- The update banner: its own row above the page, so it pushes the page (not the rail) down instead of covering
            its top; the row takes no room while it is hidden. -->
       <ContentControl x:Name="ShellUpdateHost" Grid.Row="0" HorizontalAlignment="Center" Margin="16,12,16,12"
@@ -187,8 +188,9 @@
       </ContentControl>
       <ContentControl x:Name="PageHost" Grid.Row="1" Content="{Binding Pages.Current}" />
       <!-- Back, whenever there's somewhere to go back to: over the page, in the empty margin every page keeps on its left
-           (40 wide), level with its title. It doesn't scroll with the page, and no page knows about it. -->
-      <Button x:Name="PageBackButton" Grid.Row="1" Classes="pageBack" ToolTip.Tip="Back (Esc)" Margin="4,35,0,0"
+           (40 wide), level with its title. It doesn't scroll with the page, and no page knows about it.
+           Drawn over the page, but before it in the Tab order. -->
+      <Button x:Name="PageBackButton" Grid.Row="1" Classes="pageBack" TabIndex="0" ToolTip.Tip="Back (Esc)" Margin="4,35,0,0"
               HorizontalAlignment="Left" VerticalAlignment="Top"
               Command="{Binding $parent[Window].((nav:RootViewModel)DataContext).GoBackCommand}"
               IsVisible="{Binding $parent[Window].((nav:RootViewModel)DataContext).CanGoBack, FallbackValue=False}">

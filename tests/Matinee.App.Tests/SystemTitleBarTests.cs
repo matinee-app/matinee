@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -56,6 +58,10 @@ public sealed class SystemTitleBarTests
             var home = window.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is Features.Shell.RailItem { Label: "Home" });
             var rail = (toggle.TranslatePoint(default, window), home.TranslatePoint(default, window));
             Assert.True(back.IsVisible);
+            back.Focus();
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            var next = Assert.IsType<Visual>(window.FocusManager!.GetFocusedElement(), exactMatch: false);
+            Assert.True(Named<ContentControl>(window, "PageHost").IsVisualAncestorOf(next)); // Tab: Back, then the page
             Assert.False(Named<Button>(window, "WindowBackButton").IsVisible); // the shell has its own
             back.Command!.Execute(back.CommandParameter);
             Dispatcher.UIThread.RunJobs();

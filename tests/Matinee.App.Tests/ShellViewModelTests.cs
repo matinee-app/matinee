@@ -289,6 +289,13 @@ public sealed class ShellViewModelTests : IDisposable
         var settings = Assert.IsType<Features.Settings.SettingsViewModel>(shell.Pages.Current);
         Assert.Equal(Features.Settings.SettingsCategory.SideRail, settings.Category);
 
+        await settings.RailLayout.LoadCommand.ExecutionTask!;
+        _f.Server.Libraries = [MoviesLib, ShowsLib];
+        await shell.ReloadAllCommand.ExecuteAsync(null);
+        await settings.CurrentLoad!;
+        await settings.RailLayout.LoadCommand.ExecutionTask!;
+        Assert.Equal(["Movies", "Shows"], settings.RailLayout.Libraries.Rows.Select(r => r.Title)); // F5 reaches the list too
+
         settings.Category = Features.Settings.SettingsCategory.About;
         shell.Libraries[0].CustomizeCommand!.Execute(null);
         Assert.Same(settings, shell.Pages.Current);

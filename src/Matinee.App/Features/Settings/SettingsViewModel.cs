@@ -233,6 +233,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         // A reload of this page (Refresh, F5 while typing in a keyword box): keep what was typed, as leaving does.
         if (_shown) CommitKeywords();
+        if (_shown && _railLoaded) RailLayout.LoadCommand.Execute(null); // the server's libraries may have changed
         _shown = true;
         // The Settings page just closed (or this one, just above) may still be saving its keywords: show what it saved.
         await context.Settings.FlushAsync(ct);

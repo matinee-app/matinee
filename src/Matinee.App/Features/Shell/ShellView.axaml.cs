@@ -18,7 +18,6 @@ public partial class ShellView : UserControl
     {
         InitializeComponent();
         RailScroller.ScrollChanged += (_, _) => FadeRailEdges();
-        ToolTip.AddToolTipOpeningHandler(RailPanel, OnRailTipOpening);
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
@@ -56,7 +55,7 @@ public partial class ShellView : UserControl
     /// off.</summary>
     private void OnRailTipOpening(object? sender, CancelRoutedEventArgs e)
     {
-        if (e.Source is not Button { DataContext: RailItem } button) return;
+        if (sender is not Button button) return;
         var name = button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("railName"));
         if (name is { IsVisible: true } && !name.TextLayout.TextLines.Any(l => l.HasCollapsed)) e.Cancel = true;
     }
