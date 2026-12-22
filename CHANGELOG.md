@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.25.0](https://github.com/mtfarkas/matinee/compare/v0.24.0...v0.25.0) (2026-12-22)
+
+
+### Features
+
+* **player:** change subtitle size and delay from the player, with episodes and subtitles in the bottom bar ([#157](https://github.com/mtfarkas/matinee/issues/157)) ([d659bce](https://github.com/mtfarkas/matinee/commit/d659bcecffcfd4598a6b54cd14f8df63f3931e52))
+* **player:** reconnect by itself when the connection drops, with Try again if it can't ([#158](https://github.com/mtfarkas/matinee/issues/158)) ([4942317](https://github.com/mtfarkas/matinee/commit/4942317ae4763f343314d6de5c3f318968c6186a))
+* **player:** see volume and seeks at a glance, and skip intros with Enter ([#155](https://github.com/mtfarkas/matinee/issues/155)) ([c3ecd01](https://github.com/mtfarkas/matinee/commit/c3ecd0147bfafdc45345e67518d1e9582a4d16d7))
+
 ## [0.24.0](https://github.com/mtfarkas/matinee/compare/v0.23.2...v0.24.0) (2026-12-22)
 
 
