@@ -63,6 +63,24 @@ public sealed class PlayerInputTests : IDisposable
         return vm;
     }
 
+    /// <summary>What the page goes by once the player has closed. A gamepad finds its way as the keyboard does.</summary>
+    [Fact]
+    public async Task KnowsWhetherTheWayWasFoundWithTheMouse()
+    {
+        var vm = await Started();
+        Press(vm, Key.Up);
+        Press(vm, Key.Space);
+        Assert.Null(vm.Input.UsedKeyboard);
+        vm.Input.PointerPressed();
+        Press(vm, Key.M);
+        Assert.False(vm.Input.UsedKeyboard);
+        vm.Input.Handle(NavAction.Left);
+        Assert.True(vm.Input.UsedKeyboard);
+        vm.Input.PointerPressed();
+        Press(vm, Key.Tab);
+        Assert.True(vm.Input.UsedKeyboard);
+    }
+
     private static void Press(PlayerViewModel vm, Key key)
     {
         vm.Input.HandleKey(key, KeyModifiers.None);

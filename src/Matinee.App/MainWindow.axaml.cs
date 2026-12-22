@@ -289,6 +289,7 @@ public partial class MainWindow : Window
         }
         if (e.PropertyName is nameof(RootViewModel.Player) or nameof(RootViewModel.Dialog))
         {
+            TakeOverFromPlayer();
             SuspendPageFocus();
             return;
         }
@@ -302,6 +303,24 @@ public partial class MainWindow : Window
         {
             WindowState = _stateBeforeFullscreen;
         }
+    }
+
+    private Features.Player.PlayerInput? _playerInput; // of the player that is open
+
+    /// <summary>A player opened or closed. Its controls have a window of their own, so what was pressed there, and how it was
+    /// used, only the player knows.</summary>
+    private void TakeOverFromPlayer()
+    {
+        var (before, now) = (_playerInput, _root?.Player?.Input);
+        if (before == now) return;
+        _playerInput = now;
+        if (before is not null)
+        {
+            _heldKeys.Clear();
+            _heldKeys.UnionWith(before.HeldKeys);
+            if (before.UsedKeyboard is { } keyboard) InputWas(keyboard);
+        }
+        now?.AreHeld(_heldKeys);
     }
 
     /// <summary>From a screen without the rail, with the keyboard: the shell doesn't know yet how the user got there.</summary>

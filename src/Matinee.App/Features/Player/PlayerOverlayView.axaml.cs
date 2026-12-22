@@ -255,7 +255,11 @@ public partial class PlayerOverlayView : UserControl
     internal void OnActivated() => _focus.Restore();
 
     /// <summary>The mouse was pressed, in the controls' window or a menu.</summary>
-    internal void OnPointerPressed() => _focus.OnPointerPressed();
+    internal void OnPointerPressed()
+    {
+        _vm?.Input.PointerPressed();
+        _focus.OnPointerPressed();
+    }
 
     /// <summary>Centres the preview over the pointer's spot on the seek bar, kept within the bar, just above it.</summary>
     private void PlacePreview()

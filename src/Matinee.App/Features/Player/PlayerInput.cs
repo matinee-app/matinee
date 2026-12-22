@@ -29,10 +29,24 @@ public sealed class PlayerInput(PlayerViewModel player)
     /// <summary>Set by the view that shows them.</summary>
     public IPlayerControls? Controls { get; set; }
 
+    /// <summary>Whether the user last found their way with keys or actions, or with the mouse; null when nothing here told.
+    /// Volume, pausing and seeking with a key don't.</summary>
+    public bool? UsedKeyboard { get; private set; }
+
+    /// <summary>The mouse was pressed in one of the player's windows.</summary>
+    public void PointerPressed() => UsedKeyboard = false;
+
+    /// <summary>The keys that are down. One pressed here may be let go on the page, once the player has closed.</summary>
+    public IReadOnlyCollection<Key> HeldKeys => _held;
+
+    /// <summary>Keys that were down already when the player opened.</summary>
+    public void AreHeld(IEnumerable<Key> keys) => _held.UnionWith(keys);
+
     /// <returns>True when the action is done with.</returns>
     /// <param name="isRepeat">What sent it is being held down.</param>
     public bool Handle(NavAction action, bool isRepeat = false)
     {
+        UsedKeyboard = true;
         // Held, it would undo or repeat what its first press did.
         if (isRepeat && action is NavAction.Select or NavAction.Back) return true;
         if (Controls is { IsActive: true } controls)
@@ -72,6 +86,7 @@ public sealed class PlayerInput(PlayerViewModel player)
     public bool HandleKey(Key key, KeyModifiers modifiers, PhysicalKey physical = PhysicalKey.None)
     {
         if (_pressing) return false;
+        if (key == Key.Escape) UsedKeyboard = true; // on the way out
         var isRepeat = !_held.Add(key);
         var action = NavKeys.ActionOf(key, modifiers);
         if (Controls is not { IsActive: true })

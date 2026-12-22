@@ -139,6 +139,67 @@ public sealed class PageFocusTests : IDisposable
         Assert.Same(left, _nav.Focused);
     }
 
+    /// <summary>The place shows as after going back: to someone who closed the player with a key. Volume and pausing say nothing
+    /// about that.</summary>
+    [AvaloniaTheory]
+    [InlineData(false, new[] { Key.Escape }, true)]
+    [InlineData(false, new[] { Key.Up, Key.Space }, false)]
+    [InlineData(true, new[] { Key.Up, Key.Space }, true)]
+    [InlineData(true, new Key[0], false, true)]
+    public async Task HowThePlayerWasLeftDecidesWhetherThePlaceShows(bool startedWithKeys, Key[] pressed, bool shows, bool clicked = false)
+    {
+        await _nav.StartAsync();
+        if (startedWithKeys)
+        {
+            _nav.Focus("m2");
+            _nav.Press(Key.Enter);
+        }
+        else
+        {
+            _nav.Click(_nav.Card("m2"));
+        }
+        await _nav.SettleAsync();
+        var player = await _nav.Fixture.PlayAsync();
+        await _nav.SettleAsync();
+
+        foreach (var key in pressed) _nav.Press(key);
+        if (clicked) player.Input.PointerPressed();
+        await player.CloseAsync();
+        await _nav.SettleAsync();
+
+        Assert.Null(_nav.Fixture.Root.Player);
+        Assert.Equal(shows, _nav.Focused is not null);
+    }
+
+    /// <summary>The controls' window has the keyboard after a click on it, so a key can be pressed there and let go here, or the
+    /// other way round.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AKeyHeldWhileThePlayerClosesPressesNothingOnThePage(bool held)
+    {
+        await _nav.StartAsync();
+        _nav.Press(Key.Down);
+        var player = await _nav.Fixture.PlayAsync();
+        await _nav.SettleAsync();
+        if (held)
+        {
+            player.Input.HandleKey(Key.Enter, KeyModifiers.None);
+        }
+        else
+        {
+            _nav.Down(Key.Enter);
+            player.Input.HandleKeyUp(Key.Enter);
+        }
+        await player.CloseAsync();
+        await _nav.SettleAsync();
+
+        _nav.Down(Key.Enter);
+        await _nav.SettleAsync();
+
+        Assert.Equal(held, _nav.Page is HomeViewModel);
+    }
+
     /// <summary>With the mouse nothing is highlighted, until a key shows where you are. That key does nothing else.</summary>
     [AvaloniaFact]
     public async Task WithTheMouseThePlaceShowsOnlyOnceAKeyIsPressed()
