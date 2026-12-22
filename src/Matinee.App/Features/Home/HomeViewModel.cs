@@ -82,7 +82,10 @@ public sealed partial class HomeViewModel(ShellContext context, ShellViewModel s
         {
             if (!items.TryGetValue(row.Row.Id, out var found) || found.Count == 0) continue;
             var shape = row.Row.Kind is HomeRowKind.NextUp or HomeRowKind.ContinueWatching ? CardShape.Landscape : CardShape.Poster;
-            Rows.Add(new HomeRow(row.Row.Id, row.Row.Title, shape, [.. found.Select(i => new MediaCardViewModel(i, shape, shell))]));
+            HomeRow made = null!;
+            var hide = new RelayCommand(() => HideRow(made));
+            made = new HomeRow(row.Row.Id, row.Row.Title, shape, [.. found.Select(i => new MediaCardViewModel(i, shape, shell) { HideRowCommand = hide })]);
+            Rows.Add(made);
         }
         IsEmpty = !layout.Any(r => r.Visible);
     }

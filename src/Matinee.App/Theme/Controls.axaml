@@ -1,5 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:nav="using:Matinee.App.Focusing"
+        xmlns:shell="using:Matinee.App.Features.Shell">
   <!-- Flat: no shadows, no ripples, no borders unless they separate something. -->
   <Style Selector="Button">
     <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
@@ -163,6 +165,30 @@
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
+  <!-- The keyboard's focus: one ring for everything but the cards and the profile tiles, which draw their own. A little
+       outside the control, so it also shows around one in the accent colour. -->
+  <Style Selector=":is(Button), ComboBox, Slider">
+    <!-- A control that clips itself clips what is drawn around it too. -->
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="-4" BorderThickness="2" CornerRadius="8" BorderBrush="{DynamicResource AccentLineBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <!-- Nor may what is only around them clip it. -->
+  <Style Selector="ItemsControl, shell|ItemToggles">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <!-- Inside those that fill their list from edge to edge, where there is no room around them. -->
+  <Style Selector="Button.rail, Button.menuItem, Button.settingsNav, Button.jump, Button.recent, ComboBoxItem">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="2" BorderThickness="2" CornerRadius="6" BorderBrush="{DynamicResource AccentLineBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+
   <!-- Rail buttons -->
   <Style Selector="Button.rail">
     <Setter Property="Background" Value="Transparent" />
@@ -291,6 +317,10 @@
 
   <!-- Back over a page: a solid dark square, since pages scroll under it. At the page's own margins, so its
        left edge is that of the content below. -->
+  <!-- Pages that scroll under it: see NavGroup.CoveredTop. Its bottom edge, and room for the focus ring. -->
+  <Style Selector="ScrollViewer.underBack">
+    <Setter Property="nav:NavGroup.CoveredTop" Value="88" />
+  </Style>
   <Style Selector="Button.pageBack">
     <Setter Property="Width" Value="48" />
     <Setter Property="Height" Value="48" />
@@ -409,6 +439,37 @@
   </Style>
   <Style Selector="Button.card:pointerover TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <!-- With the keyboard: the same bar and a ring, drawn over the picture's edge, where the end of a row can't cut it off.
+       For the same reason the picture doesn't grow. The inner line sets the ring off from a bright or an amber picture. -->
+  <Style Selector="Button.card:focus-visible Border.card">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentLineBrush}" />
+    <Setter Property="RenderTransform" Value="scale(1)" />
+  </Style>
+  <Style Selector="Button.card:focus-visible TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="Border.focusRing">
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="BorderThickness" Value="3,3,3,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentLineBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
+  </Style>
+  <Style Selector="Border.focusRing > Border">
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BgBrush}" />
+  </Style>
+  <Style Selector="Button.card:focus-visible Border.focusRing">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Button.card">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Panel />
+      </FocusAdornerTemplate>
+    </Setter>
   </Style>
   <!-- For the mouse only: Tab goes from card to card, never to a button that shows under the pointer. -->
   <Style Selector="Button.playOverlay">

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -6,6 +7,8 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Diagnostics;
+using Matinee.App.Focusing;
+using Matinee.App.Navigation;
 
 namespace Matinee.App.Features.Shell;
 
@@ -18,10 +21,126 @@ public partial class ShellView : UserControl
     /// libraries.</summary>
     private const double MinFixedTopHeight = 640;
 
+    /// <summary>Moves the focus over the rail and the page; the window gives it the keys.</summary>
+    public FocusNavigator Keyboard { get; }
+
+    /// <summary>Where the focus starts on a page and returns to.</summary>
+    public PageFocus PageFocus { get; }
+
     public ShellView()
     {
         InitializeComponent();
+        Keyboard = new FocusNavigator(this, RailPanel, PageHost);
+        PageFocus = new PageFocus(Keyboard, PageHost, FocusBesidePage, ReturnToRail);
+        Keyboard.LeavingLeft += () => FocusRail();
+        Keyboard.LeavingRail += PageFocus.GoToPage;
+        RailPanel.AddHandler(GotFocusEvent, OnRailFocused, RoutingStrategies.Bubble, handledEventsToo: true);
+        RailPanel.AddHandler(LostFocusEvent, (_, _) => CloseRailTip(), RoutingStrategies.Bubble, handledEventsToo: true);
+        RailPanel.AddHandler(Button.ClickEvent, OnRailClick);
         RailScroller.ScrollChanged += (_, _) => FadeRailEdges();
+        AddHandler(GotFocusEvent, ShowFocusGivenBack);
+    }
+
+    /// <summary>A menu that closes gives the focus back without saying how, and it would come back out of sight.</summary>
+    private void ShowFocusGivenBack(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.NavigationMethod != NavigationMethod.Unspecified || !PageFocus.IsKeyboard || e.Source is not Control { IsFocused: true } control || control is not (Button or ComboBox)) return;
+        TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null); // what already has the focus can't be given it again
+        control.Focus(NavigationMethod.Directional);
+    }
+
+    static ShellView() => MenuFocus.KeepOpenOnRelease();
+
+    /// <summary>A key that moves the focus, on its way to the control that has it.</summary>
+    public bool HandleKey(NavAction action, bool isRepeat)
+    {
+        if (Keyboard.Focused is null && !Keyboard.IsWaiting)
+            return action is not (NavAction.Select or NavAction.Back or NavAction.Menu) && PageFocus.Reveal(action);
+        // Held, Enter would open a title and then press Play on its page.
+        if (action == NavAction.Select && isRepeat && Keyboard.Focused is Button) return true;
+        if (action == NavAction.Menu)
+        {
+            // What the Menu key does by itself.
+            if (Keyboard.Focused is not { } focused || !Keyboard.Contains(focused)) return false;
+            var request = new ContextRequestedEventArgs();
+            focused.RaiseEvent(request);
+            return request.Handled;
+        }
+        if (action is not (NavAction.Select or NavAction.Back)) PageFocus.Forget();
+        return Keyboard.Handle(action, isRepeat);
+    }
+
+    private bool FocusBesidePage() => FocusNavigator.Focus(PageBackButton) || FocusRail();
+
+    // ---- The rail with the keyboard ----
+
+    private Control? _railFocus; // what had the focus in the rail last
+    private object? _railItem;
+    private Control? _railTip;
+
+    /// <summary>Goes to the open page's entry.</summary>
+    private bool FocusRail() => Keyboard.Stops().Find(s => s.IsRail) is { } rail && Keyboard.Enter(rail, null, NavAction.Left);
+
+    /// <summary>Esc with no page to go back to: to the rail, and from there to the page.</summary>
+    public bool SwitchBetweenRailAndPage()
+    {
+        if (IsInRail(Keyboard.Focused)) PageFocus.GoToPage();
+        else if (!FocusRail()) return false;
+        return true;
+    }
+
+    public bool IsInRail(Control? control) => control is not null && RailPanel.IsVisualAncestorOf(control);
+
+    /// <summary>The focus went away with its entry: a refresh may have moved it, or the server has it no longer.</summary>
+    private bool ReturnToRail()
+    {
+        if (_railFocus is null) return false;
+        if (_railFocus.IsAttachedToVisualTree() && FocusNavigator.Focus(_railFocus)) return true;
+        return (RailPanel.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => _railItem is not null && b.DataContext == _railItem) is { } entry
+            && FocusNavigator.Focus(entry)) || FocusRail();
+    }
+
+    private void OnRailFocused(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.Source is not Control control) return;
+        PageFocus.LeftPage();
+        (_railFocus, _railItem) = (control, control.DataContext as RailItem);
+        // The closed rail shows icons only, and a tooltip waits for the mouse.
+        if (e.NavigationMethod is not (NavigationMethod.Directional or NavigationMethod.Tab)
+            || DataContext is not ShellViewModel { RailState.ShowsNames: false }) return;
+        _railTip = control;
+        ToolTip.SetPlacement(control, PlacementMode.Right); // not at the mouse
+        ToolTip.SetIsOpen(control, true);
+    }
+
+    private void CloseRailTip()
+    {
+        if (_railTip is not { } control) return;
+        _railTip = null;
+        ToolTip.SetIsOpen(control, false);
+        control.ClearValue(ToolTip.PlacementProperty);
+    }
+
+    /// <summary>Enter on the entry of the page that is open already: no page change will move the focus.</summary>
+    private void OnRailClick(object? sender, RoutedEventArgs e)
+    {
+        if (PageFocus.IsKeyboard && e.Source is Button { DataContext: RailItem { IsSelected: true } } && _pages is { CanGoBack: false }) PageFocus.GoToPage();
+    }
+
+    private Navigator? _pages;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_pages is not null) _pages.PropertyChanged -= OnPagesChanged;
+        _pages = (DataContext as ShellViewModel)?.Pages;
+        if (_pages is not null) _pages.PropertyChanged += OnPagesChanged;
+        PageFocus.PageChanged(_pages?.Current);
+    }
+
+    private void OnPagesChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Navigator.Current)) PageFocus.PageChanged(_pages?.Current);
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)

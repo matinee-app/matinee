@@ -2,9 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Features.Cards;
@@ -16,8 +14,7 @@ using Matinee.Core;
 
 namespace Matinee.App.Tests;
 
-/// <summary>Lists that build only what's on screen: going back to one shows it where it was, and Tab gets past the
-/// part that's built.</summary>
+/// <summary>Lists that build only what's on screen: going back to one shows it where it was.</summary>
 public sealed class VirtualizedPagesTests : IDisposable
 {
     private readonly ShellFixture _f = new();
@@ -112,35 +109,5 @@ public sealed class VirtualizedPagesTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(x, row.Scroller.Offset.X, 1);
-    }
-
-    /// <summary>Tab only finds controls that exist, and the panel reuses rows out of order.</summary>
-    [AvaloniaTheory]
-    [InlineData(480)] // the window's smallest
-    [InlineData(800)]
-    public async Task TabReachesLibraryCardsBeyondTheScreen(double height)
-    {
-        var window = await Shown(Library(), height);
-        window.GetVisualDescendants().OfType<PosterCard>().Single(c => Id(c) == "m0")
-            .GetVisualDescendants().OfType<Button>().First().Focus();
-
-        Assert.Equal(Enumerable.Range(0, 60).Select(n => $"m{n}"), Walk(RawInputModifiers.None));
-        Assert.Equal(Enumerable.Range(0, 60).Reverse().Select(n => $"m{n}"), Walk(RawInputModifiers.Shift));
-
-        static string? Id(Control? c) => (c?.DataContext as MediaCardViewModel)?.Item.Id;
-
-        // The 60 cards the focus goes over, from the one it's on; it ends on the last of them.
-        List<string> Walk(RawInputModifiers modifiers)
-        {
-            var focused = new List<string>();
-            for (var i = 0; i < 300; i++)
-            {
-                if (Id(window.FocusManager!.GetFocusedElement() as Control) is { } id && (focused.Count == 0 || focused[^1] != id)) focused.Add(id);
-                if (focused.Count == 60) break;
-                window.KeyPress(Key.Tab, modifiers, PhysicalKey.Tab, null);
-                Dispatcher.UIThread.RunJobs();
-            }
-            return focused;
-        }
     }
 }

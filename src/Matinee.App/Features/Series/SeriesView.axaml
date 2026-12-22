@@ -5,10 +5,12 @@
              xmlns:img="using:Matinee.App.Images"
              xmlns:shell="using:Matinee.App.Features.Shell"
              xmlns:core="using:Matinee.Core"
+             xmlns:nav="using:Matinee.App.Focusing"
              x:Class="Matinee.App.Features.Series.SeriesView"
+             nav:NavGroup.IsPage="True"
              x:DataType="vm:SeriesViewModel">
   <Grid>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Classes="underBack" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
         <!-- Backdrop header fading into the background at the bottom. -->
         <Grid Height="380">
@@ -18,7 +20,7 @@
             <TextBlock Classes="display" Text="{Binding Series.Name}" />
             <TextBlock Classes="muted" Text="{Binding Meta}" IsVisible="{Binding Meta, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <!-- "Genres: Crime  Drama": each genre a link to every movie and show with it. -->
-            <StackPanel x:Name="GenreLinks" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasGenres}">
+            <StackPanel x:Name="GenreLinks" nav:NavGroup.Kind="Cluster" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasGenres}">
               <TextBlock Classes="muted" Text="Genres:" VerticalAlignment="Center" />
               <ItemsControl ItemsSource="{Binding Details.Genres}">
                 <ItemsControl.ItemsPanel>
@@ -34,7 +36,7 @@
               </ItemsControl>
             </StackPanel>
             <!-- "Part of: Fast &amp; Furious, Action": each collection a link. -->
-            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasPartOf}">
+            <StackPanel Orientation="Horizontal" Spacing="6" nav:NavGroup.Kind="Cluster" IsVisible="{Binding HasPartOf}">
               <TextBlock Classes="muted" Text="Part of:" VerticalAlignment="Center" />
               <ItemsControl ItemsSource="{Binding PartOf}">
                 <ItemsControl.ItemsPanel>
@@ -52,8 +54,8 @@
         </Grid>
 
         <StackPanel Margin="40,8,40,40" Spacing="24">
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button Command="{Binding PlayAllCommand}" ToolTip.Tip="Play every episode in order">
+          <StackPanel Orientation="Horizontal" Spacing="12" nav:NavGroup.Kind="Cluster">
+            <Button nav:NavGroup.IsStart="True" Command="{Binding PlayAllCommand}" ToolTip.Tip="Play every episode in order">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Path Classes="toolbar" Data="{StaticResource IconPlay}" />
                 <TextBlock Text="Play all" VerticalAlignment="Center" />
@@ -77,7 +79,7 @@
           <StackPanel Spacing="12">
             <TextBlock Classes="title" Text="{Binding SeasonCount}" IsVisible="{Binding !HasNoSeasons}" />
             <TextBlock Classes="muted" Text="No episodes yet." IsVisible="{Binding HasNoSeasons}" />
-            <ItemsControl ItemsSource="{Binding Seasons}">
+            <ItemsControl nav:NavGroup.Kind="Cluster" ItemsSource="{Binding Seasons}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel ItemSpacing="16" LineSpacing="24" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>

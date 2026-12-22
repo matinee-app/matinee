@@ -1,21 +1,22 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Matinee.App.Features.Shell;
+using Matinee.App.Focusing;
 
 namespace Matinee.App.Features.Search;
 
 /// <summary>
-/// The search page. Arrow keys between box, chips, recent searches and cards are XY focus (set in the XAML); this
-/// class adds what XY focus can't know: Down from the box goes to the chips or the first recent search, Up from the
-/// first recent search comes back, Esc steps back toward the box (and clears it), Delete forgets a recent search, and
-/// typing while a card has focus goes into the box. Esc in an empty box is left to the window (back).
+/// The search page. The arrows and Tab are the shell's (<see cref="FocusNavigator"/>); this class adds what is only here:
+/// Esc steps back toward the box (and clears it), Delete forgets a recent search, and typing while a card has focus goes
+/// into the box. Esc in an empty box is left to the window (back).
 /// </summary>
 public partial class SearchView : UserControl
 {
     private SearchViewModel? _vm;
+    private bool _wasShown;
 
     public SearchView()
     {
@@ -27,7 +28,9 @@ public partial class SearchView : UserControl
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        QueryBox.Focus();
+        // Shown again with the keyboard, the focus goes back to the result that was opened (PageFocus).
+        if (!_wasShown || this.FindAncestorOfType<ShellView>()?.PageFocus.IsKeyboard != true) QueryBox.Focus();
+        _wasShown = true;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -61,16 +64,6 @@ public partial class SearchView : UserControl
                 break;
             case Key.Escape:
                 FocusBox();
-                e.Handled = true;
-                break;
-            case Key.Down when inBox:
-                Control? next = _vm.ShowChips
-                    ? ChipRow.GetVisualDescendants().OfType<ToggleButton>().FirstOrDefault()
-                    : RecentButtons.FirstOrDefault();
-                if (next?.Focus(NavigationMethod.Directional) == true) e.Handled = true;
-                break;
-            case Key.Up when recent is not null && recent == RecentButtons.FirstOrDefault():
-                QueryBox.Focus(NavigationMethod.Directional);
                 e.Handled = true;
                 break;
             case Key.Delete when recent?.DataContext is RecentSearchViewModel search:

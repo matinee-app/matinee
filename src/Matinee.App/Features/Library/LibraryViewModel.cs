@@ -516,6 +516,7 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         OnPropertyChanged(nameof(FilterCount));
         OnPropertyChanged(nameof(HasFilters));
         _fromTop = true; // a different list: its old scroll position means nothing
+        Replaced?.Invoke();
         _lastPick = -1; // and its positions are new
         ReloadAsync().Forget();
     }
@@ -570,6 +571,9 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
     /// <summary>Raised after a reload of the same list (Retry, Refresh, the reload after playback) with the position to
     /// scroll back to, so a refresh doesn't send the user back to the top.</summary>
     public event Action<double>? RestoreScroll;
+
+    /// <summary>Another list (its order or filters changed): the places in the old one mean nothing.</summary>
+    public event Action? Replaced;
 
     private bool _fromTop;
 
@@ -646,6 +650,9 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         if (slot.Card is null && Items.Get(index) is { } item) slot.Card = Card(item);
         return slot;
     }
+
+    /// <summary>Where a title whose card has been made is; -1: not (or no longer) here.</summary>
+    internal int IndexOfLoaded(string id) => _slots.Values.FirstOrDefault(s => s.Card?.Item.Id == id)?.Index ?? -1;
 
     private void Fill(int start, int count)
     {

@@ -2,9 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Matinee.App.Controls;
 using Matinee.App.Diagnostics;
-using Matinee.App.Features.Cards;
+using Matinee.App.Features.Shell;
+using Matinee.App.Focusing;
 
 namespace Matinee.App.Features.Library;
 
@@ -29,7 +31,8 @@ public partial class LibraryView : UserControl
             if (DataContext is LibraryViewModel vm) vm.ScrollOffset = Scroller.Offset.Y;
         };
         VirtualizedPage.KeepScrollWhenShownAgain(this, Scroller);
-        VirtualizedPage.TabThroughLines<PosterCard>(RowsList);
+        NavGroup.SetItems(RowsList, new LineItems(RowsList, Scroller, line => ((GridRowViewModel)line).Row.Count,
+            (line, i) => ((GridRowViewModel)line).Slots[i].Card?.Item.Id, id => _vm?.IndexOfLoaded(id) ?? -1));
         // The choices load with the grid; opening the flyout asks again if that failed.
         ((Avalonia.Controls.Primitives.PopupFlyoutBase)FilterButton.Flyout!).Opening += (_, _) => _vm?.LoadFilterOptionsAsync().Forget();
     }
@@ -41,14 +44,18 @@ public partial class LibraryView : UserControl
         {
             _vm.RestoreScroll -= OnRestoreScroll;
             _vm.ScrollToIndex -= OnScrollToIndex;
+            _vm.Replaced -= OnReplaced;
         }
         _vm = DataContext as LibraryViewModel;
         if (_vm is not null)
         {
             _vm.RestoreScroll += OnRestoreScroll;
             _vm.ScrollToIndex += OnScrollToIndex;
+            _vm.Replaced += OnReplaced;
         }
     }
+
+    private void OnReplaced() => NavGroup.ForgetPlace(RowsList);
 
     /// <summary>After the reloaded rows have been laid out, so the extent is there to scroll into.</summary>
     private void OnRestoreScroll(double y) =>
@@ -74,8 +81,19 @@ public partial class LibraryView : UserControl
         if (height <= 0)
         {
             RowsList.ScrollIntoView(row);
+            FocusAfterJump(index);
             return;
         }
         Scroller.Offset = new Vector(Scroller.Offset.X, row * height);
+        FocusAfterJump(index);
+    }
+
+    /// <summary>A letter chosen with the keyboard goes on into the grid, unless the user went elsewhere meanwhile; after a
+    /// click the focus stays out of sight. The letter itself has no focus now: it is off while the server is asked.</summary>
+    private void FocusAfterJump(int index)
+    {
+        if (this.FindAncestorOfType<ShellView>() is not { PageFocus.IsKeyboard: true, Keyboard: var keyboard }) return;
+        if (keyboard.Focused is { } focused && !LetterList.IsVisualAncestorOf(focused)) return;
+        keyboard.FocusItem(RowsList, index);
     }
 }
