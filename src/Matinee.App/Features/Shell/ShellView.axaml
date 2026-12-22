@@ -52,7 +52,7 @@
                 DataContext="{Binding Switcher}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                 ToolTip.Tip="{Binding ToolTip}" x:DataType="vm:AccountSwitcherViewModel">
           <Grid ColumnDefinitions="72,*">
-            <StackPanel Spacing="3">
+            <StackPanel>
               <Grid Width="40" Height="40" HorizontalAlignment="Center">
                 <Border Classes="serverBadge" Width="36" Height="36" CornerRadius="10" HorizontalAlignment="Center"
                         VerticalAlignment="Center">
@@ -106,7 +106,7 @@
                 DataContext="{Binding ProfileSwitcher}" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                 ToolTip.Tip="{Binding ToolTip}" x:DataType="vm:ProfileSwitcherViewModel">
           <Grid ColumnDefinitions="72,*">
-            <StackPanel Spacing="3">
+            <StackPanel>
               <prof:AvatarView Size="36" ColorKey="{Binding ColorKey}" Picture="{Binding Picture}" HorizontalAlignment="Center" />
               <TextBlock Classes="railCaption" Text="{Binding Name}" />
             </StackPanel>
@@ -151,7 +151,6 @@
                 ToolTip.Tip="{Binding RailState.ToggleTip}" ToolTip.ShowOnDisabled="True">
           <Grid ColumnDefinitions="72,*" Height="48">
             <Path Classes="icon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconMenu}" />
-            <TextBlock Grid.Column="1" Classes="railName" Text="Matinee" />
           </Grid>
         </Button>
         <!-- Fixed above the libraries; in a short window the view moves it to the top of the scrolling list. -->
@@ -189,11 +188,10 @@
           <DataTemplate x:DataType="upd:UpdateBannerViewModel"><upd:UpdateBanner /></DataTemplate>
         </ContentControl.DataTemplates>
       </ContentControl>
-      <ContentControl x:Name="PageHost" Grid.Row="1" Content="{Binding Pages.Current}" />
-      <!-- Back, whenever there's somewhere to go back to: over the page, in the empty margin every page keeps on its left
-           (40 wide), level with its title. It doesn't scroll with the page, and no page knows about it.
+      <ContentControl x:Name="PageHost" Grid.Row="1" Classes.hasBack="{Binding CanGoBack}" Content="{Binding Pages.Current}" />
+      <!-- Back, whenever there's somewhere to go back to: over the page's top left corner. It doesn't scroll with the page.
            Drawn over the page, but before it in the Tab order. -->
-      <Button x:Name="PageBackButton" Grid.Row="1" Classes="pageBack" TabIndex="0" ToolTip.Tip="Back (Esc)" Margin="4,35,0,0"
+      <Button x:Name="PageBackButton" Grid.Row="1" Classes="pageBack" TabIndex="0" ToolTip.Tip="Back (Esc)"
               HorizontalAlignment="Left" VerticalAlignment="Top"
               Command="{Binding $parent[Window].((nav:RootViewModel)DataContext).GoBackCommand}"
               IsVisible="{Binding $parent[Window].((nav:RootViewModel)DataContext).CanGoBack, FallbackValue=False}">

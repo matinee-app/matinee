@@ -72,6 +72,54 @@ public sealed class SystemTitleBarTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(Core.MediaItemKind.Season)]
+    [InlineData(Core.MediaItemKind.Collection)]
+    [InlineData(Core.MediaItemKind.Playlist)]
+    public async Task BackCoversNothingAtTheTopOfAPage(Core.MediaItemKind kind)
+    {
+        var (f, window) = Open();
+        using (f)
+        {
+            await f.OpenDetailsAsync();
+            f.ShellVm.Open(ShellFixture.Item("Title", kind, seriesId: "s1"));
+            Dispatcher.UIThread.RunJobs();
+
+            var back = BoundsIn(Named<Button>(window, "PageBackButton"));
+            var page = Named<ContentControl>(window, "PageHost").GetVisualDescendants();
+            var shown = page.Where(v => v is TextBlock { Text: not (null or "") } or Button && v.IsEffectivelyVisible).ToList();
+            Assert.Contains(shown, v => v is TextBlock { Text: "Title" });
+            Assert.DoesNotContain(shown, v => BoundsIn(v).Intersects(back));
+
+            Rect BoundsIn(Visual v) => new(v.TranslatePoint(default, window)!.Value, v.Bounds.Size);
+        }
+    }
+
+    /// <summary>A collection has the fullest header: its title, buttons, sorting and filters once ran into each other when
+    /// the rail opened.</summary>
+    [AvaloniaTheory]
+    [InlineData(1280)]
+    [InlineData(900)] // the slim rail; the tests' stand-in font is about twice as wide as the real one
+    public async Task ACollectionsHeaderNeverOverlapsItself(double width)
+    {
+        var (f, window) = Open();
+        using (f)
+        {
+            window.Width = width;
+            await f.OpenDetailsAsync();
+            f.ShellVm.Open(ShellFixture.Item("A collection with quite a long title", Core.MediaItemKind.Collection));
+            Dispatcher.UIThread.RunJobs();
+
+            var header = Named<ContentControl>(window, "PageHost").GetVisualDescendants().OfType<Control>()
+                .Where(c => c is Button or ComboBox or TextBlock { Text: "A collection with quite a long title" } && c.IsEffectivelyVisible)
+                .Where(c => c.FindAncestorOfType<Button>() is null && c.FindAncestorOfType<ComboBox>() is null)
+                .Select(c => new Rect(c.TranslatePoint(default, window)!.Value, c.Bounds.Size)).ToList();
+            Assert.True(header.Count > 5);
+            Assert.All(header, (a, i) => Assert.DoesNotContain(header.Skip(i + 1), b => a.Intersects(b)));
+            Assert.All(header, a => Assert.InRange(a.Right, 0, width));
+        }
+    }
+
     /// <summary>A screen without the rail (login, "Who's watching?") with a back of its own.</summary>
     private sealed class RailLessScreen(bool canGoBack) : ObservableObject, IBackNavigable
     {

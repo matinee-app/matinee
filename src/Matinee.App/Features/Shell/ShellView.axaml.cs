@@ -27,8 +27,21 @@ public partial class ShellView : UserControl
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        if (DataContext is ShellViewModel shell) shell.RailState.IsWide = e.NewSize.Width >= RailState.MinOpenWidth;
+        SetWide(e.NewSize.Width >= RailState.MinOpenWidth);
         ScrollRailTop(e.NewSize.Height < MinFixedTopHeight);
+    }
+
+    /// <summary>A rail that closes or opens because of the window's width does so at once: only the user's own click
+    /// slides it. So it's also in place in the first frame.</summary>
+    private void SetWide(bool wide)
+    {
+        if (DataContext is not ShellViewModel shell) return;
+        if (shell.RailState.IsWide != wide)
+        {
+            RailPanel.Classes.Remove("animated");
+            shell.RailState.IsWide = wide;
+        }
+        if (!RailPanel.Classes.Contains("animated")) RailPanel.Classes.Add("animated");
     }
 
     /// <summary>Home and Search scroll with the libraries, or stay fixed above them.</summary>
@@ -78,7 +91,7 @@ public partial class ShellView : UserControl
     {
         if (sender is not Button button) return;
         var name = button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("railName"));
-        if (name is { IsVisible: true } && !name.TextLayout.TextLines.Any(l => l.HasCollapsed)) e.Cancel = true;
+        if (DataContext is ShellViewModel { RailState.ShowsNames: true } && name is not null && !name.TextLayout.TextLines.Any(l => l.HasCollapsed)) e.Cancel = true;
     }
 
     /// <summary>Home, Search and Settings always show, so they have no menu.</summary>

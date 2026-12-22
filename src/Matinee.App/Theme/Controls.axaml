@@ -173,9 +173,18 @@
   <Style Selector="Button.rail.selected Path.icon">
     <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
   </Style>
-  <!-- The rail, open: names beside the icons, which keep their place in the first 72 pixels. -->
+  <!-- The rail, open: names beside the icons, which keep their place in the first 72 pixels. What changes between slim
+       and open slides while the panel is "animated" (ShellView: not while the window is resized). -->
   <Style Selector="Border.railPanel">
     <Setter Property="Width" Value="72" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.railPanel.animated">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
   </Style>
   <Style Selector="Border.railPanel.open">
     <Setter Property="Width" Value="220" />
@@ -184,15 +193,24 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
   </Style>
+  <!-- As wide as in the open rail at all times, so the sliding edge uncovers a name instead of cutting it short. -->
   <Style Selector="TextBlock.railName">
-    <Setter Property="IsVisible" Value="False" />
-    <Setter Property="Margin" Value="0,0,12,0" />
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Width" Value="136" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
   </Style>
   <Style Selector="Border.railPanel.open TextBlock.railName">
-    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Border.railPanel.animated TextBlock.railName">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+      </Transitions>
+    </Setter>
   </Style>
   <Style Selector="Button.rail:pointerover TextBlock.railName">
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -216,34 +234,54 @@
   <Style Selector="Border.railDivider">
     <Setter Property="Width" Value="32" />
     <Setter Property="Height" Value="1" />
-    <Setter Property="Margin" Value="0,8" />
+    <Setter Property="Margin" Value="20,8" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Background" Value="{DynamicResource StrokeBrush}" />
   </Style>
   <Style Selector="Border.railPanel.open Border.railDivider">
     <Setter Property="Width" Value="180" />
+  </Style>
+  <Style Selector="Border.railPanel.animated Border.railDivider">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
   </Style>
   <!-- The name under the profile and server buttons. -->
   <Style Selector="TextBlock.railCaption">
     <Setter Property="FontSize" Value="11" />
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
     <Setter Property="MaxWidth" Value="64" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Padding" Value="0,3,0,0" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
-  <!-- Open, the name is beside the picture; the caption keeps its room, so nothing in the rail moves. -->
+  <!-- Open, the name is beside the picture and the caption takes no room. -->
   <Style Selector="Border.railPanel.open TextBlock.railCaption">
     <Setter Property="Opacity" Value="0" />
+    <Setter Property="Height" Value="0" />
+  </Style>
+  <Style Selector="Border.railPanel.animated TextBlock.railCaption">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+        <DoubleTransition Property="Height" Duration="0:0:0.18" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
   </Style>
   <Style Selector="Button.rail:pointerover TextBlock.railCaption">
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
   </Style>
 
-  <!-- Back over a page: a small round button on a dark, half see-through circle, so it shows on any backdrop. -->
+  <!-- Back over a page: dark and half see-through, so it shows on any backdrop. As far from the left as from the top. -->
   <Style Selector="Button.pageBack">
-    <Setter Property="Width" Value="32" />
-    <Setter Property="Height" Value="32" />
+    <Setter Property="Width" Value="48" />
+    <Setter Property="Height" Value="48" />
+    <Setter Property="Margin" Value="24,24,0,0" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
     <Setter Property="Background" Value="#99000000" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -253,6 +291,11 @@
   </Style>
   <Style Selector="Button.pageBack:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="#E6000000" />
+  </Style>
+  <!-- The title at the top of a page without a backdrop makes room for Back while it shows: pages start 40 in, and Back
+       ends at 72. -->
+  <Style Selector="ContentControl.hasBack :is(Control).pageTitle">
+    <Setter Property="Margin" Value="48,0,0,0" />
   </Style>
 
   <!-- Menu item: a full-width row in a flyout (the server list) that highlights under the pointer. -->

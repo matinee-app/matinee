@@ -3,12 +3,45 @@
              xmlns:vm="using:Matinee.App.Features.Library"
              xmlns:lib="using:Matinee.App.Features.Library"
              xmlns:shell="using:Matinee.App.Features.Shell"
+             xmlns:controls="using:Matinee.App.Controls"
              x:Class="Matinee.App.Features.Library.LibraryView"
              x:DataType="vm:LibraryViewModel">
   <Grid RowDefinitions="Auto,*">
-    <!-- Title on the left; a quiet sort and filter toolbar on the right. -->
-    <DockPanel Grid.Row="0" Margin="40,32,40,16" LastChildFill="True">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+    <!-- Title on the left; a quiet sort and filter toolbar on the right, or under it when there is no room. -->
+    <controls:PageHeader Grid.Row="0" Margin="40,32,40,16">
+      <DockPanel Classes="pageTitle" HorizontalSpacing="16" HorizontalAlignment="Left" VerticalAlignment="Center">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16">
+          <!-- A collection's heart; libraries have none. -->
+          <shell:ItemToggles DataContext="{Binding UserState}" VerticalAlignment="Center"
+                             IsVisible="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).UserState,
+                                         Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <!-- Opens one title from the list as filtered now; Back and press again for another. -->
+          <Button Classes="quiet" Command="{Binding RandomPickCommand}" IsEnabled="{Binding CanRandomPick}" VerticalAlignment="Center"
+                  ToolTip.Tip="Open a random title from this list">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Classes="toolbar" Data="{StaticResource IconDice}" />
+              <TextBlock Text="Random pick" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <!-- A collection plays as a queue: its list as sorted and filtered, shows expanded into their episodes. -->
+          <Button Classes="quiet" Command="{Binding PlayAllCommand}" IsVisible="{Binding CanPlayAll}" VerticalAlignment="Center"
+                  ToolTip.Tip="Play everything in this list, in order">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Classes="toolbar" Data="{StaticResource IconPlay}" />
+              <TextBlock Text="Play all" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="quiet" Command="{Binding ShuffleCommand}" IsVisible="{Binding CanPlayAll}" VerticalAlignment="Center"
+                  ToolTip.Tip="Play everything in this list in a random order">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Classes="toolbar" Data="{StaticResource IconShuffle}" />
+              <TextBlock Text="Shuffle" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <TextBlock Classes="display" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      </DockPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <ComboBox ItemsSource="{Binding SortChoices}" MinWidth="150"
                   SelectedItem="{Binding SelectedSortOption}" ToolTip.Tip="Sort by">
           <ComboBox.ItemTemplate>
@@ -78,37 +111,7 @@
           </Button.Flyout>
         </Button>
       </StackPanel>
-      <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-        <TextBlock Classes="display" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <!-- A collection's heart; libraries have none. -->
-        <shell:ItemToggles DataContext="{Binding UserState}" VerticalAlignment="Center"
-                           IsVisible="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).UserState,
-                                       Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <!-- Opens one title from the list as filtered now; Back and press again for another. -->
-        <Button Classes="quiet" Command="{Binding RandomPickCommand}" IsEnabled="{Binding CanRandomPick}" VerticalAlignment="Center"
-                ToolTip.Tip="Open a random title from this list">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Path Classes="toolbar" Data="{StaticResource IconDice}" />
-            <TextBlock Text="Random pick" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <!-- A collection plays as a queue: its list as sorted and filtered, shows expanded into their episodes. -->
-        <Button Classes="quiet" Command="{Binding PlayAllCommand}" IsVisible="{Binding CanPlayAll}" VerticalAlignment="Center"
-                ToolTip.Tip="Play everything in this list, in order">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Path Classes="toolbar" Data="{StaticResource IconPlay}" />
-            <TextBlock Text="Play all" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <Button Classes="quiet" Command="{Binding ShuffleCommand}" IsVisible="{Binding CanPlayAll}" VerticalAlignment="Center"
-                ToolTip.Tip="Play everything in this list in a random order">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Path Classes="toolbar" Data="{StaticResource IconShuffle}" />
-            <TextBlock Text="Shuffle" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-      </StackPanel>
-    </DockPanel>
+    </controls:PageHeader>
 
     <!-- Rows are virtualized: only the visible ones (plus a small buffer) exist as controls. -->
     <ScrollViewer Grid.Row="1" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">

@@ -9,7 +9,7 @@
     <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
       <!-- The bottom margin is 40 with the last line's own 24. -->
       <StackPanel Margin="40,32,40,16" Spacing="24">
-        <StackPanel Spacing="4">
+        <StackPanel Classes="pageTitle" Spacing="4">
           <Button Classes="link" Command="{Binding OpenSeriesCommand}" ToolTip.Tip="{Binding SeriesName}"
                   IsVisible="{Binding HasSeriesLink}" HorizontalAlignment="Left">
             <TextBlock Text="{Binding SeriesName}" TextTrimming="CharacterEllipsis" />

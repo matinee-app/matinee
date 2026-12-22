@@ -33,13 +33,13 @@ public sealed class ShellViewTests : IDisposable
         return (shell, view);
     }
 
-    /// <summary>Where every icon, picture and badge in the rail is.</summary>
+    /// <summary>Where the icons in the rail are; the server's own mark moves, since the name under it goes.</summary>
     private static Point[] Icons(ShellView view) =>
         [.. view.FindControl<Border>("RailPanel")!.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
-            .Where(p => p.IsEffectivelyVisible).Select(p => p.TranslatePoint(default, view)!.Value)];
+            .Where(p => p.IsEffectivelyVisible && p.FindAncestorOfType<Button>() is not { Name: "ServerButton" }).Select(p => p.TranslatePoint(default, view)!.Value)];
 
     [AvaloniaFact]
-    public async Task OpeningTheRailMovesNoIcon()
+    public async Task OpeningTheRailMovesNoEntry()
     {
         var accounts = new FakeAccounts(new AccountEntry("b1", "Den", "bob", "http://b/", true));
         _f.Server.Libraries = [new MediaLibrary("m", "Movies", LibraryKind.Movies)];
@@ -49,6 +49,7 @@ public sealed class ShellViewTests : IDisposable
         _window.Show();
         await shell.StartAsync();
         Dispatcher.UIThread.RunJobs();
+        view.FindControl<Border>("RailPanel")!.Classes.Remove("animated"); // each state at once, not on its way
         var open = Icons(view);
         var width = view.FindControl<Border>("RailPanel")!.Bounds.Width;
 
