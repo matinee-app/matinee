@@ -10,6 +10,7 @@ WORK is the folder server.py was given: the app runs on WORK\\data. Steps are do
   key:tab  key:shift+tab  one press; "hold:enter,2" holds it for 2 seconds
   pad:a  pad:x+down       a made-up controller's button (Debug builds), alone or while the first is held; "padhold:left,2" holds
                           it for 2 seconds. up down left right a b x y lb rb lt rt menu volup voldown
+  padtype:Some text       letter by letter on the on-screen keyboard, just opened (pad:a on a text box)
   type:some text          into what has the focus
   click:x,y  move:x,y     in pixels of the last picture
   shot:C:/path/a.png      the whole window and its menus. The video itself is black.
@@ -68,6 +69,20 @@ def pad(buttons,hold=.06):
     for c in codes: u.PostMessageW(h,0x8000+77,c,1); time.sleep(.05)
     time.sleep(hold)
     for c in codes[::-1]: u.PostMessageW(h,0x8000+77,c,0); time.sleep(.03)
+SETS=[["1234567890","qwertyuiop","asdfghjkl-","zxcvbnm._@"],["!\"#$%&'()*","+,-./:;<=>","?@[\\]^_`{|","}~\u20ac\u00a3\u00a7\u00b0\u00ab\u00bb\u2026\u2013"]]
+def padtype(text):
+    row,col,s=2,3,0 # as it opens
+    def tap(b,n=1):
+        for _ in range(n): pad(b); time.sleep(.05)
+    for ch in text:
+        if ch==" ": tap("y"); continue
+        k=ch.lower(); want=next((i for i in (s,1-s) if any(k in r for r in SETS[i])),None)
+        if want is None: sys.exit(f"{ch} isn't on the first two sets of keys")
+        if want!=s: tap("rt",1 if want else 3); s=want
+        if k!=ch: tap("lt")
+        r=next(i for i,x in enumerate(SETS[s]) if k in x); c=SETS[s][r].index(k)
+        tap("down",(r-row)%4); d=(c-col)%10; tap("right",d) if d<=5 else tap("left",10-d)
+        row,col=r,c; tap("a")
 def mouse(x,y,press):
     l,t,*_=main()[3]; X,Y=int(l+x),int(t+y)
     h=next((w[0] for w in windows() if w[3][0]<=X<w[3][2] and w[3][1]<=Y<w[3][3]),None)
@@ -156,6 +171,7 @@ if __name__=="__main__":
         if c=="key": key(v); time.sleep(.25)
         elif c=="hold": name,s=v.split(","); key(name,float(s)); time.sleep(.25)
         elif c=="pad": pad(v); time.sleep(.25)
+        elif c=="padtype": padtype(v); time.sleep(.2)
         elif c=="padhold": name,s=v.split(","); pad(name,float(s)); time.sleep(.25)
         elif c=="type":
             for ch in v: u.PostMessageW(main()[0],0x102,ord(ch),1)

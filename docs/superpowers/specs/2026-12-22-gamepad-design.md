@@ -120,8 +120,8 @@ line or two. In the owner's trial on 2026-12-22 no press came twice.
   |---|---|---|---|
   | `1234567890` | `!"#$%&'()*` | `áàâäãåąæçć` | `ăāčďđðēėğģ` |
   | `qwertyuiop` | `+,-./:;<=>` | `éèêëęěíìîï` | `īįıķļľĺłņō` |
-  | `asdfghjkl-` | `` ?@[\]^_`{ `` | `ñńňóòôöõőø` | `œřŕșšśşťțţ` |
-  | `zxcvbnm._@` | `\|}~€£§°«»…` | `úùûüűůýžźż` | `þūųÿŵŷßŋ¿¡` |
+  | `asdfghjkl-` | `` ?@[\]^_`{\| `` | `ñńňóòôöõőø` | `œřŕșšśşťțţ` |
+  | `zxcvbnm._@` | `}~€£§°«»…–` | `úùûüűůýžźż` | `þūųÿŵŷßŋ¿¡` |
 
 - **Buttons:** A types, X deletes, Y is a space, LB and RB move the caret. Menu is done: it closes and does what Enter does in
   that box (connect, sign in, save, confirm). On the sign-in's user name it goes on to the password instead, still open

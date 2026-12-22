@@ -25,10 +25,17 @@ public partial class MainWindow
     private IKeepAwake? _keepAwake;
     private bool _xIsHeld;
 
-    public void UseGamepads(IGamepadSource source, IKeepAwake? keepAwake = null)
+    private ScreenKeyboard? _screenKeyboard;
+
+    private bool TypesOnScreen => _screenKeyboard is { IsOpen: true };
+
+    public void UseGamepads(IGamepadSource source, IKeepAwake? keepAwake = null, TimeProvider? time = null)
     {
         _keepAwake = keepAwake;
-        _gamepad = new GamepadInput(TimeProvider.System, work => Dispatcher.UIThread.Post(work, DispatcherPriority.Input));
+        _gamepad = new GamepadInput(time ?? TimeProvider.System, work => Dispatcher.UIThread.Post(work, DispatcherPriority.Input))
+        {
+            Repeats = button => TypesOnScreen ? ScreenKeyboard.Repeats(button) : GamepadInput.RepeatsOnAPage(button),
+        };
         _gamepad.Attach(source);
         _gamepad.Pressed += OnPad;
         _gamepad.Released += OnPadReleased;
@@ -56,6 +63,11 @@ public partial class MainWindow
             PressInPlayer(player, button, isRepeat);
             return;
         }
+        if (TypesOnScreen)
+        {
+            _screenKeyboard!.Handle(button);
+            return;
+        }
         if (root.Shortcuts.IsRecording)
         {
             if (button == PadButton.B) PressKey(button); // Esc: no key after all
@@ -75,12 +87,29 @@ public partial class MainWindow
                 PressKey(PadButton.Down); // shows where the user is
                 ReleaseKey(PadButton.Down);
                 break;
+            case PadButton.A when focused is TextBox { IsReadOnly: false } box:
+                TypeOnScreen(box);
+                break;
             case PadButton.A or PadButton.X when focused is TextBox:
                 break; // Enter would send the form, and Delete a letter
             default:
                 PressKey(button, isRepeat);
                 break;
         }
+    }
+
+    private void TypeOnScreen(TextBox box)
+    {
+        if (_screenKeyboard is null)
+        {
+            _screenKeyboard = new ScreenKeyboard();
+            Grid.SetRowSpan(_screenKeyboard, 2);
+            Layers.Children.Add(_screenKeyboard);
+            // What is held as it opens or closes was pressed for the other: B held to close it mustn't leave the page too.
+            _screenKeyboard.IsOpenChanged += () => _gamepad?.LetGo();
+        }
+        InputWas(keyboard: true);
+        _screenKeyboard.Open(box);
     }
 
     private static void PressInPlayer(PlayerViewModel player, PadButton button, bool isRepeat)

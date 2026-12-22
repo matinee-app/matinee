@@ -167,7 +167,7 @@ public sealed class GamepadRoutingTests : IDisposable
         Assert.Equal("m0", _nav.FocusedId);
     }
 
-    /// <summary>Enter would send what is typed, and Delete eat a letter.</summary>
+    /// <summary>Without the on-screen keyboard: Delete would eat a letter. What A does is in ScreenKeyboardTests.</summary>
     [AvaloniaFact]
     public async Task ATextBoxIsLeftAloneAndLeft()
     {
@@ -177,7 +177,7 @@ public sealed class GamepadRoutingTests : IDisposable
         var box = Assert.IsType<TextBox>(_nav.Focused);
         box.CaretIndex = 0;
 
-        await PressAsync(PadButton.A, PadButton.X);
+        await PressAsync(PadButton.X);
         Assert.Equal(("Old", box), (box.Text, _nav.Focused));
         Assert.False(answer.IsCompleted);
 

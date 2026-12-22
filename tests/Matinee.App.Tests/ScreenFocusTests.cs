@@ -258,7 +258,7 @@ public sealed class ScreenFocusTests : IDisposable
         Assert.Equal((1, null), (_cancelled, login.ErrorMessage));
 
         Press(Key.Up, Key.Up, Key.Up);
-        Assert.Equal("Password", Focused);
+        Assert.Equal("PasswordBox", Focused);
         Press(Key.Enter);
         Assert.Equal("Enter your username.", login.ErrorMessage);
     }

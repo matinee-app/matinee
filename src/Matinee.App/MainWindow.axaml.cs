@@ -167,13 +167,13 @@ public partial class MainWindow : Window
     private readonly HashSet<Key> _heldKeys = [];
     private KeyEventArgs? _press; // the last one
     private bool _isRepeat; // whether that is a held key's
-    private bool _escGoesBack; // what the Esc that is down now began with
+    private bool _escGoesBack, _escClosedKeyboard; // what the Esc that is down now began with
 
     /// <returns>True when it was down already.</returns>
     private bool KeyIsDown(Key key)
     {
         var isRepeat = !_heldKeys.Add(key);
-        if (key == Key.Escape && !isRepeat) _escGoesBack = false;
+        if (key == Key.Escape && !isRepeat) (_escGoesBack, _escClosedKeyboard) = (false, false);
         return isRepeat;
     }
 
@@ -212,6 +212,12 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter && _isRepeat && Root is { Player: null } or { Dialog: not null })
         {
             e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && (TypesOnScreen || (_isRepeat && _escClosedKeyboard)))
+        {
+            _screenKeyboard?.Close(); // and nothing else, however long it is held
+            _escClosedKeyboard = e.Handled = true;
             return;
         }
         if (Root?.Dialog is { } dialog)
