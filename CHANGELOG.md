@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.0](https://github.com/mtfarkas/matinee/compare/v0.23.2...v0.24.0) (2026-12-22)
+
+
+### Features
+
+* a light theme, for each profile, that follows Windows until you choose ([#154](https://github.com/mtfarkas/matinee/issues/154)) ([5a6deff](https://github.com/mtfarkas/matinee/commit/5a6deff3ae4992da7b81251ea8812767f92702a5))
+* a side rail that opens to show names, with libraries in your own order ([#152](https://github.com/mtfarkas/matinee/issues/152)) ([3b76f8e](https://github.com/mtfarkas/matinee/commit/3b76f8e0a09b6dc0e49ef2834ffa069480fe44f2))
+
 ## [0.23.2](https://github.com/mtfarkas/matinee/compare/v0.23.1...v0.23.2) (2026-12-22)
 
 
