@@ -147,8 +147,11 @@ public partial class ScreenKeyboard : UserControl
 
     private static void Press(TextBox box, Key key)
     {
+        var window = TopLevel.GetTopLevel(box);
         box.RaiseEvent(new PadKeyEventArgs { RoutedEvent = KeyDownEvent, Source = box, Key = key });
-        box.RaiseEvent(new PadKeyEventArgs { RoutedEvent = KeyUpEvent, Source = box, Key = key });
+        // The press may have taken the box away with its dialog. The window must hear of the release all the same.
+        var target = TopLevel.GetTopLevel(box) is null && window is not null ? (InputElement)window : box;
+        target.RaiseEvent(new PadKeyEventArgs { RoutedEvent = KeyUpEvent, Source = target, Key = key });
     }
 
     /// <summary>Not with the arrow keys: pressed by a gamepad, those leave the box.</summary>
@@ -235,6 +238,7 @@ public partial class ScreenKeyboard : UserControl
                 Children = { new TextBlock { Text = glyph, FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, text },
             },
         };
+        hint.Bind(AutomationProperties.NameProperty, text.GetObservable(TextBlock.TextProperty));
         hint.Click += (_, _) => Handle(button);
         Hints.Children.Add(hint);
     }

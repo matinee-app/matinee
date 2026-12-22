@@ -310,6 +310,7 @@ public partial class MainWindow : Window
         }
         if (e.PropertyName is nameof(RootViewModel.Player) or nameof(RootViewModel.Dialog))
         {
+            _screenKeyboard?.Close();
             TakeOverFromPlayer();
             SuspendPageFocus();
             return;

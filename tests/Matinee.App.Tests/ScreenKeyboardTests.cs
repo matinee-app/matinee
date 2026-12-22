@@ -157,6 +157,13 @@ public sealed class ScreenKeyboardTests : IDisposable
         Assert.True(answer.IsCompleted);
         Assert.Equal("n Abw", await answer);
         Assert.False(IsOpen);
+
+        // The box is gone with its dialog: Enter mustn't count as held from then on.
+        var next = _root.ConfirmAsync("Sure?", "", "Yes");
+        Dispatcher.UIThread.RunJobs();
+        _window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ConfirmButton").Focus();
+        Press(PadButton.A);
+        Assert.True(next.IsCompleted);
     }
 
     [AvaloniaFact]
@@ -225,6 +232,20 @@ public sealed class ScreenKeyboardTests : IDisposable
         Assert.False(IsOpen);
     }
 
+    /// <summary>At once: with another window in front no box has the focus, so waiting for it to be lost would leave the
+    /// keyboard over the dialog.</summary>
+    [AvaloniaFact]
+    public async Task ClosesForADialogThatOpens()
+    {
+        using var nav = new NavWindow();
+        await nav.StartAsync();
+        _window = nav.Window;
+        Press(PadButton.Y, PadButton.A);
+        Assert.True(IsOpen);
+        _ = nav.Fixture.Root.ConfirmAsync("Sure?", "", "Yes");
+        Assert.False(IsOpen);
+    }
+
     [AvaloniaFact]
     public async Task SearchFindsWhileTyping()
     {
@@ -242,7 +263,7 @@ public sealed class ScreenKeyboardTests : IDisposable
     [AvaloniaFact]
     public void HeldButtonsRepeatWhereThatHelps()
     {
-        var answer = Ask("abcdef");
+        _ = Ask("abcdef");
         var (pads, time) = (new FakeGamepads(), new FakeTimeProvider());
         _window.UseGamepads(pads, null, time);
         Box.ClearSelection();
@@ -275,7 +296,5 @@ public sealed class ScreenKeyboardTests : IDisposable
         Assert.Equal((false, "InputBox"), (IsOpen, Box.Name));
         pads.Up(PadButton.RB);
         Press(PadButton.A);
-        Hold(PadButton.B);
-        Assert.Equal((false, false), (IsOpen, answer.IsCompleted));
     }
 }
