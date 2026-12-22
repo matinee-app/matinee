@@ -50,7 +50,11 @@ public partial class PlayerOverlayView : UserControl
         }
         // Below this the bar with every button (chapters, next, episodes) has no room for the slider. Mute, the wheel and
         // the keys still set the volume.
-        RootGrid.SizeChanged += (_, e) => VolumeSlider.IsVisible = e.NewSize.Width >= 820;
+        RootGrid.SizeChanged += (_, e) =>
+        {
+            VolumeSlider.IsVisible = e.NewSize.Width >= 820;
+            EndsAt.IsVisible = e.NewSize.Width >= 960; // it widens the clock; the time left alone does not
+        };
         EpisodesFlyout.Opening += (_, _) => EpisodesScroll.MaxHeight = Math.Min(480, RoomAbove(EpisodesButton));
         TracksFlyout.Opening += (_, _) =>
         {

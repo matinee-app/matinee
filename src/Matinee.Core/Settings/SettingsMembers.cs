@@ -21,6 +21,7 @@ internal static class SettingsMembers
         && a.Volume == b.Volume
         && a.NightMode == b.NightMode
         && a.FillScreen == b.FillScreen
+        && a.ShowTimeLeft == b.ShowTimeLeft
         && a.RailOpen == b.RailOpen
         && a.Theme == b.Theme
         && AppSettings.SameShortcuts(a, b);
@@ -54,6 +55,7 @@ internal static class SettingsMembers
             Volume = p.Volume ?? s.Volume,
             NightMode = p.NightMode ?? s.NightMode,
             FillScreen = p.FillScreen ?? s.FillScreen,
+            ShowTimeLeft = p.ShowTimeLeft ?? s.ShowTimeLeft,
             RailOpen = p.RailOpen ?? s.RailOpen,
             Theme = p.Theme ?? s.Theme,
             Shortcuts = p.Shortcuts ?? s.Shortcuts,
@@ -98,6 +100,7 @@ internal static class SettingsMembers
         Volume = updated.Volume == inherited.Volume ? null : updated.Volume,
         NightMode = updated.NightMode == inherited.NightMode ? null : updated.NightMode,
         FillScreen = updated.FillScreen == inherited.FillScreen ? null : updated.FillScreen,
+        ShowTimeLeft = updated.ShowTimeLeft == inherited.ShowTimeLeft ? null : updated.ShowTimeLeft,
         RailOpen = updated.RailOpen == inherited.RailOpen ? null : updated.RailOpen,
         Theme = updated.Theme == inherited.Theme ? null : updated.Theme,
         Shortcuts = AppSettings.SameShortcuts(updated, inherited) ? null : SettingsFile.WriteShortcuts(updated.Shortcuts),

@@ -202,6 +202,13 @@
                 </Grid>
                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
                   <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Show the time left" />
+                    <TextBlock Classes="caption" Text="And when the video ends, instead of the duration. A click on the player's clock switches too." />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowTimeLeft}" OnContent="" OffContent="" />
+                </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="Seek bar previews" />
                     <TextBlock Classes="caption" Text="Thumbnails when you hover the seek bar. Reads a little extra from the server." />
                   </StackPanel>

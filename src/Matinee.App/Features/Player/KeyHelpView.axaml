@@ -8,23 +8,39 @@
   <!-- The player's keys, built from the shortcuts in use. Dims the video; a click closes it. -->
   <Border HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,72"
           Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource CardRadius}" Padding="28,22"
-          MaxWidth="820">
+          MaxWidth="1000">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,14">
         <TextBlock Classes="title" Text="Keyboard shortcuts" />
         <TextBlock Classes="caption" Text="{Binding KeyHelpHint}" />
       </StackPanel>
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <!-- Three columns; on a narrow window the last one goes below. -->
         <ItemsControl ItemsSource="{Binding KeyHelp}">
           <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="28" /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="s:PlayerKeyHelp">
-              <Grid ColumnDefinitions="150,*" ColumnSpacing="12" Margin="0,3,24,3">
-                <TextBlock Text="{Binding Keys}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Action}" TextWrapping="Wrap" />
-              </Grid>
+            <DataTemplate>
+              <ItemsControl ItemsSource="{Binding}" Width="294" VerticalAlignment="Top" Margin="0,0,0,-14">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="s:PlayerKeyGroup">
+                    <StackPanel Margin="0,0,0,14">
+                      <TextBlock Text="{Binding Title}" Foreground="{DynamicResource AccentInkBrush}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                      <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="s:PlayerKeyHelp">
+                            <Grid ColumnDefinitions="110,*" ColumnSpacing="12" Margin="0,3">
+                              <TextBlock Text="{Binding Keys}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                              <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Action}" TextWrapping="Wrap" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

@@ -185,7 +185,7 @@
       <!-- Only the bars' content (here, the buttons and the seek bar) holds the controls up, not the faded strips around it. -->
       <!-- Back to where playback started from (the way out with the mouse, in a window or fullscreen). -->
       <Button x:Name="PlayerBackButton" Grid.Column="0" Classes="player" Margin="16,14,0,0" VerticalAlignment="Top"
-              ToolTip.Tip="Back (Esc)" Command="{Binding CloseCommand}">
+              ToolTip.Tip="Back (Esc)" AutomationProperties.Name="Back" Command="{Binding CloseCommand}">
         <Path Classes="icon" Data="{StaticResource IconBack}" />
       </Button>
       <StackPanel x:Name="TitleArea" Grid.Column="1" Margin="28,18,16,32" Spacing="2" Background="Transparent" HorizontalAlignment="Left">
@@ -199,7 +199,7 @@
           <Path Classes="icon" Data="{StaticResource IconKeyboard}" />
         </Button>
         <Button Classes="player" Classes.pinned="{Binding IsPinned}" Command="{Binding TogglePinCommand}"
-                ToolTip.Tip="Keep on top" IsVisible="{Binding !IsFullscreen}">
+                ToolTip.Tip="Keep on top" AutomationProperties.Name="Keep on top" IsVisible="{Binding !IsFullscreen}">
           <Path Classes="icon" Data="{StaticResource IconPin}" />
         </Button>
         <Button x:Name="InfoButton" Classes="player" Classes.pinned="{Binding Info.IsOpen}" Command="{Binding ToggleInfoCommand}"
@@ -345,12 +345,19 @@
                   IsVisible="{Binding ShowsNextButton}">
             <Path Classes="icon" Data="{StaticResource IconNext}" />
           </Button>
-          <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0" Spacing="4">
-            <!-- One text, so the position and the duration share a baseline; tabular digits keep it from jittering. -->
-            <TextBlock x:Name="Clock" Classes="onVideo" FontFeatures="+tnum"><Run Text="{Binding PositionLabel}" /><Run Text=" / " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding DurationLabel}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
-          </StackPanel>
+          <!-- A click switches between the duration and the time left; the position stays. -->
+          <Button x:Name="ClockButton" Grid.Column="6" Classes="player" VerticalAlignment="Center" Margin="4,0" Command="{Binding ToggleClockCommand}"
+                  ToolTip.Tip="{Binding ClockTip}" AutomationProperties.Name="{Binding ClockTip}">
+            <StackPanel Orientation="Horizontal">
+              <!-- One text, so the position and the duration share a baseline; tabular digits keep it from jittering. -->
+              <TextBlock x:Name="Clock" Classes="onVideo" FontFeatures="+tnum"><Run Text="{Binding PositionLabel}" /><Run Text=" / " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding ClockTotal, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" /></TextBlock>
+              <Panel IsVisible="{Binding ShowsTimeLeft}">
+                <TextBlock x:Name="EndsAt" Classes="muted" FontFeatures="+tnum" Text="{Binding EndsAtLabel, StringFormat=' · {0}'}" />
+              </Panel>
+            </StackPanel>
+          </Button>
           <StackPanel Grid.Column="8" Orientation="Horizontal">
-            <Button x:Name="EpisodesButton" Classes="player" ToolTip.Tip="Episodes" IsVisible="{Binding IsEpisode}">
+            <Button x:Name="EpisodesButton" Classes="player" ToolTip.Tip="Episodes" AutomationProperties.Name="Episodes" IsVisible="{Binding IsEpisode}">
               <Path Classes="icon" Data="{StaticResource IconEpisodes}" />
               <Button.Flyout>
                 <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="episodes">
@@ -366,7 +373,8 @@
                             <ItemsControl ItemsSource="{Binding Rows}" Margin="0,0,0,8">
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="p:EpisodeEntry">
-                                  <Button Classes="episode" Classes.current="{Binding IsCurrent}" Click="OnEpisodeClick">
+                                  <Button Classes="episode" Classes.current="{Binding IsCurrent}" Click="OnEpisodeClick"
+                                          AutomationProperties.Name="{Binding Name}">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                                       <!-- 16:9 thumbnail with the cards' watched badge and progress bar. -->
                                       <Border Classes="card" Width="120" Height="68" VerticalAlignment="Top">
@@ -404,7 +412,7 @@
                 </Flyout>
               </Button.Flyout>
             </Button>
-            <Button x:Name="TracksButton" Classes="player" ToolTip.Tip="Audio and subtitles">
+            <Button x:Name="TracksButton" Classes="player" ToolTip.Tip="Audio and subtitles" AutomationProperties.Name="Audio and subtitles">
               <Path Classes="icon" Data="{StaticResource IconSubtitles}" />
               <Button.Flyout>
                 <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="tracks">
@@ -470,7 +478,7 @@
           <!-- Above 100 is a software boost; the tick marks normal level. A drag sticks to it (Shift drags freely),
                a double-click resets to it, the wheel steps by 5: see the code-behind. -->
           <Slider x:Name="VolumeSlider" Grid.Column="11" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}" Focusable="False"
-                  VerticalAlignment="Center" Ticks="100" TickPlacement="BottomRight"
+                  AutomationProperties.Name="Volume" VerticalAlignment="Center" Ticks="100" TickPlacement="BottomRight"
                   ToolTip.Tip="{Binding Volume, StringFormat={}{0}% · double-click for 100%}"
                   Value="{Binding Volume, Mode=TwoWay}" Margin="4,0,12,0" />
           <Button Grid.Column="12" Classes="player" Command="{Binding ToggleFullscreenCommand}"

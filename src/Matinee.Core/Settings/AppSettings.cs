@@ -44,6 +44,10 @@ public sealed record AppSettings
     /// the player (W, the Video menu) or in Settings, kept from the last playback like <see cref="NightMode"/>.</summary>
     public bool FillScreen { get; init; }
 
+    /// <summary>The player's clock shows the time left and when the video ends, instead of the duration. Toggled by a click
+    /// on the clock or in Settings, kept from the last playback like <see cref="NightMode"/>.</summary>
+    public bool ShowTimeLeft { get; init; }
+
     /// <summary>The side rail is open, with names beside its icons. Toggled in the rail or in Settings.</summary>
     public bool RailOpen { get; init; } = true;
 
@@ -96,6 +100,7 @@ public sealed record AppSettings
         && Volume == other.Volume
         && NightMode == other.NightMode
         && FillScreen == other.FillScreen
+        && ShowTimeLeft == other.ShowTimeLeft
         && RailOpen == other.RailOpen
         && Theme == other.Theme
         && IntroKeywords.SequenceEqual(other.IntroKeywords)
@@ -107,7 +112,7 @@ public sealed record AppSettings
         && SameShortcuts(this, other);
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, RailOpen, Theme, Shortcuts.Count));
+        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, AutomaticUpdateChecks, MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, ShowTimeLeft, RailOpen, Theme, Shortcuts.Count));
 }
 
 /// <summary>The app's colours: the operating system's choice of light or dark, or a theme of the profile's own. Saved by

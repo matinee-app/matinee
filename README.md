@@ -45,6 +45,7 @@ through Jellyfin.</sub>
     episode plays the same kind of version.
   - Pause, seek, volume (boost up to 150 %; the slider sticks at 100 %, Shift drags freely, double-click resets to
     100 %, the wheel steps by 5), fullscreen; chapter and intro/credits marks on the progress bar.
+  - Click the clock to see the **time left and when the video ends**, instead of the duration.
   - "Skip intro" / "Skip credits" from Jellyfin's media segments or chapter names, or **skipped automatically** (a
     setting: intros, or intros and credits) with an undo for a few seconds.
   - **Chapter** keys and buttons, number keys that jump to 0–90 %, and keys that cycle audio and subtitle tracks.

@@ -22,21 +22,10 @@ public sealed partial class ShortcutSettings : ObservableObject
         _confirm = confirm;
         _save = save;
         Sections = [.. ShortcutCatalog.All.Where(a => a.IsEditable).GroupBy(a => a.Section)
-            .Select(g => new ShortcutSectionRows(Title(g.Key), [.. g.Select(a => new ShortcutRow(a, this))]))];
+            .Select(g => new ShortcutSectionRows(ShortcutCatalog.Title(g.Key), [.. g.Select(a => new ShortcutRow(a, this))]))];
         shortcuts.Changed += Refresh;
         Refresh();
     }
-
-    private static string Title(ShortcutSection section) => section switch
-    {
-        ShortcutSection.Playback => "Playback",
-        ShortcutSection.SoundAndSubtitles => "Sound and subtitles",
-        ShortcutSection.Picture => "Picture",
-        ShortcutSection.Window => "Window",
-        ShortcutSection.Jump => "Jump to a point",
-        ShortcutSection.App => "Outside the player",
-        _ => throw new ArgumentOutOfRangeException(nameof(section)),
-    };
 
     public IReadOnlyList<ShortcutSectionRows> Sections { get; }
 

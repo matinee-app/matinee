@@ -43,6 +43,18 @@ public static class ShortcutCatalog
     public static ShortcutAction Of(PlayerCommand command) => ByPlayer[command];
     public static ShortcutAction Of(AppCommand command) => ByApp[command];
 
+    /// <summary>The section's heading, in Settings and in the key help.</summary>
+    public static string Title(ShortcutSection section) => section switch
+    {
+        ShortcutSection.Playback => "Playback",
+        ShortcutSection.SoundAndSubtitles => "Sound and subtitles",
+        ShortcutSection.Picture => "Picture",
+        ShortcutSection.Window => "Window",
+        ShortcutSection.Jump => "Jump to a point",
+        ShortcutSection.App => "Outside the player",
+        _ => throw new ArgumentOutOfRangeException(nameof(section)),
+    };
+
     private static KeyChord Ctrl(PhysicalKey key) => new(key, KeyModifiers.Control);
     private static KeyChord Alt(PhysicalKey key) => new(key, KeyModifiers.Alt);
     private static KeyChord Shift(PhysicalKey key) => new(key, KeyModifiers.Shift);

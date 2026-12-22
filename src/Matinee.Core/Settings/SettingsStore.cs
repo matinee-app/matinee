@@ -149,6 +149,7 @@ internal sealed class SettingsFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Volume { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? NightMode { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? FillScreen { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? ShowTimeLeft { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? RailOpen { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] [JsonConverter(typeof(AppThemeConverter))]
     public AppTheme? Theme { get; set; }
@@ -187,6 +188,7 @@ internal sealed class SettingsFile
             Volume = s.Volume == d.Volume ? null : s.Volume,
             NightMode = s.NightMode == d.NightMode ? null : s.NightMode,
             FillScreen = s.FillScreen == d.FillScreen ? null : s.FillScreen,
+            ShowTimeLeft = s.ShowTimeLeft == d.ShowTimeLeft ? null : s.ShowTimeLeft,
             RailOpen = s.RailOpen == d.RailOpen ? null : s.RailOpen,
             Theme = s.Theme == d.Theme ? null : s.Theme,
             IntroKeywords = s.IntroKeywords.SequenceEqual(d.IntroKeywords) ? null : [.. s.IntroKeywords],
@@ -220,6 +222,7 @@ internal sealed class SettingsFile
             Volume = Math.Clamp(Volume ?? d.Volume, 0, Playback.PlayerVolume.Max),
             NightMode = NightMode ?? d.NightMode,
             FillScreen = FillScreen ?? d.FillScreen,
+            ShowTimeLeft = ShowTimeLeft ?? d.ShowTimeLeft,
             RailOpen = RailOpen ?? d.RailOpen,
             Theme = Theme ?? d.Theme,
             IntroKeywords = IntroKeywords is null ? d.IntroKeywords : Segments.ChapterKeywords.Normalize(IntroKeywords),

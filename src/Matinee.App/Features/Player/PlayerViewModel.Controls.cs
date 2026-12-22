@@ -24,8 +24,8 @@ public sealed partial class PlayerViewModel
     /// <summary>The shortcuts in use (the person's, with the keyboard layout's key names).</summary>
     public ShortcutService Shortcuts { get; }
 
-    /// <summary>The key help's rows, from the shortcuts themselves.</summary>
-    public IReadOnlyList<PlayerKeyHelp> KeyHelp => ShortcutHelp.Rows(Shortcuts);
+    /// <summary>The key help's columns, from the shortcuts themselves.</summary>
+    public IReadOnlyList<IReadOnlyList<PlayerKeyGroup>> KeyHelp => ShortcutHelp.Columns(Shortcuts);
 
     public string KeyHelpHint => Shortcuts.Set.KeysOf(ShortcutCatalog.Of(PlayerCommand.ShowKeyHelp)) is [var key, ..]
         ? $"Press {Shortcuts.Name(key)} or Esc, or click, to close."

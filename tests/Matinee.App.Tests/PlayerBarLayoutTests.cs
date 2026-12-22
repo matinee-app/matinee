@@ -70,24 +70,29 @@ public sealed class PlayerBarLayoutTests : IDisposable
     }
 
     [AvaloniaTheory]
-    [InlineData(720, false)]
-    [InlineData(820, true)]
-    public async Task EveryButtonFitsAndTheVolumeSliderMakesRoom(double width, bool slider)
+    [InlineData(720, false, false)]
+    [InlineData(820, true, false)]
+    [InlineData(720, false, true)]
+    [InlineData(820, true, true)]
+    [InlineData(960, true, true)]
+    public async Task EveryButtonFitsAndTheVolumeSliderMakesRoom(double width, bool slider, bool timeLeft)
     {
-        var (window, view, _) = await Show(width, 480);
+        var (window, view, vm) = await Show(width, 480);
+        if (timeLeft) vm.ToggleClockCommand.Execute(null);
         // Headless text is far wider than the app's font: "1:15:00 / 1:30:00" is really under 130 wide.
         view.FindControl<TextBlock>("Clock")!.Width = 130;
+        view.FindControl<TextBlock>("EndsAt")!.Width = 140; // " · Ends at 10:35 PM"
         Pump();
 
         Assert.Equal(slider, view.FindControl<Slider>("VolumeSlider")!.IsVisible);
         var buttons = view.FindControl<Control>("BottomContent")!.GetVisualDescendants().OfType<Button>()
             .Where(b => b.Classes.Contains("player") && b.IsEffectivelyVisible).ToList();
-        Assert.Equal(12, buttons.Count);
+        Assert.Equal(13, buttons.Count);
         Assert.All(buttons, b =>
         {
             var left = b.TranslatePoint(default, view)!.Value.X;
             Assert.InRange(left, 24, width - 24 - b.Bounds.Width);
-            Assert.True(b.Bounds.Width >= b.DesiredSize.Width);
+            Assert.True(b.Bounds.Inflate(b.Margin).Width >= b.DesiredSize.Width - 0.5); // the desired size includes the margin
         });
         window.Close();
     }
