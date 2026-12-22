@@ -95,6 +95,7 @@ public partial class MainWindow : Window
         base.OnPropertyChanged(change);
         if (change.Property == WindowStateProperty && change.GetNewValue<WindowState>() is WindowState.Normal or WindowState.Maximized)
             _lastShownState = change.GetNewValue<WindowState>();
+        if (change.Property == MenuFocus.HasPanelProperty) SuspendPageFocus();
     }
 
     private void TrackNormalBounds()
@@ -138,10 +139,16 @@ public partial class MainWindow : Window
     static MainWindow()
     {
         DropdownWheel.ScrollsThePage();
-        KeyDownEvent.AddClassHandler<PopupRoot>((popup, e) => WindowOf(popup)?.KeyIsDown(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
-        KeyDownEvent.AddClassHandler<OverlayPopupHost>((popup, e) => WindowOf(popup)?.KeyIsDown(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyDownEvent.AddClassHandler<PopupRoot>(OnKeyDownInPopup, RoutingStrategies.Tunnel, handledEventsToo: true);
+        KeyDownEvent.AddClassHandler<OverlayPopupHost>(OnKeyDownInPopup, RoutingStrategies.Tunnel, handledEventsToo: true);
         KeyUpEvent.AddClassHandler<PopupRoot>((popup, e) => WindowOf(popup)?._heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
         KeyUpEvent.AddClassHandler<OverlayPopupHost>((popup, e) => WindowOf(popup)?._heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        // Held, the Enter that opened a menu would choose what the focus starts on there.
+        static void OnKeyDownInPopup(Visual popup, KeyEventArgs e)
+        {
+            if (WindowOf(popup)?.KeyIsDown(e.Key) == true && e.Key == Key.Enter && e.Source is Button) e.Handled = true;
+        }
 
         static MainWindow? WindowOf(Visual popup)
         {
@@ -172,6 +179,7 @@ public partial class MainWindow : Window
     private void InputWas(bool keyboard)
     {
         _keyboard = keyboard;
+        SetValue(MenuFocus.UsesKeyboardProperty, keyboard);
         Shell?.PageFocus.InputWas(keyboard);
         _screenFocus.InputWas(keyboard);
         _dialogFocus.InputWas(keyboard);
@@ -300,7 +308,7 @@ public partial class MainWindow : Window
     /// too: the button that had the focus is hidden until then.</summary>
     private void SuspendPageFocus()
     {
-        if (Shell is { } shell) shell.PageFocus.IsSuspended = _root is not { Player: null, Dialog: null, Shortcuts.IsRecording: false };
+        if (Shell is { } shell) shell.PageFocus.IsSuspended = GetValue(MenuFocus.HasPanelProperty) || _root is not { Player: null, Dialog: null, Shortcuts.IsRecording: false };
     }
 
     /// <summary>Closing while playing: stop first (reports the stop, at most a few seconds, and destroys mpv before its

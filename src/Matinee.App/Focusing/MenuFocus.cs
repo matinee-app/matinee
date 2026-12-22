@@ -8,16 +8,29 @@ using Avalonia.VisualTree;
 namespace Matinee.App.Focusing;
 
 /// <summary>A flyout that is a menu of buttons: it opens on the current choice (<see cref="NavGroup.IsStartProperty"/>), and
-/// the arrows and Tab go up and down. Set on what is in the flyout.</summary>
+/// the arrows and Tab go up and down. Or a panel with groups of its own (<see cref="IsPanelProperty"/>). Set on what is in the
+/// flyout.</summary>
 public static class MenuFocus
 {
     public static readonly AttachedProperty<bool> IsMenuProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("IsMenu", typeof(MenuFocus));
 
-    static MenuFocus() => IsMenuProperty.Changed.AddClassHandler<Control>((menu, e) =>
+    /// <summary>The arrows and Tab move over the groups declared in it, as on a page. What there is to choose may arrive after it
+    /// has opened, or not at all; Esc closes it then too.</summary>
+    public static readonly AttachedProperty<bool> IsPanelProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("IsPanel", typeof(MenuFocus));
+
+    static MenuFocus()
     {
-        if (e.NewValue is true) Attach(menu);
-    });
+        IsMenuProperty.Changed.AddClassHandler<Control>((menu, e) =>
+        {
+            if (e.NewValue is true) Attach(menu);
+        });
+        IsPanelProperty.Changed.AddClassHandler<Control>((panel, e) =>
+        {
+            if (e.NewValue is true) AttachPanel(panel);
+        });
+    }
 
     /// <summary>Shift+F10 opens a context menu when it is pressed. Avalonia knows the shortcut too, and would close the menu
     /// when it is released.</summary>
@@ -28,6 +41,8 @@ public static class MenuFocus
 
     public static bool GetIsMenu(Control control) => control.GetValue(IsMenuProperty);
     public static void SetIsMenu(Control control, bool value) => control.SetValue(IsMenuProperty, value);
+    public static bool GetIsPanel(Control control) => control.GetValue(IsPanelProperty);
+    public static void SetIsPanel(Control control, bool value) => control.SetValue(IsPanelProperty, value);
 
     private static void Attach(Control menu)
     {
@@ -53,9 +68,88 @@ public static class MenuFocus
         menu.AttachedToVisualTree += (_, _) =>
         {
             opening = true;
-            var window = TopLevel.GetTopLevel(menu);
-            if (window is PopupRoot { ParentTopLevel: var parent }) window = parent;
-            withKeys = window?.FocusManager?.GetFocusedElement() is Control opener && opener.Classes.Contains(":focus-visible");
+            withKeys = OpenedWithKeys(menu);
         };
+    }
+
+    /// <summary>On a window that knows it: whether the user used the keyboard last. A click on a button that has the focus
+    /// already leaves its ring as it is, so that alone doesn't tell.</summary>
+    public static readonly AttachedProperty<bool?> UsesKeyboardProperty =
+        AvaloniaProperty.RegisterAttached<TopLevel, bool?>("UsesKeyboard", typeof(MenuFocus));
+
+    /// <summary>On a window: a panel is open over it and looks after the focus, so the page under it must not.</summary>
+    public static readonly AttachedProperty<bool> HasPanelProperty =
+        AvaloniaProperty.RegisterAttached<TopLevel, bool>("HasPanel", typeof(MenuFocus));
+
+    private static TopLevel? WindowOf(Control content)
+    {
+        var window = TopLevel.GetTopLevel(content);
+        return window is PopupRoot { ParentTopLevel: var parent } ? parent : window;
+    }
+
+    private static bool OpenedWithKeys(Control content)
+    {
+        var window = WindowOf(content);
+        return window?.GetValue(UsesKeyboardProperty)
+            ?? (window?.FocusManager?.GetFocusedElement() is Control opener && opener.Classes.Contains(":focus-visible"));
+    }
+
+    private static void AttachPanel(Control panel)
+    {
+        // With nothing in it to focus it has the focus itself, or no key would reach it. Never a stop.
+        panel.Focusable = true;
+        KeyboardNavigation.SetIsTabStop(panel, false);
+        var navigator = new FocusNavigator(panel);
+        var (waiting, withKeys, settling) = (false, false, false);
+        TopLevel? window = null;
+        Control? opener = null;
+
+        panel.AttachedToVisualTree += (_, _) =>
+        {
+            (waiting, withKeys, window) = (true, OpenedWithKeys(panel), WindowOf(panel));
+            opener = window?.FocusManager?.GetFocusedElement() as Control;
+            window?.SetValue(HasPanelProperty, true);
+        };
+        panel.DetachedFromVisualTree += (_, _) => window?.SetValue(HasPanelProperty, false);
+        panel.AddHandler(InputElement.PointerPressedEvent, (_, _) => (waiting, withKeys) = (false, false), RoutingStrategies.Tunnel, handledEventsToo: true);
+        panel.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            // Taken away with the focus on itself, it would leave that to the first control of the window.
+            if (e.Key == Key.Escape && panel.IsFocused) opener?.Focus(NavigationMethod.Directional);
+            if (NavKeys.ActionOf(e.Key, e.KeyModifiers) is not { } action || action is NavAction.Select or NavAction.Back or NavAction.Menu) return;
+            (waiting, withKeys) = (false, true);
+            if (panel.IsFocused) FocusFirst();
+            else navigator.Handle(action, isRepeat: false);
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+
+        panel.LayoutUpdated += (_, _) =>
+        {
+            if (settling || !panel.IsAttachedToVisualTree() || !panel.IsEffectivelyVisible) return;
+            settling = true; // scrolling to what gets the focus lays out, and that comes here again
+            try
+            {
+                if (waiting)
+                {
+                    if (FocusFirst()) waiting = false;
+                    else if (!panel.IsFocused) panel.Focus();
+                }
+                else if (!panel.IsFocused && (navigator.Focused is not { } focused || !navigator.Contains(focused)) && !FocusFirst())
+                {
+                    panel.Focus(); // what had the focus went off (Clear filters, once they are)
+                }
+            }
+            finally
+            {
+                settling = false;
+            }
+        };
+
+        bool FocusFirst()
+        {
+            if (navigator.Stops() is not [var first, ..]) return false;
+            if (withKeys) return navigator.Enter(first, null, NavAction.Down);
+            return (first.Kind == NavGroupKind.None ? first.Element : FocusNavigator.Members(first.Element)[0]).Focus();
+        }
     }
 }
