@@ -127,7 +127,8 @@ public sealed class ShortcutTipTests : IDisposable
         var literals = views.SelectMany(f => Regex.Matches(File.ReadAllText(f), @"(?:ToolTip\.Tip|Content)=""([^""{]*\([^""]*\))""")
             .Select(m => $"{Path.GetFileName(f)}: {m.Groups[1].Value}")).ToList();
 
-        Assert.DoesNotContain(literals, l => !l.EndsWith(": Back (Esc)", StringComparison.Ordinal));
+        Assert.DoesNotContain(literals, l => !l.EndsWith(": Back (Esc)", StringComparison.Ordinal)
+            && !l.EndsWith(" (Enter)", StringComparison.Ordinal)); // as fixed as Esc
     }
 
     private static string AppSources([CallerFilePath] string thisFile = "") =>

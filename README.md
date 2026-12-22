@@ -74,7 +74,8 @@ through Jellyfin.</sub>
 ## Shortcuts
 
 These are the defaults on a US keyboard; change them in **Settings → Shortcuts**, where each profile has its own. They
-follow the key's place, so other layouts show other names. Esc and the media keys can't be changed.
+follow the key's place, so other layouts show other names. Esc, Enter and the media keys can't be
+changed.
 
 In the player:
 
@@ -82,6 +83,7 @@ In the player:
 |---|---|
 | Space, K, media play/pause | Pause / resume |
 | Shift+N, media next track | Next episode |
+| Enter | Skip the intro or credits, or play what's up next |
 | Media previous track | Back to the start of this video |
 | Media stop | Stop playback |
 | Left / Right | Seek back / forward by the step |
@@ -89,7 +91,7 @@ In the player:
 | 0–9 (main row or numpad) | Jump to 0 %, 10 %, … 90 % |
 | [ / ] | Slower / faster |
 | Backspace | Normal speed |
-| Up / Down | Volume up / down, in steps of 5 |
+| Up / Down, mouse wheel | Volume up (also unmutes) / down, in steps of 5 |
 | M | Mute |
 | N | Night mode |
 | S | Next subtitle track (Off included), remembered for the show |

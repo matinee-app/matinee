@@ -95,6 +95,11 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PlayNextEpisodeCommand))]
     public partial bool HasNextEpisode { get; private set; }
+
+    /// <summary>The next button shows: for an episode, and for a movie in a playlist or "Play all" (disabled on the last).</summary>
+    [ObservableProperty] public partial bool ShowsNextButton { get; private set; }
+    [ObservableProperty] public partial string NextButtonTip { get; private set; } = "Next episode";
+
     [ObservableProperty] public partial bool ControlsVisible { get; private set; } = true;
     [ObservableProperty] public partial bool IsFullscreen { get; set; }
     /// <summary>Keep the window above other windows while this player is open (not remembered).</summary>
@@ -203,18 +208,20 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         var chord = KeyChord.From(key, modifiers, physical);
         var place = Place(key, physical);
-        var repeat = place == _heldNextKey;
+        var repeat = place == _heldKey;
         if (Shortcuts.Set.Find(ShortcutGroup.Player, chord)?.Player is not { } command) return repeat;
-        if (command == PlayerCommand.NextEpisode) _heldNextKey = place;
+        // Enter belongs to an open menu's list, and to nobody while there's nothing to skip.
+        if (command == PlayerCommand.Skip && !repeat && (IsMenuOpen || !CanSkip)) return false;
+        if (!PlayerCommands.Repeats(command)) _heldKey = place;
         // The gate hears of the repeats too: Windows' copy of a long press is still a copy.
         var allowed = !chord.IsMedia || _mediaGate.Allow(command, MediaCommandSource.Keyboard);
         if (allowed && !repeat) Execute(command);
         return true;
     }
 
-    // The key that asked for the next episode, until it is let go: Windows repeats a held key, and a repeat that comes
-    // once that episode has loaded would skip it. Avalonia doesn't say which presses are repeats.
-    private PhysicalKey? _heldNextKey;
+    // The key of a command that acts once per press, until it is let go: Windows repeats a held key, which would flip a
+    // toggle back, or skip the next episode once it has loaded. Avalonia doesn't say which presses are repeats.
+    private PhysicalKey? _heldKey;
 
     private static PhysicalKey Place(Key key, PhysicalKey physical) =>
         physical != PhysicalKey.None ? physical : KeyChord.From(key, KeyModifiers.None, physical).Key;
@@ -222,11 +229,11 @@ public sealed partial class PlayerViewModel : ObservableObject
     /// <summary>A key was let go: its next press is a new one.</summary>
     public void HandleKeyUp(Key key, PhysicalKey physical = PhysicalKey.None)
     {
-        if (Place(key, physical) == _heldNextKey) _heldNextKey = null;
+        if (Place(key, physical) == _heldKey) _heldKey = null;
     }
 
-    /// <summary>The window lost the keyboard: a held key's release may never come here.</summary>
-    public void ForgetHeldKey() => _heldNextKey = null;
+    /// <summary>Another app has the keyboard: a held key's release may never come here.</summary>
+    public void ForgetHeldKey() => _heldKey = null;
 
     /// <summary>A command from Windows' media controls (media flyout, lock screen, headset, taskbar buttons).</summary>
     public void HandleMediaCommand(PlayerCommand command)
@@ -277,6 +284,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             case PlayerCommand.ToggleFillScreen: ToggleFillScreen(); break;
             case PlayerCommand.ToggleDeinterlace: ToggleDeinterlace(); break;
             case PlayerCommand.SaveFrame: PendingFrame = SaveFrameAsync(); break;
+            case PlayerCommand.Skip: SkipOrPlayNext(); break;
         }
     }
 
@@ -286,6 +294,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (_player is null) return;
         _pendingSeek = (TimeSpan.Zero, _time.GetUtcNow());
         _player.Seek(TimeSpan.Zero);
+        ShowSeekNotice();
     }
 
     /// <summary>Esc: close an open menu, else the key help, else the playback info, else leave fullscreen, else close the player.</summary>
@@ -314,25 +323,52 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         _pendingSeek = null; // where it lands isn't known here
         _player?.SeekBy(delta);
+        ShowSeekNotice();
     }
 
     [RelayCommand]
     private void SeekTo(double fraction)
     {
-        if (_player is { } p && Duration(p.State) is { } d) UserSeek(d * Math.Clamp(fraction, 0, 1));
+        if (_player is not { } p || Duration(p.State) is not { } d) return;
+        UserSeek(d * Math.Clamp(fraction, 0, 1));
+        ShowSeekNotice();
     }
 
     /// <summary>One volume step up (<paramref name="direction"/> &gt; 0) or down, onto the next multiple of five:
-    /// the arrow keys and the wheel over the slider.</summary>
-    public void StepVolume(int direction) => _player?.SetVolume(PlayerVolume.Step(Volume, direction));
+    /// the arrow keys and the wheel. Up also unmutes; down leaves it muted.</summary>
+    public void StepVolume(int direction)
+    {
+        if (_player is not { } p) return;
+        var volume = PlayerVolume.Step(Volume, direction);
+        var muted = p.State.IsMuted && direction < 0;
+        p.SetVolume(volume);
+        if (!muted) Unmute(p);
+        ShowNotice(VolumeNotice(volume, muted));
+    }
+
+    private static string VolumeNotice(int volume, bool muted) => muted ? $"Volume {volume}% (muted)" : $"Volume {volume}%";
 
     /// <summary>Back to unamplified volume: a double-click on the slider.</summary>
-    public void ResetVolume() => _player?.SetVolume(PlayerVolume.Normal);
+    public void ResetVolume()
+    {
+        if (_player is not { } p) return;
+        p.SetVolume(PlayerVolume.Normal);
+        Unmute(p);
+        ShowNotice(VolumeNotice(PlayerVolume.Normal, muted: false));
+    }
+
+    private static void Unmute(IPlayer player)
+    {
+        if (player.State.IsMuted) player.SetMuted(false);
+    }
 
     [RelayCommand]
     private void ToggleMute()
     {
-        if (_player is { } p) p.SetMuted(!p.State.IsMuted);
+        if (_player is not { } p) return;
+        var mute = !p.State.IsMuted;
+        p.SetMuted(mute);
+        ShowNotice(mute ? "Muted" : "Sound on");
     }
 
     [RelayCommand]
@@ -362,6 +398,15 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     [RelayCommand]
     private void Skip() => _session?.Skip();
+
+    private bool CanSkip => UpNextTitle is not null || SkipLabel is not null;
+
+    /// <summary>Enter: the end screen's "Play now", else the skip button.</summary>
+    private void SkipOrPlayNext()
+    {
+        if (UpNextTitle is not null) PlayNextNowCommand.Execute(null);
+        else Skip();
+    }
 
     [RelayCommand]
     private async Task PlayEpisodeAsync(MediaItem episode)
@@ -527,9 +572,14 @@ public sealed partial class PlayerViewModel : ObservableObject
         Marks = marks;
     }
 
-    partial void OnVolumeChanged(int value)
+    /// <summary>The slider: like the keys, louder also unmutes.</summary>
+    partial void OnVolumeChanged(int oldValue, int newValue)
     {
-        if (!_syncing) _player?.SetVolume(value);
+        if (_syncing || _player is not { } p) return;
+        var muted = p.State.IsMuted && newValue < oldValue;
+        p.SetVolume(newValue);
+        if (!muted) Unmute(p);
+        ShowNotice(VolumeNotice(newValue, muted));
     }
 
     partial void OnIsPausedChanged(bool value)
@@ -611,9 +661,37 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private void ShowNotice(string text)
     {
+        IsSeekNoticeOpen = false;
         Notice = text;
+        RestartNoticeTimer();
+    }
+
+    /// <summary>The clock and a thin progress bar, for a moment after a seek with the controls hidden (they show both
+    /// themselves). It takes the notice's place, and follows the position as the seek lands.</summary>
+    [ObservableProperty]
+    public partial bool IsSeekNoticeOpen { get; private set; }
+
+    private void ShowSeekNotice()
+    {
+        if (ControlsVisible || _player is null) return;
+        Notice = null;
+        IsSeekNoticeOpen = true;
+        RestartNoticeTimer();
+    }
+
+    partial void OnControlsVisibleChanged(bool value)
+    {
+        if (value) IsSeekNoticeOpen = false;
+    }
+
+    private void RestartNoticeTimer()
+    {
         _noticeTimer?.Dispose();
-        _noticeTimer = _time.CreateTimer(_ => _post(() => Notice = null), null, NoticeFor, Timeout.InfiniteTimeSpan);
+        _noticeTimer = _time.CreateTimer(_ => _post(() =>
+        {
+            Notice = null;
+            IsSeekNoticeOpen = false;
+        }), null, NoticeFor, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>A new file starts with no delay (the player resets mpv's on every load) and its own previews.</summary>
@@ -773,6 +851,9 @@ public sealed partial class PlayerViewModel : ObservableObject
         CurrentItem = item;
         HasChapters = request.Source.Chapters.Count >= 2;
         IsEpisode = item.Kind == MediaItemKind.Episode;
+        var queue = _session is null ? request.Queue : _session.Queue;
+        ShowsNextButton = IsEpisode || queue is { Items.Count: > 1 } && queue.Contains(item.Id);
+        NextButtonTip = IsEpisode ? "Next episode" : "Next video";
         if (IsEpisode)
         {
             Title = Labels.SeriesAndCode(item);

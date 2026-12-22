@@ -130,6 +130,38 @@ public sealed class PlayerIntegrationTests : IDisposable
         Assert.Single(_f.Player.Loads);
     }
 
+    /// <summary>After a click on the video its controls window has the keyboard, and going fullscreen hands it back to the
+    /// main window. Taken for leaving the app, that let the held F's next repeat leave fullscreen again.</summary>
+    [AvaloniaFact]
+    public async Task AHeldKeyStaysHeldWhenFocusMovesBetweenThePlayersWindows()
+    {
+        await _f.OpenDetailsAsync();
+        var window = Window();
+        var player = await _f.PlayAsync();
+        var overlay = new Features.Player.PlayerOverlayWindow { DataContext = player };
+        overlay.Show(window);
+        Raise(window, "Deactivated");
+        Raise(overlay, "Activated");
+
+        overlay.KeyPress(Key.F, RawInputModifiers.None, PhysicalKey.F, null);
+        Raise(overlay, "Deactivated");
+        Raise(window, "Activated");
+        Dispatcher.UIThread.RunJobs();
+        window.KeyPress(Key.F, RawInputModifiers.None, PhysicalKey.F, null); // the repeat
+        Assert.True(player.IsFullscreen);
+
+        Raise(window, "Deactivated"); // another app: F is let go there
+        Dispatcher.UIThread.RunJobs();
+        Raise(window, "Activated");
+        window.KeyPress(Key.F, RawInputModifiers.None, PhysicalKey.F, null);
+        Assert.False(player.IsFullscreen);
+        overlay.AllowClose = true;
+        overlay.Close();
+
+        static void Raise(Window on, string change) =>
+            ((Action)on.PlatformImpl!.GetType().GetProperty(change)!.GetValue(on.PlatformImpl)!).Invoke();
+    }
+
     [AvaloniaFact]
     public async Task ClosingPlayerReturnsToSamePageAndRefreshesIt()
     {

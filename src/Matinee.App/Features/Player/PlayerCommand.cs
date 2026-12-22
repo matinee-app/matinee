@@ -24,10 +24,20 @@ public enum PlayerCommand
     /// <summary>The video options: the next aspect ratio override, crop to fill the screen, deinterlace, and save the frame
     /// as a picture.</summary>
     CycleAspect, ToggleFillScreen, ToggleDeinterlace, SaveFrame,
+    /// <summary>What the button over the video offers: skip the intro or credits, or play what's up next.</summary>
+    Skip,
 }
 
 public static class PlayerCommands
 {
+    /// <summary>Holding the key goes on doing it (seeking, volume, speed, delays). Any other command acts once per press:
+    /// Windows repeats a held key, which would flip a toggle back and forth.</summary>
+    public static bool Repeats(PlayerCommand command) => command is PlayerCommand.SeekBack or PlayerCommand.SeekForward
+        or PlayerCommand.VolumeUp or PlayerCommand.VolumeDown or PlayerCommand.SpeedDown or PlayerCommand.SpeedUp
+        or PlayerCommand.PreviousChapter or PlayerCommand.NextChapter
+        or PlayerCommand.SubtitleDelayDown or PlayerCommand.SubtitleDelayUp
+        or PlayerCommand.AudioDelayDown or PlayerCommand.AudioDelayUp;
+
     /// <summary>0–90 for the number keys' commands, else null.</summary>
     public static int? PercentOf(PlayerCommand command) =>
         command is >= PlayerCommand.SeekPercent0 and <= PlayerCommand.SeekPercent90

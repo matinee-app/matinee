@@ -17,6 +17,14 @@
     <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
+  <!-- Its label too: Fluent sets a white of its own on the presenter, and the app's TextBlock style beats what a
+       TextBlock inside would inherit. -->
+  <Style Selector="Button.accent /template/ ContentPresenter, Button.accent:pressed /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+  </Style>
+  <Style Selector="Button.accent TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+  </Style>
   <Style Selector="Button.accent:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />

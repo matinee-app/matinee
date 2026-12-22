@@ -51,6 +51,7 @@ public partial class PlayerOverlayView : UserControl
         // After layout, so the rows exist and have their places.
         EpisodesFlyout.Opened += (_, _) => Dispatcher.UIThread.Post(ScrollToCurrentEpisode, DispatcherPriority.Loaded);
         WireVolumeSlider();
+        RootGrid.PointerWheelChanged += OnWheel;
         // Saving closes the menu, so the notice that names the file shows over the picture.
         SaveFrameButton.Click += (_, _) => VideoFlyout.Hide();
         // A pick closes the speed menu (one choice, unlike the tracks menu's two lists). Once opened: the binding
@@ -74,7 +75,7 @@ public partial class PlayerOverlayView : UserControl
     private bool _snapVolume;
 
     /// <summary>A pointer drag on the volume slider sticks to 100% (Shift held drags freely); a double-click resets to
-    /// 100%; the wheel steps like the arrow keys. The pointer events tunnel, so the snap state is current before the
+    /// 100%. The pointer events tunnel, so the snap state is current before the
     /// slider moves its value, and are seen even after the slider handles them. The double-click is the second press's
     /// click count, not DoubleTapped: the first press jumps the thumb under the pointer, so the second lands on the
     /// thumb rather than the track, and a gesture needs both on one element.</summary>
@@ -106,11 +107,22 @@ public partial class PlayerOverlayView : UserControl
             var snapped = PlayerVolume.SnapToNormal((int)Math.Round(e.NewValue));
             if (snapped == PlayerVolume.Normal && e.NewValue != snapped) VolumeSlider.Value = snapped;
         };
-        VolumeSlider.AddHandler(PointerWheelChangedEvent, (_, e) =>
-        {
-            if (e.Delta.Y != 0) _vm?.StepVolume(Math.Sign(e.Delta.Y));
-            e.Handled = true;
-        }, tunnel);
+    }
+
+    // Wheel movement not yet worth a step: a touchpad sends many small ones, a mouse wheel's notch is a whole one.
+    private double _wheel;
+
+    /// <summary>The wheel anywhere over the video or the controls steps the volume like the arrow keys. Not while a menu
+    /// or the key help is open: they scroll, and pass on the wheel at their ends.</summary>
+    private void OnWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (_vm is not { IsMenuOpen: false, IsKeyHelpOpen: false } vm || e.Delta.Y == 0) return;
+        e.Handled = true;
+        if (Math.Sign(e.Delta.Y) != Math.Sign(_wheel)) _wheel = 0;
+        _wheel += e.Delta.Y;
+        if (Math.Abs(_wheel) < 1) return;
+        vm.StepVolume(Math.Sign(_wheel));
+        _wheel = 0;
     }
 
     /// <summary>Scrolls the episode now playing near the top of the menu, with a little room above it (the scroll
