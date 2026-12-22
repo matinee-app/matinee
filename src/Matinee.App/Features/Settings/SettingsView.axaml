@@ -8,6 +8,7 @@
              xmlns:controls="using:Matinee.App.Controls"
              xmlns:theming="using:Matinee.App.Theming"
              xmlns:focus="using:Matinee.App.Focusing"
+             focus:NavGroup.IsPage="True"
              x:Class="Matinee.App.Features.Settings.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <UserControl.Styles>
@@ -90,7 +91,7 @@
       <StackPanel Spacing="4" Margin="0,0,0,20">
         <TextBlock Classes="display" Text="Settings" />
       </StackPanel>
-      <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}">
+      <ItemsControl x:Name="CategoryList" focus:NavGroup.Kind="List" focus:NavGroup.Right="{Binding #Pages}" ItemsSource="{Binding Categories}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="2" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
@@ -120,7 +121,7 @@
       <TextBlock x:Name="PageNote" Classes="caption" Text="{Binding PageNote}" />
       <TextBlock Classes="caption" Text="· Changes apply from the next video." IsVisible="{Binding AppliesFromNextVideo}" />
     </StackPanel>
-    <Panel>
+    <Panel x:Name="Pages" focus:NavGroup.IsRegion="True" focus:NavGroup.Left="{Binding #CategoryList}">
       <ScrollViewer x:Name="AppearancePage" IsVisible="{Binding Category, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:SettingsCategory.Appearance}}">
         <Grid>
           <!-- Reading width, every card as wide. -->

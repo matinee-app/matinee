@@ -46,6 +46,19 @@ public static class NavGroup
     public static readonly AttachedProperty<Control?> UpProperty =
         AvaloniaProperty.RegisterAttached<Control, Control?>("Up", typeof(NavGroup));
 
+    /// <summary>Where Right goes from here, instead of to the nearest: a group or a region.</summary>
+    public static readonly AttachedProperty<Control?> RightProperty =
+        AvaloniaProperty.RegisterAttached<Control, Control?>("Right", typeof(NavGroup));
+
+    /// <summary>For everything in here: where Left goes once nothing is beside it. Up and Down never go there.</summary>
+    public static readonly AttachedProperty<Control?> LeftProperty =
+        AvaloniaProperty.RegisterAttached<Control, Control?>("Left", typeof(NavGroup), inherits: true);
+
+    /// <summary>A part of the page with groups of its own, beside another part: it is entered from the side, never with Up or
+    /// Down, and remembers where the focus was in it.</summary>
+    public static readonly AttachedProperty<bool> IsRegionProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("IsRegion", typeof(NavGroup));
+
     /// <summary>On what scrolls under the Back button: how much of its top that takes, where the focus wouldn't be seen.</summary>
     public static readonly AttachedProperty<double> CoveredTopProperty =
         AvaloniaProperty.RegisterAttached<Control, double>("CoveredTop", typeof(NavGroup), inherits: true);
@@ -72,6 +85,12 @@ public static class NavGroup
     public static void SetDown(Control control, Control? value) => control.SetValue(DownProperty, value);
     public static Control? GetUp(Control control) => control.GetValue(UpProperty);
     public static void SetUp(Control control, Control? value) => control.SetValue(UpProperty, value);
+    public static Control? GetRight(Control control) => control.GetValue(RightProperty);
+    public static void SetRight(Control control, Control? value) => control.SetValue(RightProperty, value);
+    public static Control? GetLeft(Control control) => control.GetValue(LeftProperty);
+    public static void SetLeft(Control control, Control? value) => control.SetValue(LeftProperty, value);
+    public static bool GetIsRegion(Control control) => control.GetValue(IsRegionProperty);
+    public static void SetIsRegion(Control control, bool value) => control.SetValue(IsRegionProperty, value);
     public static double GetCoveredTop(Control control) => control.GetValue(CoveredTopProperty);
     public static void SetCoveredTop(Control control, double value) => control.SetValue(CoveredTopProperty, value);
     public static INavItems? GetItems(Control control) => control.GetValue(ItemsProperty);

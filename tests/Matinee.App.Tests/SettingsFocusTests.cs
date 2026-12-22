@@ -1,0 +1,186 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Matinee.App.Features.Settings;
+using Matinee.App.Features.Shell;
+using Matinee.Core;
+
+namespace Matinee.App.Tests;
+
+/// <summary>Settings with the keyboard: the categories, the values beside them and the lists.</summary>
+public sealed class SettingsFocusTests : IDisposable
+{
+    private readonly NavWindow _nav = new();
+
+    public SettingsFocusTests() => _nav.Server.Libraries = [new MediaLibrary("m", "Movies", LibraryKind.Movies)];
+
+    public void Dispose() => _nav.Dispose();
+
+    private SettingsViewModel Settings => (SettingsViewModel)_nav.Page;
+
+    /// <summary>Opens Settings by keyboard: the focus is on the open category.</summary>
+    private async Task OpenAsync(SettingsCategory category = SettingsCategory.Playback, double width = 1280, double height = 800)
+    {
+        await _nav.StartAsync(width, height);
+        _nav.Fixture.ShellVm.SelectCommand.Execute(_nav.Fixture.ShellVm.SettingsItem);
+        await _nav.SettleAsync();
+        Settings.Category = category;
+        await _nav.SettleAsync();
+        _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        Assert.Equal(Settings.Categories.Single(c => c.IsSelected).Label, Focused);
+    }
+
+    /// <summary>What has the focus, by the words beside or on it.</summary>
+    private string? Focused => _nav.Focused switch
+    {
+        null => null,
+        { DataContext: SettingsCategoryItem category } => category.Label,
+        { DataContext: RailItem entry } => "rail: " + entry.Label,
+        Button { Classes: var c } button when c.Contains("key") || c.Contains("removeKey") || c.Contains("addKey") => AutomationProperties.GetName(button),
+        ContentControl { Content: string text } and not ToggleSwitch => text,
+        var control => control.GetVisualAncestors().OfType<Grid>().FirstOrDefault(g => g.Classes.Contains("settingRow"))
+            ?.GetVisualDescendants().OfType<TextBlock>().First().Text ?? control.Name,
+    };
+
+    private bool HasRing => _nav.Focused!.Classes.Contains(":focus-visible");
+
+    private T Named<T>(string name) where T : Control => _nav.Window.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
+
+    [AvaloniaFact]
+    public async Task TheCategoriesAreWalkedWithoutOpeningAndEnterGoesIntoTheOne()
+    {
+        await OpenAsync();
+        _nav.Press(Key.Down);
+        _nav.Press(Key.Down);
+        Assert.Equal("Shortcuts", Focused);
+        Assert.Equal(SettingsCategory.Playback, Settings.Category);
+        _nav.Press(Key.Up);
+
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        Assert.Equal(SettingsCategory.AudioAndSubtitles, Settings.Category);
+        Assert.Equal("Audio", Focused);
+        Assert.True(HasRing);
+    }
+
+    [AvaloniaFact]
+    public async Task ACategoryThatIsStillLoadingGetsTheFocusOnceItsRowsAreThere()
+    {
+        await OpenAsync(SettingsCategory.Shortcuts);
+        var libraries = new TaskCompletionSource();
+        _nav.Server.BeforeCall = (member, _) => member == "GetLibrariesAsync" ? libraries.Task : Task.CompletedTask;
+        _nav.Fixture.ShellVm.ReloadAllCommand.Execute(null); // the list is asked for again, and held
+        _nav.Press(Key.Down);
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        Assert.Equal("Home", Focused);
+
+        libraries.SetResult();
+        await Settings.HomeLayout.LoadCommand.ExecutionTask!;
+        await _nav.SettleAsync();
+        Assert.Equal("Next Up", Focused);
+    }
+
+    [AvaloniaFact]
+    public async Task LeftAndRightGoBetweenTheListAndTheValues()
+    {
+        await OpenAsync(width: 720, height: 480);
+        _nav.Press(Key.Right);
+        Assert.Equal("Seek step", Focused);
+        for (var i = 0; i < 8; i++) _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        Assert.Equal("Skip automatically", Focused); // scrolled to, and lower than the list is long
+
+        _nav.Press(Key.Left);
+        Assert.Equal("Playback", Focused);
+        _nav.Press(Key.Right);
+        Assert.Equal("Skip automatically", Focused);
+        _nav.Press(Key.Left);
+        _nav.Press(Key.Left);
+        Assert.Equal("rail: Settings", Focused);
+        _nav.Press(Key.Right);
+        Assert.Equal("Playback", Focused);
+    }
+
+    [AvaloniaFact]
+    public async Task UpAndDownStayInTheListOrOnThePage()
+    {
+        await OpenAsync(SettingsCategory.About);
+        for (var i = 0; i < 3; i++) _nav.Press(Key.Down);
+        Assert.Equal("About", Focused);
+        Settings.Category = SettingsCategory.Playback;
+        await _nav.SettleAsync();
+        _nav.Press(Key.Right);
+        for (var i = 0; i < 3; i++) _nav.Press(Key.Up);
+        Assert.Equal("Seek step", Focused);
+    }
+
+    [AvaloniaFact]
+    public async Task PassingTheValuesChangesNoneAndASliderKeepsLeftAndRight()
+    {
+        await OpenAsync(SettingsCategory.AudioAndSubtitles);
+        _nav.Press(Key.Right);
+        var seen = new List<string?> { Focused };
+        for (var i = 0; i < 12; i++)
+        {
+            _nav.Press(Key.Down);
+            await _nav.SettleAsync();
+            seen.Add(Focused);
+        }
+        Assert.Equal(["Audio", "Subtitles", "Subtitle language", "Reset", "Size", "Font", "Text colour", "Outline colour", "Outline", "Shadow",
+            "Background box", "Vertical position", "Override styled subtitles"], seen);
+        Assert.Null(Settings.PendingSave);
+
+        for (var i = 0; i < 8; i++) _nav.Press(Key.Up);
+        Assert.Equal("Size", Focused);
+        var size = Settings.SubtitleSizePercent;
+        _nav.Press(Key.Right);
+        Assert.Equal(size + 10, Settings.SubtitleSizePercent);
+        _nav.Press(Key.Left);
+        Assert.Equal((size, "Size"), (Settings.SubtitleSizePercent, Focused));
+        await Settings.PendingSave!;
+    }
+
+    [AvaloniaFact]
+    public async Task SeveralButtonsInARowAreASideStepEach()
+    {
+        await OpenAsync(SettingsCategory.Shortcuts);
+        _nav.Press(Key.Right);
+        var first = Focused;
+        _nav.Press(Key.Right);
+        Assert.NotEqual(first, Focused);
+        Assert.Same(((Control)_nav.Focused!).DataContext, _nav.Focused!.DataContext);
+        _nav.Press(Key.Left);
+        Assert.Equal(first, Focused);
+        _nav.Press(Key.Left);
+        Assert.Equal("Shortcuts", Focused);
+    }
+
+    [AvaloniaFact]
+    public async Task TheArrowsGoOnFromWhatWasClickedAndTheWheelStays()
+    {
+        await OpenAsync(height: 480);
+        _nav.Press(Key.Right);
+        var page = Named<ScrollViewer>("PlaybackPage");
+        var toggle = page.GetVisualDescendants().OfType<ToggleSwitch>().First();
+        var middle = toggle.TranslatePoint(new Rect(toggle.Bounds.Size).Center, _nav.Window)!.Value;
+        _nav.Window.MouseDown(middle, MouseButton.Left);
+        _nav.Window.MouseUp(middle, MouseButton.Left);
+        Assert.Equal("Play the next episode automatically", Focused);
+        Assert.False(HasRing);
+        await _nav.SettleAsync();
+        _nav.Press(Key.Down);
+        Assert.Equal("Highest resolution", Focused);
+        Assert.True(HasRing);
+
+        await _nav.WheelAsync(4);
+        Assert.True(page.Offset.Y > 100);
+        Assert.Equal(page.Extent.Height - page.Viewport.Height, page.Offset.Y, 1.0);
+        await Settings.PendingSave!;
+    }
+}
