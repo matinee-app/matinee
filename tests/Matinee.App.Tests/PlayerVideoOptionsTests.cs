@@ -58,9 +58,14 @@ public sealed class PlayerVideoOptionsTests : IDisposable
         Assert.Equal("Aspect 16:9", vm.Notice);
         Assert.Equal("16:9", vm.SelectedAspect?.Label);
 
-        for (var i = 0; i < 4; i++) vm.HandleKey(Key.C, KeyModifiers.None);
+        for (var i = 0; i < 4; i++)
+        {
+            vm.HandleKeyUp(Key.C);
+            vm.HandleKey(Key.C, KeyModifiers.None);
+        }
         Assert.Equal("2.39:1", _player.AspectOverride);
 
+        vm.HandleKeyUp(Key.C);
         vm.HandleKey(Key.C, KeyModifiers.None);
         Assert.Null(_player.AspectOverride);
         Assert.Equal("Aspect auto", vm.Notice);
@@ -167,6 +172,7 @@ public sealed class PlayerVideoOptionsTests : IDisposable
 
         vm.HandleKey(Key.P, KeyModifiers.None);
         var first = vm.PendingFrame!;
+        vm.HandleKeyUp(Key.P);
         vm.HandleKey(Key.P, KeyModifiers.None);
         hold.SetResult();
         await first;

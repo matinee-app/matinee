@@ -21,7 +21,7 @@
   <!-- The cards and their rows look as on the other pages: the styles are SettingsView's. -->
   <StackPanel Spacing="20">
     <TextBlock Classes="caption" TextWrapping="Wrap"
-               Text="Shortcuts follow the key's place on the keyboard, so they work in any layout. Esc and the media keys can't be changed." />
+               Text="Shortcuts follow the key's place on the keyboard, so they work in any layout. Esc, Enter and the media keys can't be changed." />
     <ItemsControl ItemsSource="{Binding Sections}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate><StackPanel Spacing="20" /></ItemsPanelTemplate>

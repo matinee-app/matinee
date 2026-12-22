@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Matinee.App.Diagnostics;
 
 namespace Matinee.App.Features.Player;
@@ -20,7 +21,10 @@ public sealed class PlayerOverlayWindow : Window
         Content = new PlayerOverlayView();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => (DataContext as PlayerViewModel)?.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
-        Deactivated += (_, _) => (DataContext as PlayerViewModel)?.ForgetHeldKey();
+        Deactivated += (_, _) =>
+        {
+            if (Owner is Window owner) ForgetHeldKeyOnceInactive(owner, DataContext as PlayerViewModel);
+        };
         // The mouse back button over the video closes the player, as it goes back everywhere else.
         AddHandler(PointerPressedEvent, (_, e) =>
         {
@@ -30,6 +34,18 @@ public sealed class PlayerOverlayWindow : Window
         }, RoutingStrategies.Tunnel);
         // A click on it while another app is in front brings Matinee forward: OverlayLink, on WM_MOUSEACTIVATE.
         PointerExited += (_, _) => (DataContext as PlayerViewModel)?.OnPointerExited();
+    }
+
+    /// <summary>One of the player's windows (<paramref name="main"/> or its overlay) lost the keyboard. Unless the other one
+    /// got it, as when fullscreen hands it from the overlay back to the main window, a held key's release may go to
+    /// another app. Looked at once the change is over: the one is deactivated before the other is activated.</summary>
+    internal static void ForgetHeldKeyOnceInactive(Window main, PlayerViewModel? player)
+    {
+        if (player is null) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!main.IsActive && !main.OwnedWindows.Any(w => w.IsActive)) player.ForgetHeldKey();
+        });
     }
 
     /// <summary>Set by the player view just before it closes the overlay itself.</summary>

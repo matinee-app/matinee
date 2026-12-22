@@ -152,4 +152,27 @@ public sealed class PlayerVolumeSliderViewTests : IDisposable
         Pump();
         Assert.Equal(90, _player.State.Volume);
     }
+
+    [AvaloniaFact]
+    public async Task TheWheelOverTheVideoChangesTheVolume()
+    {
+        var window = WindowOf(await ShowSlider());
+        var vm = (PlayerViewModel)((PlayerOverlayView)window.Content!).DataContext!;
+        var middle = new Point(640, 360);
+
+        window.MouseWheel(middle, new Vector(0, -1));
+        Pump();
+        Assert.Equal(95, _player.State.Volume);
+        Assert.Equal("Volume 95%", vm.Notice);
+
+        for (var i = 0; i < 4; i++) window.MouseWheel(middle, new Vector(0, 0.25)); // a touchpad: many small moves
+        Pump();
+        Assert.Equal(100, _player.State.Volume);
+
+        vm.IsKeyHelpOpen = true; // it scrolls
+        Pump();
+        window.MouseWheel(middle, new Vector(0, 1));
+        Pump();
+        Assert.Equal(100, _player.State.Volume);
+    }
 }

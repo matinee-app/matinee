@@ -197,11 +197,13 @@ public sealed class PlayerMoreControlsTests : IDisposable
         Assert.Equal($"Subtitles: {vm.Tracks.SelectedSubtitle!.Label}", vm.Notice);
         Assert.Equal(new TrackPreference("jpn", SubtitleMode.Full, "eng", "Basic"), _memory.Get("series-1"));
 
+        vm.HandleKeyUp(Key.S);
         vm.HandleKey(Key.S, KeyModifiers.None);
         Assert.Null(_player.SelectedSubtitle);
         Assert.Equal("Subtitles off", vm.Notice);
         Assert.Equal(SubtitleMode.Off, _memory.Get("series-1")?.SubtitleMode);
 
+        vm.HandleKeyUp(Key.S);
         vm.HandleKey(Key.S, KeyModifiers.None);
         Assert.Equal(3, _player.SelectedSubtitle);
     }
@@ -216,6 +218,7 @@ public sealed class PlayerMoreControlsTests : IDisposable
         Assert.Equal($"Audio: {vm.Tracks.SelectedAudio!.Label}", vm.Notice);
         Assert.Equal("eng", _memory.Get("series-1")?.AudioLanguage);
 
+        vm.HandleKeyUp(Key.A);
         vm.HandleKey(Key.A, KeyModifiers.None);
         Assert.Equal(1, _player.SelectedAudio);
     }
@@ -243,6 +246,7 @@ public sealed class PlayerMoreControlsTests : IDisposable
 
         vm.HandleKey(Key.OemQuestion, KeyModifiers.Shift);
         Assert.True(vm.IsKeyHelpOpen);
+        vm.HandleKeyUp(Key.OemQuestion);
         vm.HandleKey(Key.OemQuestion, KeyModifiers.Shift);
         Assert.False(vm.IsKeyHelpOpen);
 
@@ -262,10 +266,12 @@ public sealed class PlayerMoreControlsTests : IDisposable
         Assert.False(vm.IsKeyHelpOpen);
         Assert.True(vm.Info.IsOpen);
 
+        vm.HandleKeyUp(Key.Escape);
         vm.HandleKey(Key.Escape, KeyModifiers.None);
         Assert.False(vm.Info.IsOpen);
         Assert.True(vm.IsFullscreen);
 
+        vm.HandleKeyUp(Key.Escape);
         vm.HandleKey(Key.Escape, KeyModifiers.None);
         Assert.False(vm.IsFullscreen);
         Assert.Null(vm.PendingClose);

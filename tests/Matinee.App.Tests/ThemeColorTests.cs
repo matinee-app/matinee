@@ -47,6 +47,21 @@ public sealed class ThemeColorTests
     public void StockControlsTakeTheThemesAccent(AppTheme theme) =>
         Assert.Equal(ColorOf("Accent", theme), Resource("SystemControlHighlightAccentBrush", theme));
 
+    /// <summary>"Play now", "Skip intro", "Save": the app's own text colour won over the button's, near-white on amber.</summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(ThemesWithColors))]
+    public void AnAccentButtonsLabelTakesTheColorMadeForIt(AppTheme theme)
+    {
+        var plain = new Button { Classes = { "accent" }, Content = "Play now" };
+        var own = new Button { Classes = { "accent" }, Content = new TextBlock { Text = "Skip intro" } };
+        new Window { RequestedThemeVariant = Themes.Of(theme).Variant, Content = new StackPanel { Children = { plain, own } } }.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        foreach (var button in new[] { plain, own })
+            Assert.Equal(ColorOf("OnAccent", theme),
+                Assert.IsAssignableFrom<ISolidColorBrush>(button.GetVisualDescendants().OfType<TextBlock>().Single().Foreground).Color);
+    }
+
     /// <summary>A movie's or show's page: its grey text and links lie on the picture, which can be black.</summary>
     [AvaloniaFact]
     public void DarkTextStandsOutWhereADarkPictureFadesIntoThePage()

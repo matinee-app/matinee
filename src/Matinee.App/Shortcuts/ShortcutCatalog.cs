@@ -15,7 +15,7 @@ public enum ShortcutSection { Playback, SoundAndSubtitles, Picture, Window, Jump
 /// <summary>Something a key can do. Exactly one of <paramref name="Player"/> and <paramref name="App"/> is set.</summary>
 /// <param name="Id">Its name in the settings file: never change one.</param>
 /// <param name="Defaults">The keys it has until the user changes them.</param>
-/// <param name="Fixed">Keys it always has too: Esc and the media keys.</param>
+/// <param name="Fixed">Keys it always has too: Esc, Enter and the media keys.</param>
 public sealed record ShortcutAction(string Id, ShortcutSection Section, string Label,
     IReadOnlyList<KeyChord> Defaults, IReadOnlyList<KeyChord> Fixed, PlayerCommand? Player = null, AppCommand? App = null)
 {
@@ -68,6 +68,7 @@ public static class ShortcutCatalog
         Add(PlayerCommand.SpeedUp, "Faster", Key(PhysicalKey.BracketRight));
         Add(PlayerCommand.SpeedReset, "Normal speed", Key(PhysicalKey.Backspace));
         AddFixed(PlayerCommand.NextEpisode, "Next episode", [Key(PhysicalKey.MediaTrackNext)], Shift(PhysicalKey.N));
+        AddFixed(PlayerCommand.Skip, "Skip intro or credits, or play what's next", [Key(PhysicalKey.Enter), Key(PhysicalKey.NumPadEnter)]);
         AddFixed(PlayerCommand.Restart, "Restart this video", [Key(PhysicalKey.MediaTrackPrevious)]);
         AddFixed(PlayerCommand.Stop, "Stop", [Key(PhysicalKey.MediaStop)]);
 

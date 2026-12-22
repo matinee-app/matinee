@@ -70,6 +70,7 @@ public sealed class PlayerNightModeTests : IDisposable
         Assert.True(_player.NightMode);
         Assert.Equal("Night mode on", vm.Notice);
 
+        vm.HandleKeyUp(Key.N);
         vm.HandleKey(Key.N, KeyModifiers.None);
         Assert.False(vm.IsNightMode);
         Assert.False(_player.NightMode);

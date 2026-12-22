@@ -219,6 +219,7 @@ public sealed class PlayerViewModelTests : IDisposable
 
         Assert.Equal("Film", vm.Title);
         Assert.True(vm.HasNextEpisode);
+        Assert.True(vm.ShowsNextButton); // a movie has no episodes, but the queue goes on
         _time.Advance(TimeSpan.FromSeconds(1)); // past the media-command gate
         await vm.PlayNextEpisodeCommand.ExecuteAsync(null);
         Assert.Equal("Film 2", vm.Title);
@@ -233,6 +234,7 @@ public sealed class PlayerViewModelTests : IDisposable
             var vm = await Started(item);
             Assert.False(vm.HasNextEpisode);
             Assert.False(vm.PlayNextEpisodeCommand.CanExecute(null));
+            Assert.Equal(item == S2E1, vm.ShowsNextButton);
         }
     }
 
@@ -396,6 +398,32 @@ public sealed class PlayerViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task EnterSkipsTheSegmentThenPlaysWhatsNext()
+    {
+        _server.Segments = _ => [new SkipSegment(SegmentKind.Outro, TimeSpan.FromMinutes(22), TimeSpan.FromMinutes(24))];
+        var vm = await Started();
+        Emit(s => s with { Position = TimeSpan.FromMinutes(10), Duration = TimeSpan.FromMinutes(24) });
+        Assert.False(vm.HandleKey(Key.Enter, KeyModifiers.None)); // nothing to skip: not the player's key
+
+        Emit(s => s with { Position = TimeSpan.FromMinutes(23) });
+        vm.IsMenuOpen = true;
+        Assert.False(vm.HandleKey(Key.Enter, KeyModifiers.None)); // the menu's
+        vm.IsMenuOpen = false;
+        Assert.True(vm.HandleKey(Key.Enter, KeyModifiers.None));
+        Assert.Equal([TimeSpan.FromMinutes(24)], _player.Seeks);
+
+        Emit(s => s with { Position = TimeSpan.FromMinutes(24) });
+        _player.RaiseEnded();
+        vm.HandleKey(Key.Enter, KeyModifiers.None); // still held from the skip
+        Assert.NotNull(vm.UpNextTitle);
+
+        vm.HandleKeyUp(Key.Enter);
+        vm.HandleKey(Key.Enter, KeyModifiers.None);
+        await vm.PlayNextNowCommand.ExecutionTask!;
+        Assert.Equal("ep2", vm.CurrentItem.Id);
+    }
+
+    [Fact]
     public async Task SeekButtonsUseConfiguredStep()
     {
         await _settings.SaveAsync(AppSettings.Default with { SeekStepSeconds = 30 }, CancellationToken.None);
@@ -404,8 +432,9 @@ public sealed class PlayerViewModelTests : IDisposable
         vm.SeekBackCommand.Execute(null);
         vm.SeekForwardCommand.Execute(null);
         vm.HandleKey(Key.Right, KeyModifiers.None);
+        vm.HandleKey(Key.Right, KeyModifiers.None); // held: goes on seeking
 
-        Assert.Equal([TimeSpan.FromSeconds(-30), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30)], _player.SeeksBy);
+        Assert.Equal([-30, 30, 30, 30], _player.SeeksBy.Select(s => s.TotalSeconds));
         Assert.Equal("30", vm.SeekStepLabel);
     }
 
@@ -435,6 +464,51 @@ public sealed class PlayerViewModelTests : IDisposable
 
         Assert.Equal(expected, _player.State.Volume);
         Assert.Equal(expected, vm.Volume);
+        Assert.Equal($"Volume {expected}%", vm.Notice);
+    }
+
+    [Fact]
+    public async Task TurningTheVolumeUpUnmutes()
+    {
+        var vm = await Started();
+        Emit(s => s with { Volume = 50 });
+        vm.HandleKey(Key.M, KeyModifiers.None);
+        Assert.Equal("Muted", vm.Notice);
+
+        vm.HandleKey(Key.Down, KeyModifiers.None);
+        Assert.True(_player.State.IsMuted);
+        Assert.Equal("Volume 45% (muted)", vm.Notice);
+        vm.HandleKey(Key.Up, KeyModifiers.None);
+        Assert.False(_player.State.IsMuted);
+        Assert.Equal("Volume 50%", vm.Notice);
+
+        vm.ToggleMuteCommand.Execute(null);
+        vm.Volume = 60; // the slider
+        Assert.False(_player.State.IsMuted);
+        Assert.Equal("Volume 60%", vm.Notice);
+    }
+
+    [Theory]
+    [InlineData(Key.Right)]
+    [InlineData(Key.D5)]
+    [InlineData(Key.MediaPreviousTrack)]
+    public async Task ASeekKeyShowsThePositionWhileTheControlsAreHidden(Key key)
+    {
+        var vm = await Started();
+        vm.HandleKey(key, KeyModifiers.None);
+        Assert.False(vm.IsSeekNoticeOpen); // the controls show it
+
+        vm.HandleKeyUp(key);
+        vm.OnPointerExited();
+        vm.HandleKey(key, KeyModifiers.None);
+        Assert.True(vm.IsSeekNoticeOpen);
+
+        vm.HandleKey(Key.Up, KeyModifiers.None);
+        Assert.False(vm.IsSeekNoticeOpen); // one notice at a time
+        vm.HandleKey(Key.Right, KeyModifiers.None);
+        Assert.Null(vm.Notice);
+        _time.Advance(TimeSpan.FromSeconds(2));
+        Assert.False(vm.IsSeekNoticeOpen);
     }
 
     [Fact]
@@ -458,10 +532,14 @@ public sealed class PlayerViewModelTests : IDisposable
         Assert.False(vm.IsMenuOpen);
         Assert.True(vm.IsFullscreen);
 
+        vm.HandleKeyUp(Key.Escape);
         vm.HandleKey(Key.Escape, KeyModifiers.None);
         Assert.False(vm.IsFullscreen);
+        vm.HandleKey(Key.Escape, KeyModifiers.None); // still held: doesn't go on to close the player
+        Assert.Null(vm.PendingClose);
         Assert.Equal(0, closed);
 
+        vm.HandleKeyUp(Key.Escape);
         vm.HandleKey(Key.Escape, KeyModifiers.None);
         await vm.CloseAsync();
         Assert.Equal(1, closed);
@@ -472,6 +550,7 @@ public sealed class PlayerViewModelTests : IDisposable
     {
         var vm = await Started();
         vm.HandleKey(Key.F, KeyModifiers.None);
+        vm.HandleKey(Key.F, KeyModifiers.None); // held: Windows repeats it
         Assert.True(vm.IsFullscreen);
         vm.ToggleFullscreenCommand.Execute(null);
         Assert.False(vm.IsFullscreen);
