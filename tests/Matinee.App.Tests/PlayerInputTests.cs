@@ -79,6 +79,9 @@ public sealed class PlayerInputTests : IDisposable
         vm.Input.PointerPressed();
         Press(vm, Key.Tab);
         Assert.True(vm.Input.UsedKeyboard);
+        vm.Input.PointerPressed();
+        vm.Input.HandleKey(Key.Left, KeyModifiers.Alt); // closes it
+        Assert.True(vm.Input.UsedKeyboard);
     }
 
     private static void Press(PlayerViewModel vm, Key key)

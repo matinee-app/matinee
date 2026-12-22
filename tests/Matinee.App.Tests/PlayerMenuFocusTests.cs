@@ -1,3 +1,4 @@
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Matinee.App.Features.Player;
@@ -45,7 +46,13 @@ public sealed class PlayerMenuFocusTests : IDisposable
         Assert.Equal(faster, _f.Vm.SelectedSpeed.Label);
         Assert.Equal((false, "Playback speed", true), (_f.Vm.IsMenuOpen, _f.Focused, _f.ShowsRing));
 
-        _f.Act(NavAction.Select, NavAction.Select); // the one in use
+        _f.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        PlayerOverlayFixture.Pump();
+        _f.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None); // held a little long
+        PlayerOverlayFixture.Pump();
+        Assert.True(_f.Vm.IsMenuOpen);
+        _f.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        _f.Act(NavAction.Select); // the one in use
         Assert.Equal((false, "Playback speed"), (_f.Vm.IsMenuOpen, _f.Focused));
     }
 
@@ -189,6 +196,17 @@ public sealed class PlayerMenuFocusTests : IDisposable
 
         _f.Press(PhysicalKey.ArrowUp);
         Assert.Equal(105, _f.Player.State.Volume);
+    }
+
+    /// <summary>The shortcuts panel opens under the menu.</summary>
+    [AvaloniaFact]
+    public async Task AMenuKeepsTheKeysOverTheShortcutsPanel()
+    {
+        await _f.StartAsync();
+        Open("Playback speed");
+        _f.Vm.ToggleKeyHelpCommand.Execute(null);
+        _f.Act(NavAction.Back);
+        Assert.Equal((false, true), (_f.Vm.IsMenuOpen, _f.Vm.IsKeyHelpOpen));
     }
 
     [AvaloniaFact]

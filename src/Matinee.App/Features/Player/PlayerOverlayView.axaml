@@ -186,6 +186,14 @@
     <Style Selector="p|PlayerOverlayView.keys Button, p|PlayerOverlayView.keys Slider, p|PlayerOverlayView.keys p|SeekBar, FlyoutPresenter Button">
       <Setter Property="Focusable" Value="True" />
     </Style>
+    <!-- A menu's rows and steps fill it from edge to edge: around them the ring would be cut off. -->
+    <Style Selector="FlyoutPresenter :is(Button)">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" CornerRadius="6" BorderBrush="{DynamicResource AccentLineBrush}" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
     <Style Selector="p|SeekBar">
       <Setter Property="FocusAdorner">
         <FocusAdornerTemplate>

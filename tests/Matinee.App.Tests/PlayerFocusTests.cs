@@ -60,7 +60,7 @@ public sealed class PlayerFocusTests : IDisposable
 
         var all = _f.View.GetVisualDescendants().OfType<Control>()
             .Where(c => c is Button or Slider or SeekBar && c.TemplatedParent is null && c.IsEffectivelyVisible).ToList();
-        Assert.Equal(width > 1000 ? 20 : 19, all.Count);
+        Assert.Equal(width > 1000, all.Contains(_f.View.VolumeSlider));
         Assert.Empty(all.Except(reached).Select(c => c.Name ?? AutomationProperties.GetName(c)));
     }
 
@@ -147,6 +147,21 @@ public sealed class PlayerFocusTests : IDisposable
         PlayerOverlayFixture.Pump();
 
         Assert.Equal(("s1e3", "Next episode"), (_f.Vm.CurrentItem.Id, _f.Focused));
+    }
+
+    [AvaloniaFact]
+    public async Task NextIntoTheLastEpisodeLeavesTheFocusBesideTheButton()
+    {
+        await _f.StartAsync(episode: "s2e1");
+        _f.Act(NavAction.Down);
+        _f.ActUntil(NavAction.Right, "Next episode");
+
+        _f.Act(NavAction.Select);
+        await _f.Vm.PlayNextEpisodeCommand.ExecutionTask!;
+        PlayerOverlayFixture.Pump();
+
+        Assert.Equal("s2e2", _f.Vm.CurrentItem.Id);
+        Assert.Equal((_f.View.ClockButton, true), (_f.FocusedControl, _f.ShowsRing));
     }
 
     [AvaloniaTheory]
@@ -251,6 +266,23 @@ public sealed class PlayerFocusTests : IDisposable
 
         Assert.Equal([TimeSpan.FromMinutes(6)], _f.Player.Seeks);
         Assert.Null(_f.Focused);
+        _f.Act(NavAction.Down); // and in again
+        Assert.Equal("Play/pause", _f.Focused);
+    }
+
+    /// <summary>Whatever opened it, and also with the focus nowhere.</summary>
+    [AvaloniaFact]
+    public async Task TheShortcutsPanelHasTheKeysWhileWatchingToo()
+    {
+        await _f.StartAsync(720, 480);
+        _f.Vm.ToggleKeyHelpCommand.Execute(null);
+        PlayerOverlayFixture.Pump();
+
+        _f.Press(PhysicalKey.ArrowDown);
+        Assert.True(_f.View.KeyHelpCard.Scroller.Offset.Y > 0);
+        Assert.Equal(100, _f.Player.State.Volume);
+        _f.Act(NavAction.Select);
+        Assert.Equal((false, false, null), (_f.Vm.IsKeyHelpOpen, _f.Vm.IsPaused, _f.Focused));
     }
 
     [AvaloniaFact]

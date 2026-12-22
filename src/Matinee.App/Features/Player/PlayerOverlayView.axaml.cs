@@ -85,10 +85,6 @@ public partial class PlayerOverlayView : UserControl
             if (e.InitialPressMouseButton == MouseButton.Left && e.Source is Visual source
                 && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null) SpeedFlyout.Hide();
         }, handledEventsToo: true);
-        SpeedList.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Key.Enter && e.Source is Visual source && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null) SpeedFlyout.Hide();
-        }, handledEventsToo: true);
         EpisodesScroll.AddHandler(GotFocusEvent, (_, e) => _episodesPlace = (e.Source as Control)?.DataContext, handledEventsToo: true);
     }
 
@@ -239,6 +235,9 @@ public partial class PlayerOverlayView : UserControl
                 TracksFlyout.Hide();
                 SpeedFlyout.Hide();
                 VideoFlyout.Hide();
+                break;
+            case nameof(PlayerViewModel.IsLoading) when _vm is { IsLoading: false }:
+                Dispatcher.UIThread.Post(_focus.Settle); // once the command that loaded it is over too
                 break;
             case nameof(PlayerViewModel.PreviewFraction) or nameof(PlayerViewModel.PreviewVisible):
                 PlacePreview();

@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using Matinee.App.Focusing;
+using Matinee.App.Shortcuts;
 
 namespace Matinee.App.Features.Player;
 
@@ -86,7 +87,8 @@ public sealed class PlayerInput(PlayerViewModel player)
     public bool HandleKey(Key key, KeyModifiers modifiers, PhysicalKey physical = PhysicalKey.None)
     {
         if (_pressing) return false;
-        if (key == Key.Escape) UsedKeyboard = true; // on the way out
+        if (key == Key.Escape || player.Shortcuts.Set.Find(ShortcutGroup.Player, KeyChord.From(key, modifiers, physical))?.Player == PlayerCommand.Back)
+            UsedKeyboard = true; // on the way out
         var isRepeat = !_held.Add(key);
         var action = NavKeys.ActionOf(key, modifiers);
         if (Controls is not { IsActive: true })

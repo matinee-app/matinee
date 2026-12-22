@@ -32,7 +32,7 @@ internal sealed class PlayerFocus : IPlayerControls
 
     private PlayerViewModel? Vm => _view.DataContext as PlayerViewModel;
 
-    public bool IsActive => _isIn || _view.OpenMenu is not null;
+    public bool IsActive => _isIn || _view.OpenMenu is not null || Vm is { IsKeyHelpOpen: true };
 
     /// <summary>The focus is shown: a key or an action moved it last. Menus go by it when they open.</summary>
     public bool UsesKeyboard
@@ -64,18 +64,22 @@ internal sealed class PlayerFocus : IPlayerControls
     public bool Handle(NavAction action, bool isRepeat)
     {
         if (Vm is not { } vm) return false;
-        if (vm.IsKeyHelpOpen)
-        {
-            if (action is NavAction.Up or NavAction.Down) _view.KeyHelpCard.Scroll(action == NavAction.Down ? 1 : -1);
-            else if (action is NavAction.Select or NavAction.Back) vm.IsKeyHelpOpen = false;
-            return true;
-        }
         if (_view.OpenMenu is { } menu)
         {
             UsesKeyboard = true;
             if (action == NavAction.Back) vm.IsMenuOpen = false;
             else if (action != NavAction.Select) MenuFocus.Handle(menu, action);
-            else if (TopLevel.GetTopLevel(menu)?.FocusManager?.GetFocusedElement() is InputElement choice) vm.Input.Press(choice);
+            else if (TopLevel.GetTopLevel(menu)?.FocusManager?.GetFocusedElement() is InputElement choice)
+            {
+                vm.Input.Press(choice);
+                if (menu == _view.SpeedList) vm.IsMenuOpen = false; // also for the speed in use, as a click does
+            }
+            return true;
+        }
+        if (vm.IsKeyHelpOpen)
+        {
+            if (action is NavAction.Up or NavAction.Down) _view.KeyHelpCard.Scroll(action == NavAction.Down ? 1 : -1);
+            else if (action is NavAction.Select or NavAction.Back) vm.IsKeyHelpOpen = false;
             return true;
         }
         if (action == NavAction.Back)
@@ -112,6 +116,7 @@ internal sealed class PlayerFocus : IPlayerControls
         if (!_isIn) return;
         var hadFocus = Focused is not null;
         SetIn(false);
+        SetPlace(null); // it may be gone by the next time
         if (hadFocus) TopLevel.GetTopLevel(_view)?.FocusManager?.Focus(null);
     }
 
@@ -148,13 +153,16 @@ internal sealed class PlayerFocus : IPlayerControls
     private void OnGotFocus(object? sender, FocusChangedEventArgs e)
     {
         if (!_isIn || e.Source is not Control { IsFocused: true } focused) return;
-        if (_place != focused)
-        {
-            if (_place is not null) _place.PropertyChanged -= OnPlaceChanged;
-            _place = focused;
-            _place.PropertyChanged += OnPlaceChanged;
-        }
+        SetPlace(focused);
         FocusNavigator.ShowGivenFocus(focused, e.NavigationMethod);
+    }
+
+    private void SetPlace(Control? place)
+    {
+        if (_place == place) return;
+        if (_place is not null) _place.PropertyChanged -= OnPlaceChanged;
+        _place = place;
+        if (_place is not null) _place.PropertyChanged += OnPlaceChanged;
     }
 
     /// <summary>"Next episode" is off while it loads, and gets the focus back for another press.</summary>
@@ -163,10 +171,12 @@ internal sealed class PlayerFocus : IPlayerControls
         if (e.Property == InputElement.IsEffectivelyEnabledProperty && e.NewValue is true && _isIn && Focused is null) FocusNavigator.Focus(_place!);
     }
 
-    /// <summary>What had the focus went away.</summary>
-    private void Settle()
+    /// <summary>What had the focus went away, or off for good: "Next episode" in the last one.</summary>
+    public void Settle()
     {
-        if (!_isIn || _settling || _place is null || _place.IsEffectivelyVisible || Focused is not null) return;
+        if (!_isIn || _settling || _place is null || Focused is not null || Vm is not { } vm) return;
+        var isOff = !_place.IsEffectivelyEnabled && !IsOutsideBars(_place) && !vm.IsLoading && !vm.PlayNextEpisodeCommand.IsRunning;
+        if (_place.IsEffectivelyVisible && !isOff) return;
         _settling = true; // moving the focus lays out, and that comes here again
         try
         {
