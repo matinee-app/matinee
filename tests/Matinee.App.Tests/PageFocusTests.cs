@@ -10,6 +10,7 @@ using Matinee.App.Features.Details;
 using Matinee.App.Features.Home;
 using Matinee.App.Features.Search;
 using Matinee.App.Features.Shell;
+using Matinee.App.Updates;
 using Matinee.Core;
 using Microsoft.Extensions.Time.Testing;
 
@@ -331,5 +332,72 @@ public sealed class PageFocusTests : IDisposable
         _nav.Fixture.Root.RestoreShell();
         await _nav.SettleAsync();
         Assert.Equal(keyboard, _nav.FocusedId is not null);
+    }
+
+    private string? FocusedName => _nav.Focused is { } c ? c.Name ?? (c as Button)?.Content as string : null;
+
+    private bool HasRing => _nav.Focused!.Classes.Contains(":focus-visible");
+
+    /// <summary>The banner's buttons replace each other, and then all go: each time the focused one is gone.</summary>
+    [AvaloniaFact]
+    public async Task TheUpdateBannerIsReachedFromThePageAndKeepsTheFocusWhileItLasts()
+    {
+        await _nav.StartAsync();
+        var banner = UpdateBannerViewTests.Banner(BannerState.Available);
+        _nav.Fixture.Root.Update = banner;
+        await _nav.SettleAsync();
+        _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        var card = _nav.FocusedId;
+        Assert.NotNull(card);
+
+        _nav.Press(Key.Up);
+        Assert.Equal("DownloadButton", FocusedName);
+        _nav.Press(Key.Right);
+        Assert.Equal("LaterButton", FocusedName);
+        _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        Assert.Equal(card, _nav.FocusedId);
+
+        _nav.Press(Key.Up);
+        banner.Preview(BannerState.Downloading);
+        await _nav.SettleAsync();
+        Assert.Equal(("CancelButton", true), (FocusedName, HasRing));
+        banner.Preview(BannerState.Hidden);
+        await _nav.SettleAsync();
+        Assert.Equal(card, _nav.FocusedId);
+    }
+
+    [AvaloniaFact]
+    public async Task UndoIsReachedFromTheEndOfThePageAndGivesTheFocusBack()
+    {
+        await _nav.StartAsync();
+        _nav.Press(Key.Down);
+        await _nav.SettleAsync();
+        var undone = 0;
+        _nav.Fixture.Root.ShowNotice("Marked as watched.", "Undo", () => undone++);
+        await _nav.SettleAsync();
+
+        string? last = null;
+        for (var i = 0; i < 40 && FocusedName != "NoticeButton"; i++)
+        {
+            last = _nav.FocusedId;
+            _nav.Press(Key.Down);
+            await _nav.SettleAsync();
+        }
+        Assert.Equal(("NoticeButton", true), (FocusedName, HasRing));
+        Assert.NotNull(last);
+        _nav.Press(Key.Up);
+        await _nav.SettleAsync();
+        Assert.Equal(last, _nav.FocusedId);
+
+        _nav.Press(Key.Tab, RawInputModifiers.Shift); // from the page's end back to its start, and round to the last stop
+        for (var i = 0; i < 40 && FocusedName != "NoticeButton"; i++) _nav.Press(Key.Tab, RawInputModifiers.Shift);
+        Assert.Equal("NoticeButton", FocusedName);
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        Assert.Equal(1, undone);
+        Assert.NotNull(_nav.Focused);
+        Assert.NotEqual("NoticeButton", FocusedName);
     }
 }

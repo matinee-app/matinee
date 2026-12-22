@@ -24,7 +24,7 @@ public sealed class UpdateBannerViewTests
         public Task<int>? TryStart(string setup, IReadOnlyList<string> args, string installFolder) => null;
     }
 
-    private static UpdateBannerViewModel Banner(BannerState state, int percent = 0, bool needsAdmin = false, bool setupExited = false,
+    internal static UpdateBannerViewModel Banner(BannerState state, int percent = 0, bool needsAdmin = false, bool setupExited = false,
         bool installFailed = false)
     {
         var temp = Path.GetTempPath();

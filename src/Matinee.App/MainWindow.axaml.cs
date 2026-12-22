@@ -209,9 +209,13 @@ public partial class MainWindow : Window
 
     /// <summary>Tab and the arrows move the focus. On the way down, before the controls: a scroll viewer would scroll with the
     /// arrow, and take the focused card out of the list with it.</summary>
-    private bool Navigate(KeyEventArgs e) =>
-        Root?.Shortcuts.IsRecording == false && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } action
-        && (Shell is { } shell ? shell.HandleKey(action, _isRepeat) : _screenFocus.HandleKey(action, _isRepeat));
+    private bool Navigate(KeyEventArgs e)
+    {
+        if (Root?.Shortcuts.IsRecording != false || NavKeys.ActionOf(e.Key, e.KeyModifiers) is not { } action) return false;
+        if (Shell is not { } shell) return _screenFocus.HandleKey(action, _isRepeat);
+        shell.Keyboard.Below = NoticeButton; // the notice is the window's, over any screen
+        return shell.HandleKey(action, _isRepeat);
+    }
 
     private ShellView? Shell => ShellHost.Presenter?.Child as ShellView;
 

@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Matinee.App.Features.Login;
 using Matinee.App.Features.Profiles;
 using Matinee.App.Navigation;
+using Matinee.App.Updates;
 using Matinee.Jellyfin;
 using Matinee.Jellyfin.Tests;
 using Microsoft.Extensions.Time.Testing;
@@ -270,5 +271,28 @@ public sealed class ScreenFocusTests : IDisposable
         Assert.Equal("Change", Focused);
         Press(Key.Enter);
         Assert.Equal((LoginStep.Server, "ServerBox"), (login.Step, Focused));
+    }
+
+    [AvaloniaFact]
+    public void TheUpdateBannerAndTheNoticeAreReachedWithoutTheShellToo()
+    {
+        ShowPicker();
+        var banner = UpdateBannerViewTests.Banner(BannerState.Available);
+        _root.Update = banner;
+        _root.ShowNotice("Removed.", "Undo", () => { });
+        Dispatcher.UIThread.RunJobs();
+        Press(Key.Up);
+        Assert.Contains(FocusedControl!.Name, new[] { "DownloadButton", "LaterButton" });
+        banner.Preview(BannerState.Downloading);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("CancelButton", true), (FocusedControl!.Name, HasRing));
+        Press(Key.Right); // one stop, whatever is in it
+        Press(Key.Tab, Key.Tab, Key.Tab);
+        Assert.Equal("NoticeButton", FocusedControl!.Name);
+        Press(Key.Tab);
+        Assert.Equal("CancelButton", FocusedControl!.Name);
+        banner.Preview(BannerState.Hidden);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("Mate", true), (Focused, HasRing));
     }
 }
