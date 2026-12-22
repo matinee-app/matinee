@@ -59,7 +59,7 @@ public partial class ShellView : UserControl
     {
         if (Keyboard.Focused is null && !Keyboard.IsWaiting)
             return action is not (NavAction.Select or NavAction.Back or NavAction.Menu) && PageFocus.Reveal(action);
-        // Held, Enter would open a title and then press Play on its page.
+        // Held, Space would press what the focus starts on in the page it opened. MainWindow stops a held Enter.
         if (action == NavAction.Select && isRepeat && Keyboard.Focused is Button) return true;
         if (action == NavAction.Menu)
         {

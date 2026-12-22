@@ -144,4 +144,15 @@ public sealed class FilterPanelTests : IDisposable
         await PressAsync(Key.Enter);
         Assert.Equal(1, Library.FilterCount);
     }
+
+    [AvaloniaFact]
+    public async Task OpenedWithTheMouseAndLeftWithTheKeyboardTheFocusShows()
+    {
+        _nav.Server.FilterOptions = _ => Options;
+        await ShowLibraryAsync();
+        _nav.Click(_filter);
+        await _nav.SettleAsync();
+        await PressAsync(Key.Down, Key.Escape);
+        Assert.Equal(("FilterButton", true), (Focused, HasRing));
+    }
 }

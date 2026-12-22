@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Matinee.App.Features.Login"
+             xmlns:controls="using:Matinee.App.Controls"
              x:Class="Matinee.App.Features.Login.LoginView"
              x:DataType="vm:LoginViewModel">
   <UserControl.Styles>
@@ -37,11 +38,8 @@
         <TextBlock Classes="caption" Text="Server" />
         <TextBox x:Name="ServerBox" Classes.locked="{Binding IsServerLocked}" Text="{Binding ServerAddress}"
                  IsReadOnly="{Binding IsServerLocked}" PlaceholderText="jellyfin.example.com:8096"
-                 KeyboardNavigation.IsTabStop="{Binding !IsServerLocked}">
-          <!-- On the box, not around the form: there it would run before the button that has the focus. -->
-          <TextBox.KeyBindings>
-            <KeyBinding Gesture="Enter" Command="{Binding ConnectCommand}" />
-          </TextBox.KeyBindings>
+                 KeyboardNavigation.IsTabStop="{Binding !IsServerLocked}" controls:OnEnter.Command="{Binding ConnectCommand}">
+          <!-- On the box, not around the form: there it would beat the button that has the focus. -->
           <TextBox.InnerRightContent>
             <Button Classes="link" Margin="0,0,12,0" VerticalAlignment="Center" Content="Change"
                     Command="{Binding ChangeServerCommand}" IsVisible="{Binding IsServerLocked}" />
@@ -69,16 +67,8 @@
       <!-- Step 2: credentials -->
       <StackPanel Spacing="12" IsVisible="{Binding IsCredentialsStep}">
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding ServerName, StringFormat='Sign in to {0}'}" />
-        <TextBox x:Name="UsernameBox" Text="{Binding Username}" PlaceholderText="Username">
-          <TextBox.KeyBindings>
-            <KeyBinding Gesture="Enter" Command="{Binding SignInCommand}" />
-          </TextBox.KeyBindings>
-        </TextBox>
-        <TextBox Text="{Binding Password}" PlaceholderText="Password" PasswordChar="•">
-          <TextBox.KeyBindings>
-            <KeyBinding Gesture="Enter" Command="{Binding SignInCommand}" />
-          </TextBox.KeyBindings>
-        </TextBox>
+        <TextBox x:Name="UsernameBox" Text="{Binding Username}" PlaceholderText="Username" controls:OnEnter.Command="{Binding SignInCommand}" />
+        <TextBox Text="{Binding Password}" PlaceholderText="Password" PasswordChar="•" controls:OnEnter.Command="{Binding SignInCommand}" />
         <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding ErrorMessage}"
                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"

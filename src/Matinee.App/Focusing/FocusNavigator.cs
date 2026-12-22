@@ -68,6 +68,8 @@ public sealed class FocusNavigator
         var stops = Stops();
         var from = stops.FindIndex(s => s.Element == _wanted?.Group);
         if (from < 0 && focused is not null) from = stops.FindIndex(s => s.Element == focused || s.Element.IsVisualAncestorOf(focused));
+        // Something for the mouse only, with a stop in it: sign-in's locked address.
+        if (from < 0 && focused is not null) from = stops.FindIndex(s => focused.IsVisualAncestorOf(s.Element));
         if (from < 0) return false;
         var stop = stops[from];
         if (!PageTakesPart && !stop.IsRail) return false;

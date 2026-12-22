@@ -45,7 +45,7 @@ public sealed class ScreenFocus
             Return();
             return true;
         }
-        // Held from the screen before, Enter would press what the focus starts on here.
+        // Held from the screen before, Space would press what the focus starts on here. MainWindow stops a held Enter.
         if (action == NavAction.Select && isRepeat && focused is Button) return true;
         return Navigator.Handle(action, isRepeat);
     }

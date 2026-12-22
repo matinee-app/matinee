@@ -241,4 +241,24 @@ public sealed class SettingsFocusTests : IDisposable
         Assert.True(Named<ScrollViewer>("PlaybackPage").Offset.Y > 0);
         if (Settings.PendingSave is { } save) await save;
     }
+
+    /// <summary>The category opens on a dropdown, and the Enter that opened it, still held, opened and closed that.</summary>
+    [AvaloniaFact]
+    public async Task EnterHeldOnACategoryDoesNothingToItsFirstControl()
+    {
+        await OpenAsync();
+        _nav.Down(Key.Enter);
+        await _nav.SettleAsync();
+        var dropdown = Assert.IsType<ComboBox>(_nav.Focused);
+        for (var i = 0; i < 3; i++)
+        {
+            _nav.Down(Key.Enter);
+            await _nav.SettleAsync();
+            Assert.False(dropdown.IsDropDownOpen);
+        }
+        _nav.Up(Key.Enter);
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        Assert.True(dropdown.IsDropDownOpen);
+    }
 }

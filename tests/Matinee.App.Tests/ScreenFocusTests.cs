@@ -27,7 +27,7 @@ public sealed class ScreenFocusTests : IDisposable
     private ObservableObject _login = new Screen();
 
     public ScreenFocusTests() =>
-        _root = new RootViewModel(_ => _login, () => new Screen(), TimeProvider.System, request => new ProfilePickerViewModel(_profiles, request));
+        _root = new RootViewModel(_ => _login, () => new Screen(), new FakeTimeProvider(), request => new ProfilePickerViewModel(_profiles, request));
 
     public void Dispose() => _window.Close();
 
@@ -322,5 +322,58 @@ public sealed class ScreenFocusTests : IDisposable
             var top = focused.TranslatePoint(default, _window)!.Value.Y;
             Assert.True(top >= 0 && top + focused.Bounds.Height <= 480, $"{Focused} is at {top:0}");
         }
+    }
+
+    /// <summary>The Enter that opens the editor would save it, and the one that saves it would pick a profile.</summary>
+    [AvaloniaFact]
+    public void EnterHeldIntoOrOutOfTheProfileEditorDoesNothingThere()
+    {
+        var picker = ShowPicker();
+        Press(Key.Down, Key.Enter, Key.Up);
+        for (var i = 0; i < 4; i++) Down(Key.Enter);
+        Assert.NotNull(picker.Editor);
+        Assert.Empty(_profiles.Updated);
+        _window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+
+        for (var i = 0; i < 4; i++) Down(Key.Enter);
+        Assert.Null(picker.Editor);
+        Assert.Single(_profiles.Updated);
+        Assert.Empty(_profiles.Switched);
+    }
+
+    /// <summary>The locked address can be selected with the mouse, and is no stop of the keyboard.</summary>
+    [AvaloniaFact]
+    public async Task TheArrowsGoOnFromTheLockedAddressAfterAClick()
+    {
+        await ShowLoginAsync();
+        var box = _window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "ServerBox");
+        var at = box.TranslatePoint(new Point(20, 15), _window)!.Value;
+        _window.MouseDown(at, MouseButton.Left);
+        _window.MouseUp(at, MouseButton.Left);
+        Assert.Equal("ServerBox", Focused);
+        Press(Key.Down);
+        Assert.Equal("UsernameBox", Focused);
+    }
+
+    /// <summary>A button is off while its command runs, and the focus must not settle on another meanwhile.</summary>
+    [AvaloniaFact]
+    public async Task AButtonThatWasOffWhileItWorkedKeepsTheFocus()
+    {
+        var login = await ShowLoginAsync();
+        Press(Key.Up, Key.Enter); // Change
+        var answer = new TaskCompletionSource();
+        _http.EnqueueException(new HttpRequestException("refused"), answer.Task);
+        login.ServerAddress = "other.example.com:8096";
+        Press(Key.Down);
+        Assert.Equal("Connect", Focused);
+        Press(Key.Enter);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(login.IsBusy);
+        _window.Width += 10; // any new layout is where the focus would be put elsewhere
+        Dispatcher.UIThread.RunJobs();
+        answer.SetResult();
+        await Wait.Until(() => login.ErrorMessage is not null && login.ConnectCommand.CanExecute(null), "the server didn't answer");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("Connect", true), (Focused, HasRing));
     }
 }

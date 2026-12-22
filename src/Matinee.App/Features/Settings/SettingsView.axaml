@@ -270,15 +270,11 @@
                 </StackPanel>
                 <StackPanel Spacing="4">
                   <TextBlock Text="Intro chapters" />
-                  <TextBox x:Name="IntroBox" Text="{Binding IntroKeywordsText}">
-                    <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CommitKeywordsCommand}" /></TextBox.KeyBindings>
-                  </TextBox>
+                  <TextBox x:Name="IntroBox" Text="{Binding IntroKeywordsText}" controls:OnEnter.Command="{Binding CommitKeywordsCommand}" />
                 </StackPanel>
                 <StackPanel Spacing="4">
                   <TextBlock Text="Credits chapters" />
-                  <TextBox x:Name="OutroBox" Text="{Binding OutroKeywordsText}">
-                    <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CommitKeywordsCommand}" /></TextBox.KeyBindings>
-                  </TextBox>
+                  <TextBox x:Name="OutroBox" Text="{Binding OutroKeywordsText}" controls:OnEnter.Command="{Binding CommitKeywordsCommand}" />
                 </StackPanel>
                 <Button HorizontalAlignment="Left" Content="Reset to defaults" Command="{Binding ResetKeywordsCommand}" />
               </StackPanel>

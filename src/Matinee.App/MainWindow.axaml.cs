@@ -141,13 +141,15 @@ public partial class MainWindow : Window
         DropdownWheel.ScrollsThePage();
         KeyDownEvent.AddClassHandler<PopupRoot>(OnKeyDownInPopup, RoutingStrategies.Tunnel, handledEventsToo: true);
         KeyDownEvent.AddClassHandler<OverlayPopupHost>(OnKeyDownInPopup, RoutingStrategies.Tunnel, handledEventsToo: true);
+        PointerPressedEvent.AddClassHandler<PopupRoot>((popup, _) => WindowOf(popup)?.InputWas(keyboard: false), RoutingStrategies.Tunnel, handledEventsToo: true);
         KeyUpEvent.AddClassHandler<PopupRoot>((popup, e) => WindowOf(popup)?._heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
         KeyUpEvent.AddClassHandler<OverlayPopupHost>((popup, e) => WindowOf(popup)?._heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
 
-        // Held, the Enter that opened a menu would choose what the focus starts on there.
         static void OnKeyDownInPopup(Visual popup, KeyEventArgs e)
         {
-            if (WindowOf(popup)?.KeyIsDown(e.Key) == true && e.Key == Key.Enter && e.Source is Button) e.Handled = true;
+            if (WindowOf(popup) is not { } window) return;
+            if (window.KeyIsDown(e.Key) && e.Key == Key.Enter) e.Handled = true; // held since it opened the menu
+            if (window.Root?.Player is null && NavKeys.ActionOf(e.Key, e.KeyModifiers) is not null) window.InputWas(keyboard: true);
         }
 
         static MainWindow? WindowOf(Visual popup)
@@ -192,6 +194,12 @@ public partial class MainWindow : Window
         if (Root?.Player is null && NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } way
             && (way is not (NavAction.Select or NavAction.Menu) || FocusManager?.GetFocusedElement() is not null))
             InputWas(keyboard: true);
+        // Held, Enter would open something and then press what the focus starts on there.
+        if (e.Key == Key.Enter && _isRepeat && Root is { Player: null } or { Dialog: not null })
+        {
+            e.Handled = true;
+            return;
+        }
         if (Root?.Dialog is { } dialog)
         {
             // A dialog owns the keyboard: Esc cancels it, and nothing reaches the page or the player under it.
