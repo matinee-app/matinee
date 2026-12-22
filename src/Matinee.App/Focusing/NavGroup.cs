@@ -38,9 +38,13 @@ public static class NavGroup
     public static readonly AttachedProperty<bool> IsStartProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("IsStart", typeof(NavGroup));
 
-    /// <summary>Where Down goes from here, instead of to the nearest.</summary>
+    /// <summary>Where Down (or Up) goes from here, instead of to the nearest.</summary>
     public static readonly AttachedProperty<Control?> DownProperty =
         AvaloniaProperty.RegisterAttached<Control, Control?>("Down", typeof(NavGroup));
+
+    /// <inheritdoc cref="DownProperty"/>
+    public static readonly AttachedProperty<Control?> UpProperty =
+        AvaloniaProperty.RegisterAttached<Control, Control?>("Up", typeof(NavGroup));
 
     /// <summary>The items of a group that isn't an <see cref="INavItems"/> itself.</summary>
     public static readonly AttachedProperty<INavItems?> ItemsProperty =
@@ -62,6 +66,8 @@ public static class NavGroup
     public static void SetIsStart(Control control, bool value) => control.SetValue(IsStartProperty, value);
     public static Control? GetDown(Control control) => control.GetValue(DownProperty);
     public static void SetDown(Control control, Control? value) => control.SetValue(DownProperty, value);
+    public static Control? GetUp(Control control) => control.GetValue(UpProperty);
+    public static void SetUp(Control control, Control? value) => control.SetValue(UpProperty, value);
     public static INavItems? GetItems(Control control) => control.GetValue(ItemsProperty);
     public static void SetItems(Control control, INavItems? value) => control.SetValue(ItemsProperty, value);
 

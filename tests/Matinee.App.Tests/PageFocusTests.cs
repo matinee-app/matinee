@@ -5,8 +5,10 @@ using Avalonia.VisualTree;
 using Matinee.App.Features.Cards;
 using Matinee.App.Features.Details;
 using Matinee.App.Features.Home;
+using Matinee.App.Features.Search;
 using Matinee.App.Features.Shell;
 using Matinee.Core;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Matinee.App.Tests;
 
@@ -178,5 +180,34 @@ public sealed class PageFocusTests : IDisposable
         _nav.Down(Key.Enter);
 
         Assert.Null(details.PlayCommand.ExecutionTask);
+    }
+
+    /// <summary>The search box takes the focus when the page opens, but not when you come back to a result.</summary>
+    [AvaloniaFact]
+    public async Task GoingBackToTheSearchReturnsToTheResult()
+    {
+        await _nav.StartAsync();
+        _nav.Server.Search = _ => NavWindow.Movies(20, 5);
+        var time = new FakeTimeProvider();
+        var search = new SearchViewModel(_nav.Fixture.Shell.Context with { Time = time }, _nav.Fixture.ShellVm);
+        _nav.Fixture.ShellVm.Pages.Push(search);
+        await _nav.SettleAsync();
+        Assert.IsType<TextBox>(_nav.Focused);
+        search.Query = "movie";
+        time.Advance(SearchViewModel.Debounce);
+        await search.SearchSettled();
+        await _nav.SettleAsync();
+        _nav.Press(Key.Down); // the filters
+        _nav.Press(Key.Down);
+        _nav.Press(Key.Right);
+        Assert.Equal("m21", _nav.FocusedId);
+
+        _nav.Press(Key.Enter);
+        await _nav.SettleAsync();
+        Assert.IsType<DetailsViewModel>(_nav.Page);
+        _nav.Press(Key.Escape);
+        await _nav.SettleAsync();
+
+        Assert.Equal("m21", _nav.FocusedId);
     }
 }

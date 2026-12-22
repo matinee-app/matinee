@@ -46,8 +46,9 @@ public static class NavMath
             };
             if (gap < -touching) continue;
             var vertical = direction is NavAction.Up or NavAction.Down;
+            // By their left edges, not their middles: under a wide box comes the first of what is below it.
             var (aside, off) = vertical
-                ? (Between(from.Left, from.Right, r.Left, r.Right), Math.Abs(from.Center.X - r.Center.X))
+                ? (Between(from.Left, from.Right, r.Left, r.Right), Math.Abs(from.Left - r.Left))
                 : (Between(from.Top, from.Bottom, r.Top, r.Bottom), Math.Abs(from.Center.Y - r.Center.Y));
             var score = (aside, Math.Max(gap, 0), off);
             if (score.CompareTo(bestScore) >= 0) continue;

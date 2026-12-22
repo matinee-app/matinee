@@ -3,8 +3,10 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Matinee.App.Focusing;
 using Matinee.App.Features.Search;
 using Matinee.App.Features.Shell;
 using Matinee.Core;
@@ -33,7 +35,11 @@ public sealed class SearchViewTests : IDisposable
         _f.Server.SearchPeople = _ => [new Person("p-1", "Dune Person", PersonKind.Actor, null, null)];
         _shell = new ShellViewModel(_f.Context);
         _vm = new SearchViewModel(_f.Context with { Time = _time }, _shell);
-        _window = new Window { Width = 1280, Height = 800, Content = new SearchView { DataContext = _vm } };
+        var view = new SearchView { DataContext = _vm };
+        _window = new Window { Width = 1280, Height = 800, Content = view };
+        var navigator = new FocusNavigator(view); // as the shell does
+        _window.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+            e.Handled = NavKeys.ActionOf(e.Key, e.KeyModifiers) is { } action && navigator.Handle(action, isRepeat: false), RoutingStrategies.Tunnel);
         _window.Show();
         Dispatcher.UIThread.RunJobs();
         if (query.Length > 0)

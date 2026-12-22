@@ -201,7 +201,7 @@ public sealed class FocusNavigator
     internal static INavItems? ItemsOf(Control group) => group as INavItems ?? NavGroup.GetItems(group);
 
     /// <summary>What can have the focus in a group whose controls all exist.</summary>
-    private static List<Control> Members(Control group)
+    internal static List<Control> Members(Control group)
     {
         // A column goes by what is above what, not by the tree: a docked bottom comes first there. Level by level, so what
         // is scrolled out of sight keeps its place too.
@@ -258,7 +258,13 @@ public sealed class FocusNavigator
 
     private bool Leave(List<Stop> stops, Stop from, Rect place, NavAction direction)
     {
-        if (direction == NavAction.Down && NavGroup.GetDown(from.Element) is { IsEffectivelyVisible: true } chosen
+        var wished = direction switch
+        {
+            NavAction.Down => NavGroup.GetDown(from.Element),
+            NavAction.Up => NavGroup.GetUp(from.Element),
+            _ => null,
+        };
+        if (wished is { IsEffectivelyVisible: true } chosen
             && stops.Find(s => s.Element == chosen) is { } target && Enter(target, place, direction)) return true;
 
         var vertical = direction is NavAction.Up or NavAction.Down;

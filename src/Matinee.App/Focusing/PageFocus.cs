@@ -18,9 +18,9 @@ public sealed class PageFocus
 {
     private enum Want { Nothing, Return, Start }
 
-    /// <summary>Where the focus was. A list's item is known by its id: a page that reloads makes its cards, and some also
-    /// their group, anew.</summary>
-    private sealed record Place(Control Group, string? GroupId, string? ItemId, int Index, Control Control, int Order);
+    /// <summary>Where the focus was. A page that reloads, or is only shown again, makes some of its controls anew: an item
+    /// is known by its id, another member of a group by its data and its number.</summary>
+    private sealed record Place(Control Group, string? GroupId, string? ItemId, int Index, Control Control, object? Data, int Member, int Order);
 
     private readonly FocusNavigator _navigator;
     private readonly ContentControl _pageHost;
@@ -112,7 +112,8 @@ public sealed class PageFocus
         var group = stops[order].Element;
         var items = stops[order].Kind == NavGroupKind.Items ? FocusNavigator.ItemsOf(group) : null;
         var index = items?.IndexOf(focused) ?? -1;
-        _places.AddOrUpdate(_page, new Place(group, NavGroup.GetId(group), index >= 0 ? items!.IdAt(index) : null, index, focused, order));
+        _places.AddOrUpdate(_page, new Place(group, NavGroup.GetId(group), index >= 0 ? items!.IdAt(index) : null, index,
+            focused, focused.DataContext, FocusNavigator.Members(group).IndexOf(focused), order));
     }
 
     private void Settle()
@@ -161,7 +162,14 @@ public sealed class PageFocus
         }
         if (wait) return false;
         if (_page.ErrorMessage is not null || stops.Count == 0) return Start();
-        return _navigator.Enter(stops[Math.Min(place.Order, stops.Count - 1)], null, NavAction.Down);
+        var near = stops.Find(s => s.Element == place.Group) ?? stops[Math.Min(place.Order, stops.Count - 1)];
+        if (place.Member >= 0 && near.Kind is (NavGroupKind.List or NavGroupKind.Cluster))
+        {
+            var members = FocusNavigator.Members(near.Element);
+            var at = members.ElementAtOrDefault(place.Member) ?? members[^1];
+            return FocusNavigator.Focus(Equals(at.DataContext, place.Data) ? at : members.Find(m => Equals(m.DataContext, place.Data)) ?? at);
+        }
+        return _navigator.Enter(near, null, NavAction.Down);
     }
 
     private bool Start()

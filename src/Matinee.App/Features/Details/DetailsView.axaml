@@ -7,6 +7,7 @@
              xmlns:core="using:Matinee.Core"
              xmlns:nav="using:Matinee.App.Focusing"
              x:Class="Matinee.App.Features.Details.DetailsView"
+             nav:NavGroup.IsPage="True"
              x:DataType="vm:DetailsViewModel">
   <Grid>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
@@ -16,7 +17,7 @@
           <Border Background="{DynamicResource BackdropFadeBrush}" />
           <StackPanel VerticalAlignment="Bottom" Margin="40,0,40,8" Spacing="6">
             <!-- Episodes: "Dragon Ball › Season 2 · S2 E5", the show and the season as links. -->
-            <StackPanel x:Name="EpisodeLinks" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasSeriesLink}">
+            <StackPanel x:Name="EpisodeLinks" nav:NavGroup.Kind="Cluster" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasSeriesLink}">
               <!-- A long name ends in "…" (the full one is in the tooltip) instead of running out of the column. -->
               <Button Classes="link" MaxWidth="360" Command="{Binding OpenSeriesCommand}" ToolTip.Tip="{Binding SeriesName}">
                 <TextBlock Text="{Binding SeriesName}" TextTrimming="CharacterEllipsis" />
@@ -39,7 +40,7 @@
             <TextBlock x:Name="InfoLine" Classes="muted" Text="{Binding InfoLine}"
                        IsVisible="{Binding InfoLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <!-- "Part of: Fast &amp; Furious, Action": each collection a link. -->
-            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasPartOf}">
+            <StackPanel Orientation="Horizontal" Spacing="6" nav:NavGroup.Kind="Cluster" IsVisible="{Binding HasPartOf}">
               <TextBlock Classes="muted" Text="Part of:" VerticalAlignment="Center" />
               <ItemsControl ItemsSource="{Binding PartOf}">
                 <ItemsControl.ItemsPanel>
@@ -58,7 +59,7 @@
 
         <StackPanel Margin="40,8,40,40" Spacing="24" MaxWidth="900" HorizontalAlignment="Left">
           <!-- Play buttons -->
-          <StackPanel Orientation="Horizontal" Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="12" nav:NavGroup.Kind="Cluster">
             <Button Classes="accent" nav:NavGroup.IsStart="True" Command="{Binding ResumeCommand}" IsVisible="{Binding HasResume}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Path Fill="{DynamicResource OnAccentBrush}" Data="{StaticResource IconPlay}" Width="16" Height="16" Stretch="Uniform" />
@@ -85,7 +86,7 @@
           </StackPanel>
 
           <!-- Track pickers -->
-          <Grid ColumnDefinitions="*,16,*" IsVisible="{Binding CanPlay}">
+          <Grid ColumnDefinitions="*,16,*" nav:NavGroup.Kind="Cluster" IsVisible="{Binding CanPlay}">
             <StackPanel Grid.Column="0" Spacing="6">
               <TextBlock Classes="caption" Text="Audio" />
               <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Tracks.AudioOptions}" SelectedItem="{Binding Tracks.SelectedAudio}" />
@@ -104,7 +105,7 @@
 
           <!-- "Genres  Horror  Drama" (each a link to that genre's grid) / "Studio  A24" -->
           <StackPanel Spacing="4">
-            <Grid x:Name="GenreLinks" ColumnDefinitions="80,*" IsVisible="{Binding HasGenres}">
+            <Grid x:Name="GenreLinks" nav:NavGroup.Kind="Cluster" ColumnDefinitions="80,*" IsVisible="{Binding HasGenres}">
               <TextBlock Classes="caption" Text="{Binding GenresLabel}" VerticalAlignment="Center" />
               <ItemsControl Grid.Column="1" ItemsSource="{Binding Genres}">
                 <ItemsControl.ItemsPanel>
