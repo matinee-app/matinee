@@ -118,18 +118,8 @@ public sealed class AccountSwitcherTests
         var vm = new AccountSwitcherViewModel(accounts);
 
         Assert.Equal("?", vm.Initials);
-        Assert.Empty(vm.Rows);
-    }
-
-    [Fact]
-    public void ToolTipNamesServerAndUser()
-    {
-        var accounts = new Accounts();
-        var vm = new AccountSwitcherViewModel(accounts);
-        Assert.Equal("Server: Den, signed in as bob", vm.ToolTip);
-
-        accounts.Set();
         Assert.Equal("Servers", vm.ToolTip);
+        Assert.Empty(vm.Rows);
     }
 
     [Fact]

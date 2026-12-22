@@ -83,7 +83,7 @@ public sealed class ProfilesTests : IDisposable
 
     // Start-up
 
-    [AvaloniaFact]
+    [Fact]
     public async Task OneProfileOpensItsAccountWithNoPicker()
     {
         var secrets = new InMemorySecretStore();
@@ -96,8 +96,8 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal("alex", services.ProfileService.Current?.Name);
     }
 
-    [AvaloniaFact]
-    public async Task TwoProfilesShowThePickerAndMakeNoRequest()
+    [Fact]
+    public async Task TwoProfilesShowThePickerWithNoneInUseAndMakeNoRequest()
     {
         var secrets = new InMemorySecretStore();
         var (mate, _, _, _) = await SeedTwoProfilesAsync(secrets);
@@ -109,36 +109,20 @@ public sealed class ProfilesTests : IDisposable
         var picker = Assert.IsType<ProfilePickerViewModel>(services.Root.Current);
         Assert.False(picker.CanGoBack);
         Assert.Equal(mate, picker.FocusedTile?.Entry.Id);
-        Assert.Null(services.SignedInState);
-        Assert.Empty(http.Requests);
-    }
-
-    [AvaloniaFact]
-    public async Task TheStartUpPickerHasNoProfileInUseYet()
-    {
-        var secrets = new InMemorySecretStore();
-        var (mate, _, _, _) = await SeedTwoProfilesAsync(secrets);
-
-        var services = Create(secrets, new StubHttpHandler());
-
+        Assert.Equal(mate, services.ProfileService.LastUsedId);
         Assert.Null(services.ProfileService.Current);
         Assert.DoesNotContain(services.ProfileService.All, p => p.IsCurrent);
-        Assert.Equal(mate, services.ProfileService.LastUsedId);
-        var picker = Assert.IsType<ProfilePickerViewModel>(services.Root.Current);
+        Assert.Null(services.SignedInState);
+        Assert.Null(services.Settings.ProfileDirectory); // the shared settings alone
+        Assert.Empty(http.Requests);
+
+        // None in use, so even the last used one can be removed.
         picker.ToggleManageCommand.Execute(null);
         picker.PickCommand.Execute(picker.Tiles.Single(t => t.Entry.Id == mate));
         Assert.True(picker.Editor!.CanRemove);
     }
 
-    [AvaloniaFact]
-    public void NoProfilesShowLogin()
-    {
-        var services = Create(new InMemorySecretStore(), new StubHttpHandler());
-        Assert.Equal(RootScreen.Login, services.Root.Screen);
-        Assert.False(Assert.IsType<LoginViewModel>(services.Root.Current).CanSwitchProfile);
-    }
-
-    [AvaloniaFact]
+    [Fact]
     public async Task ALastProfileThatIsGoneWithTwoLeftShowsThePicker()
     {
         var secrets = new InMemorySecretStore();
@@ -152,7 +136,7 @@ public sealed class ProfilesTests : IDisposable
 
     // Settings
 
-    [AvaloniaFact]
+    [Fact]
     public async Task EachProfileKeepsItsOwnPersonalSettings()
     {
         var secrets = new InMemorySecretStore();
@@ -168,7 +152,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal(1.5, services.Settings.Load().SubtitleScale);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SwitchingProfileSwitchesTheShortcuts()
     {
         var secrets = new InMemorySecretStore();
@@ -189,7 +173,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.True(services.Shortcuts.Set.HasChanges);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ApplicationSettingsAreSharedAcrossProfiles()
     {
         var secrets = new InMemorySecretStore();
@@ -203,7 +187,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.False(services.Settings.Load().HardwareDecoding);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ANewShellReadsTheNewProfilesSettings()
     {
         var secrets = new InMemorySecretStore();
@@ -217,7 +201,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal(services.Profiles.ProfileDirectory(jill), shell.Context.Settings.ProfileDirectory);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task AVolumeSavedAfterASwitchLandsInTheProfileTheVideoStartedIn()
     {
         var secrets = new InMemorySecretStore();
@@ -234,18 +218,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal(40, services.Settings.Load().Volume);
     }
 
-    [AvaloniaFact]
-    public async Task BeforeAPickTheStoreIsUnbound()
-    {
-        var secrets = new InMemorySecretStore();
-        await SeedTwoProfilesAsync(secrets);
-
-        var services = Create(secrets, new StubHttpHandler());
-
-        Assert.Null(services.Settings.ProfileDirectory);
-    }
-
-    [AvaloniaFact]
+    [Fact]
     public async Task TheProfileInUseSavesItsSettingsBeforeProfilesJsonHasIt()
     {
         // A first sign-in shows the shell before the new profile is written to profiles.json (and that write can fail).
@@ -260,7 +233,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal(1.5, services.Settings.Load().SubtitleScale);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task AVolumeSaveForARemovedProfileDoesNotRecreateItsFolder()
     {
         var secrets = new InMemorySecretStore();
@@ -278,7 +251,7 @@ public sealed class ProfilesTests : IDisposable
 
     // Switching
 
-    [AvaloniaFact]
+    [Fact]
     public async Task PickingAProfileOpensItsMostRecentSignedInAccount()
     {
         var secrets = new InMemorySecretStore();
@@ -294,7 +267,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal(jill, services.Profiles.Load().LastProfileId);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SwitchingProfileMidSessionRetiresTheOldGuard()
     {
         var secrets = new InMemorySecretStore();
@@ -328,7 +301,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.True(File.Exists(Path.Combine(services.Profiles.AccountDirectory(alex.Id), "grid-state.json")));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task AProfileWithNoSignedInAccountShowsLoginWithSwitchProfile()
     {
         var secrets = new InMemorySecretStore();
@@ -348,7 +321,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.IsType<ProfilePickerViewModel>(services.Root.Current);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task TheNextStartShowsThePickerFocusedOnTheLastProfile()
     {
         var secrets = new InMemorySecretStore();
@@ -360,7 +333,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal(jill, Assert.IsType<ProfilePickerViewModel>(next.Root.Current).FocusedTile?.Entry.Id);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ManagingProfilesFromTheShellKeepsItForBack()
     {
         var secrets = new InMemorySecretStore();
@@ -379,7 +352,7 @@ public sealed class ProfilesTests : IDisposable
 
     // Sign-in
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ASignInLandsInThePickedProfileEvenWhenSavingTheLastProfileFailed()
     {
         var secrets = new InMemorySecretStore();
@@ -403,7 +376,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal("tok-alex", secrets.ReadToken(alex.SignInId));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ASignInFinishingAfterSwitchingAwayLandsNowhere()
     {
         var secrets = new InMemorySecretStore();
@@ -508,7 +481,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal(alex.Id, services.Account?.Id);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task RemovingOfflineStillFinishesInTime()
     {
         var secrets = new InMemorySecretStore();
@@ -527,7 +500,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal([mate], services.Profiles.Load().Profiles.Select(p => p.Id));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task TheProfileInUseIsNotRemoved()
     {
         var secrets = new InMemorySecretStore();
@@ -543,7 +516,7 @@ public sealed class ProfilesTests : IDisposable
 
     // Colours
 
-    [AvaloniaFact]
+    [Fact]
     public async Task EditingKeepsAColorKeyFromANewerBuildUnlessAnotherIsPicked()
     {
         var secrets = new InMemorySecretStore();
@@ -561,7 +534,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.Equal("teal", services.Profiles.Load().Profiles[0].Color);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task TheColorFillGivesAProfileWithNoColorOneOnce()
     {
         var secrets = new InMemorySecretStore();
@@ -582,7 +555,7 @@ public sealed class ProfilesTests : IDisposable
 
     // Login
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ExpiryWithNoOtherAccountButOtherProfilesOffersSwitchProfile()
     {
         var secrets = new InMemorySecretStore();
@@ -597,7 +570,7 @@ public sealed class ProfilesTests : IDisposable
         Assert.False(login.CanCancel);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ASingleProfilesLoginHasNoSwitchProfile()
     {
         var secrets = new InMemorySecretStore();

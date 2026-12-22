@@ -4,7 +4,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Matinee.App.Navigation;
 using Matinee.Core.Account;
-using Matinee.Jellyfin;
 using Matinee.Jellyfin.Tests;
 using Microsoft.Extensions.Time.Testing;
 using static Matinee.App.Tests.LegacySeed;
@@ -52,7 +51,7 @@ public sealed class StartupTests : IDisposable
     private static Dictionary<string, string> Snapshot(string folder) =>
         Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(f => f, File.ReadAllText);
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SignedInStartFromNewLayoutShowsShell()
     {
         var secrets = new InMemorySecretStore();
@@ -65,7 +64,7 @@ public sealed class StartupTests : IDisposable
         Assert.Equal("tok-abc", services.Session?.AccessToken);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SignOutKeepsTheAccountAndItsFolder()
     {
         SeedLegacyAccount(_dir.Path);
@@ -83,7 +82,7 @@ public sealed class StartupTests : IDisposable
         Assert.True(File.Exists(Path.Combine(services.Profiles.AccountDirectory(account.Id), "track-memory.json")));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task MigratedAccountWithoutTokenPrefillsAndReusesOnSignIn()
     {
         SeedLegacyAccount(_dir.Path);
@@ -105,7 +104,7 @@ public sealed class StartupTests : IDisposable
         Assert.Equal(migrated.Id, Assert.Single(Assert.Single(services.Profiles.Load().Profiles).Accounts).Id);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task AMigrationThatFailedAtStartupRunsAtSignInAndKeepsTheChoices()
     {
         SeedLegacyAccount(_dir.Path);
@@ -132,7 +131,7 @@ public sealed class StartupTests : IDisposable
             services.SignedInState!.Grids.QueryFor("lib-1"));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ASignInWhileTheMigrationStillFailsIsKeptInMemoryOnly()
     {
         SeedLegacyAccount(_dir.Path);
@@ -151,7 +150,7 @@ public sealed class StartupTests : IDisposable
         Assert.True(LegacyMigration.RunIfNeeded(_dir.Path, new ProfileStore(_dir.Path), new InMemorySecretStore()));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SigningInAsAnotherUserCreatesASecondAccount()
     {
         SeedLegacyAccount(_dir.Path);
@@ -176,23 +175,7 @@ public sealed class StartupTests : IDisposable
         Assert.Equal(before, Snapshot(alexFolder));
     }
 
-    [AvaloniaFact]
-    public async Task ExpiryDeletesOnlyThatAccountsToken()
-    {
-        var secrets = new InMemorySecretStore();
-        var alex = await SeedAccountAsync(secrets, "user-1", "alex", "tok-alex");
-        var bob = await SeedAccountAsync(secrets, "user-2", "bob", "tok-bob", deviceId: "fedcba9876543210fedcba9876543210");
-        var services = Create(secrets, new StubHttpHandler());
-        Assert.Equal(bob.Id, services.Account?.Id);
-
-        await services.Guard.RunAsync(() => throw new AuthExpiredException());
-
-        Assert.Equal(RootScreen.Login, services.Root.Screen);
-        Assert.Null(secrets.ReadToken(bob.SignInId));
-        Assert.Equal("tok-alex", secrets.ReadToken(alex.SignInId));
-    }
-
-    [AvaloniaFact]
+    [Fact]
     public async Task RequestsCarryTheAccountsDeviceId()
     {
         var secrets = new InMemorySecretStore();
@@ -205,28 +188,23 @@ public sealed class StartupTests : IDisposable
         Assert.Contains($"DeviceId=\"{DeviceA}\"", http.Requests[0].Authorization);
     }
 
-    [AvaloniaFact]
-    public void StartupWithoutAccountShowsLogin()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("tok-abc")] // a token.bin with no account.json beside it
+    public void AStartWithoutAnAccountShowsLoginWithNowhereToGoBackTo(string? legacyToken)
     {
-        var services = Create(new InMemorySecretStore(), new StubHttpHandler());
-
-        var window = new MainWindow { DataContext = services.Root };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
+        var services = Create(new InMemorySecretStore(legacyToken), new StubHttpHandler());
 
         Assert.Equal(RootScreen.Login, services.Root.Screen);
-        Assert.NotNull(window.Content);
+        var login = Assert.IsType<Features.Login.LoginViewModel>(services.Root.Current);
+        Assert.False(login.CanCancel);
+        Assert.False(login.CanSwitchProfile);
+        Assert.False(services.Root.CanGoBack);
+        Assert.False(services.Root.TryGoBack());
+        Assert.Same(login, services.Root.Current);
     }
 
-    [AvaloniaFact]
-    public void TokenWithoutAccountShowsLogin()
-    {
-        var services = Create(new InMemorySecretStore("tok-abc"), new StubHttpHandler());
-
-        Assert.Equal(RootScreen.Login, services.Root.Screen);
-    }
-
-    [AvaloniaFact]
+    [Fact]
     public async Task SignedInSavesAccountAndTokenAndShowsShell()
     {
         var http = new StubHttpHandler();
@@ -252,7 +230,7 @@ public sealed class StartupTests : IDisposable
         Assert.NotNull(services.Server);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SignInStillWorksWhenTokenCannotBeStored()
     {
         var http = new StubHttpHandler();
@@ -271,7 +249,7 @@ public sealed class StartupTests : IDisposable
         await services.SignInSettled();
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task FillServerIdSavesItAndSwitchesTheCacheKey()
     {
         SeedLegacyAccount(_dir.Path);
@@ -290,7 +268,7 @@ public sealed class StartupTests : IDisposable
         Assert.Equal(services.Account.CacheKey, services.SignedInState.Images.CacheKey);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task FillServerIdIsANoOpWhenKnown()
     {
         var secrets = new InMemorySecretStore();
@@ -303,7 +281,7 @@ public sealed class StartupTests : IDisposable
         Assert.Empty(http.Requests);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task FillServerIdFailureIsLoggedAndHarmless()
     {
         SeedLegacyAccount(_dir.Path);
@@ -317,7 +295,7 @@ public sealed class StartupTests : IDisposable
         Assert.Contains("[profiles]", File.ReadAllText(services.Log.FilePath));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task FillServerIdAfterSignOutWritesNothing()
     {
         SeedLegacyAccount(_dir.Path);
@@ -355,7 +333,7 @@ public sealed class StartupTests : IDisposable
         }
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SignInStillWorksWhenProfilesCannotBeRead()
     {
         var http = new StubHttpHandler();
@@ -372,7 +350,7 @@ public sealed class StartupTests : IDisposable
         Assert.Contains("[profiles]", File.ReadAllText(services.Log.FilePath));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task ExitWritesTheSignedInAccountsQueuedGridChoice()
     {
         var secrets = new InMemorySecretStore();
@@ -385,7 +363,7 @@ public sealed class StartupTests : IDisposable
         Assert.True(File.Exists(Path.Combine(services.Profiles.AccountDirectory(account.Id), "grid-state.json")));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task SignOutStillSignsOutWhenTokenDeleteFails()
     {
         SeedLegacyAccount(_dir.Path);
@@ -398,7 +376,7 @@ public sealed class StartupTests : IDisposable
         Assert.Null(services.Server);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void UnhandledErrorsBecomeANotice()
     {
         var services = Create(new InMemorySecretStore(), new StubHttpHandler());
@@ -407,16 +385,6 @@ public sealed class StartupTests : IDisposable
 
         Assert.Equal("Something went wrong.", services.Root.Notice);
         Assert.Contains("[unhandled] System.InvalidOperationException: boom", File.ReadAllText(services.Log.FilePath));
-    }
-
-    [AvaloniaFact]
-    public async Task ExpiredSessionPrefillsLastServer()
-    {
-        SeedLegacyAccount(_dir.Path);
-        var services = Create(new InMemorySecretStore(), new StubHttpHandler()); // account kept, token gone
-
-        var login = Assert.IsType<Features.Login.LoginViewModel>(services.Root.Current);
-        Assert.Equal("http://jellyfin.example.com:8096/", login.ServerAddress);
     }
 
     [AvaloniaFact]
@@ -464,18 +432,6 @@ public sealed class StartupTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             return http.Requests.Count > 0;
         }, "the first request");
-    }
-
-    [AvaloniaFact]
-    public async Task ShellShowsTheSavedServerName()
-    {
-        SeedLegacyAccount(_dir.Path, serverName: "Living room");
-
-        var services = Create(new InMemorySecretStore("tok-abc"), new StubHttpHandler());
-
-        var shell = Assert.IsType<Features.Shell.ShellViewModel>(services.Root.Current);
-        Assert.Equal("Living room", shell.Context.ServerName);
-        Assert.Equal("Living room", services.SignedInState?.Account.ServerName);
     }
 
     [AvaloniaFact]

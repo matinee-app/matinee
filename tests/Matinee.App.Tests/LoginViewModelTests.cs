@@ -53,13 +53,24 @@ public class LoginViewModelTests
         Assert.Null(vm.ErrorMessage);
     }
 
+    /// <summary>Queues the server's reply to the next request; <paramref name="status"/> 0 is a request that timed out.</summary>
+    private void EnqueueReply(int status, string body)
+    {
+        if (status == 0) _http.EnqueueException(new TaskCanceledException("HttpClient.Timeout of 15 seconds elapsed"));
+        else _http.Enqueue((HttpStatusCode)status, body);
+    }
+
     [Theory]
-    [InlineData("", "That doesn't look like a server address.")]
-    [InlineData("jellyfin.example.com:8096", "Can't reach that server. Check the address and that it's running.")]
-    public async Task ProbeFailuresShowTheirMessage(string address, string message)
+    [InlineData("", null, "That doesn't look like a server address.")]
+    [InlineData("jellyfin.example.com:8096", null, "Can't reach that server. Check the address and that it's running.")]
+    [InlineData("jellyfin.example.com:8096", """{"hello":1}""", "That address answered, but it isn't a Jellyfin server.")]
+    [InlineData("jellyfin.example.com:8096", """{"ServerName":"Pi","Version":"10.9.11"}""",
+        "This server runs Jellyfin 10.9.11. Matinee needs 10.10 or newer.")]
+    public async Task ProbeFailuresShowTheirMessage(string address, string? reply, string message)
     {
         var vm = Create();
-        _http.EnqueueException(new HttpRequestException("refused"));
+        if (reply is null) _http.EnqueueException(new HttpRequestException("refused"));
+        else _http.EnqueueOk(reply);
         vm.ServerAddress = address;
 
         await vm.ConnectCommand.ExecuteAsync(null);
@@ -68,79 +79,35 @@ public class LoginViewModelTests
         Assert.Equal(message, vm.ErrorMessage);
     }
 
-    [Fact]
-    public async Task NotJellyfinShowsMessage()
-    {
-        var vm = Create();
-        _http.EnqueueOk("""{"hello":1}""");
-        vm.ServerAddress = "jellyfin.example.com:8096";
-
-        await vm.ConnectCommand.ExecuteAsync(null);
-
-        Assert.Equal("That address answered, but it isn't a Jellyfin server.", vm.ErrorMessage);
-    }
-
-    [Fact]
-    public async Task OldServerShowsProbeMessage()
-    {
-        var vm = Create();
-        _http.EnqueueOk("""{"ServerName":"Pi","Version":"10.9.11"}""");
-        vm.ServerAddress = "jellyfin.example.com:8096";
-
-        await vm.ConnectCommand.ExecuteAsync(null);
-
-        Assert.Equal("This server runs Jellyfin 10.9.11. Matinee needs 10.10 or newer.", vm.ErrorMessage);
-    }
-
-    [Fact]
-    public async Task WrongPasswordShowsMessageAndStoresNothing()
+    [Theory]
+    [InlineData(401, "", "Wrong username or password.")]
+    [InlineData(0, "", "Can't reach Pi.")]
+    [InlineData(200, "<html>proxy login page</html>", "Sign-in failed: the server sent an unexpected reply.")]
+    public async Task SignInFailuresShowTheirMessageAndSignNobodyIn(int status, string body, string message)
     {
         var vm = await AtCredentials();
-        _http.Enqueue(HttpStatusCode.Unauthorized);
+        EnqueueReply(status, body);
         vm.Username = "alex";
         vm.Password = "wrong";
 
         await vm.SignInCommand.ExecuteAsync(null);
 
-        Assert.Equal("Wrong username or password.", vm.ErrorMessage);
+        Assert.Equal(message, vm.ErrorMessage);
         Assert.Empty(_signedIn);
         Assert.Equal(LoginStep.Credentials, vm.Step);
     }
 
-    [Fact]
-    public async Task SignInTimeoutShowsUnreachableMessage()
+    [Theory]
+    [InlineData(0, "Can't reach Pi.")]
+    [InlineData(401, "Quick Connect is turned off on this server.")]
+    public async Task QuickConnectFailuresShowTheirMessage(int status, string message)
     {
         var vm = await AtCredentials();
-        _http.EnqueueException(new TaskCanceledException("HttpClient.Timeout of 15 seconds elapsed"));
-        vm.Username = "alex";
-
-        await vm.SignInCommand.ExecuteAsync(null);
-
-        Assert.Equal("Can't reach Pi.", vm.ErrorMessage);
-        Assert.Empty(_signedIn);
-    }
-
-    [Fact]
-    public async Task SignInUnexpectedReplyShowsMessage()
-    {
-        var vm = await AtCredentials();
-        _http.EnqueueOk("<html>proxy login page</html>");
-        vm.Username = "alex";
-
-        await vm.SignInCommand.ExecuteAsync(null);
-
-        Assert.Equal("Sign-in failed: the server sent an unexpected reply.", vm.ErrorMessage);
-    }
-
-    [Fact]
-    public async Task QuickConnectTimeoutShowsUnreachableMessage()
-    {
-        var vm = await AtCredentials();
-        _http.EnqueueException(new TaskCanceledException("timeout"));
+        EnqueueReply(status, "");
 
         await vm.StartQuickConnectCommand.ExecuteAsync(null);
 
-        Assert.Equal("Can't reach Pi.", vm.ErrorMessage);
+        Assert.Equal(message, vm.ErrorMessage);
         Assert.Equal(LoginStep.Credentials, vm.Step);
     }
 
@@ -238,18 +205,6 @@ public class LoginViewModelTests
     }
 
     [Fact]
-    public async Task QuickConnectUnavailableShowsMessage()
-    {
-        var vm = await AtCredentials();
-        _http.Enqueue(HttpStatusCode.Unauthorized);
-
-        await vm.StartQuickConnectCommand.ExecuteAsync(null);
-
-        Assert.Equal("Quick Connect is turned off on this server.", vm.ErrorMessage);
-        Assert.Equal(LoginStep.Credentials, vm.Step);
-    }
-
-    [Fact]
     public async Task BusyPreventsDoubleSubmit()
     {
         var gate = new GatedHandler(_http);
@@ -323,17 +278,12 @@ public class LoginViewModelTests
     }
 
     [Fact]
-    public void CancelShowsOnlyWithACancelAction()
+    public void CancelShowsOnlyWithACancelActionAndRunsIt()
     {
         Assert.False(Create().CanCancel);
-        Assert.True(Create(cancel: () => { }).CanCancel);
-    }
-
-    [Fact]
-    public void CancelRunsIt()
-    {
         var cancelled = 0;
         var vm = Create(cancel: () => cancelled++);
+        Assert.True(vm.CanCancel);
 
         vm.CancelCommand.Execute(null);
 
@@ -344,17 +294,15 @@ public class LoginViewModelTests
     public void NoPrefillMeansAnEmptyAddress() => Assert.Equal("", Create().ServerAddress);
 
     [Fact]
-    public void SwitchProfileShowsOnlyWithItsAction()
+    public void SwitchProfileShowsOnlyWithItsActionAndRunsIt()
     {
         Assert.False(Create().CanSwitchProfile);
-        Assert.True(Create(switchProfile: () => { }).CanSwitchProfile);
-    }
-
-    [Fact]
-    public void SwitchProfileRunsIt()
-    {
         var switched = 0;
-        Create(switchProfile: () => switched++).SwitchProfileCommand.Execute(null);
+        var vm = Create(switchProfile: () => switched++);
+        Assert.True(vm.CanSwitchProfile);
+
+        vm.SwitchProfileCommand.Execute(null);
+
         Assert.Equal(1, switched);
     }
 }
