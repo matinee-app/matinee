@@ -48,7 +48,7 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnKeyDownBubble, RoutingStrategies.Bubble);
         AddHandler(KeyUpEvent, (_, e) => _heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
         Deactivated += (_, _) => _heldKeys.Clear(); // the release goes to another window
-        AddHandler(KeyUpEvent, (_, e) => Root?.Player?.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => Root?.Player?.Input.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
         Deactivated += (_, _) => Features.Player.PlayerOverlayWindow.ForgetHeldKeyOnceInactive(this, Root?.Player);
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, (_, _) => InputWas(keyboard: false), RoutingStrategies.Tunnel);
@@ -217,7 +217,7 @@ public partial class MainWindow : Window
         if (Root?.Player is { } player)
         {
             // The player has a shortcut of its own for closing it (Alt+Left too), from either window.
-            if (player.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
+            if (player.Input.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
             return;
         }
         if (RunShortcut(e, beatsTextEditing: true) || Navigate(e)) e.Handled = true;

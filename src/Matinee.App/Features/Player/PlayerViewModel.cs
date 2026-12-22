@@ -46,6 +46,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         Shortcuts = shortcuts ?? new ShortcutService();
         Shortcuts.Changed += OnShortcutsChanged;
+        Input = new PlayerInput(this);
         _request = request;
         _createSession = createSession;
         _settings = settings;
@@ -196,6 +197,9 @@ public sealed partial class PlayerViewModel : ObservableObject
         ShowControls();
     }
 
+    /// <summary>What the player's windows, and a gamepad, send to it.</summary>
+    public PlayerInput Input { get; }
+
     public void OnPointerMoved() => ShowControls();
 
     /// <summary>The pointer left the video area: hide now, unless something keeps the controls up.</summary>
@@ -206,6 +210,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         ControlsVisible = false;
     }
 
+    /// <summary>The shortcuts. Keys come here through <see cref="Input"/>.</summary>
     /// <returns>True when the key belongs to the player.</returns>
     /// <param name="physical">The key's place (<c>KeyEventArgs.PhysicalKey</c>), which is what shortcuts go by; without one,
     /// the place a US keyboard has <paramref name="key"/> at.</param>
@@ -246,7 +251,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (_mediaGate.Allow(command, MediaCommandSource.System)) Execute(command);
     }
 
-    private void Execute(PlayerCommand command)
+    internal void Execute(PlayerCommand command)
     {
         if (PlayerCommands.PercentOf(command) is { } percent)
         {
@@ -412,7 +417,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     private void Skip() => _session?.Skip();
 
-    private bool CanSkip => UpNextTitle is not null || SkipLabel is not null || ConnectionError is not null;
+    internal bool CanSkip => UpNextTitle is not null || SkipLabel is not null || ConnectionError is not null;
 
     /// <summary>Enter: "Try again" after a lost connection, the end screen's "Play now", else the skip button.</summary>
     private void SkipOrPlayNext()
@@ -626,7 +631,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private bool KeepControls => IsPaused || IsMenuOpen || IsKeyHelpOpen || IsPointerOverControls || IsConnectionLost;
 
-    private void ShowControls()
+    internal void ShowControls()
     {
         ControlsVisible = true;
         RestartHideTimer();

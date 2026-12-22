@@ -20,7 +20,7 @@ public sealed class PlayerOverlayWindow : Window
         Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(1, 0, 0, 0));
         Content = new PlayerOverlayView();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
-        AddHandler(KeyUpEvent, (_, e) => (DataContext as PlayerViewModel)?.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => (DataContext as PlayerViewModel)?.Input.HandleKeyUp(e.Key, e.PhysicalKey), RoutingStrategies.Tunnel);
         Deactivated += (_, _) =>
         {
             if (Owner is Window owner) ForgetHeldKeyOnceInactive(owner, DataContext as PlayerViewModel);
@@ -44,7 +44,7 @@ public sealed class PlayerOverlayWindow : Window
         if (player is null) return;
         Dispatcher.UIThread.Post(() =>
         {
-            if (!main.IsActive && !main.OwnedWindows.Any(w => w.IsActive)) player.ForgetHeldKey();
+            if (!main.IsActive && !main.OwnedWindows.Any(w => w.IsActive)) player.Input.ForgetHeldKeys();
         });
     }
 
@@ -65,6 +65,6 @@ public sealed class PlayerOverlayWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (DataContext is PlayerViewModel player && player.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
+        if (DataContext is PlayerViewModel player && player.Input.HandleKey(e.Key, e.KeyModifiers, e.PhysicalKey)) e.Handled = true;
     }
 }
