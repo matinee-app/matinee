@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/matinee-app/matinee/compare/v0.28.0...v0.28.1) (2026-12-23)
+
+
+### Bug fixes
+
+* updates no longer fail because Matinee crashes while closing ([#176](https://github.com/matinee-app/matinee/issues/176)) ([7945e41](https://github.com/matinee-app/matinee/commit/7945e41d51508ad7c39df71ac462f737fed01131))
+
 ## [0.28.0](https://github.com/matinee-app/matinee/compare/v0.27.1...v0.28.0) (2026-12-22)
 
 
