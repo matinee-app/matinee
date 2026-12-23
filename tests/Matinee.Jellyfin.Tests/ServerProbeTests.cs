@@ -147,14 +147,14 @@ public class ServerProbeTests
     }
 
     [Fact]
-    public async Task GetServerIdReadsOnlyThatAddress()
+    public async Task GetServerIdentityReadsOnlyThatAddress()
     {
         var (probe, stub) = Create();
         stub.EnqueueOk("""{"Id":"abc123","Version":"10.10.3"}""");
 
-        var id = await probe.GetServerIdAsync(new Uri("http://h:8096/"), CancellationToken.None);
+        var identity = await probe.GetServerIdentityAsync(new Uri("http://h:8096/"), CancellationToken.None);
 
-        Assert.Equal("abc123", id);
+        Assert.Equal(("abc123", "10.10.3"), identity);
         Assert.Equal(["http://h:8096/System/Info/Public"], stub.Requests.Select(r => r.Message.RequestUri!.ToString()));
     }
 

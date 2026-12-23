@@ -17,7 +17,7 @@ one can be made safely.
   deletes anything that isn't Matinee's, or runs Matinee with admin rights is in scope.
 - **Your Jellyfin sign-in**: how the access token is stored (DPAPI, per Windows user), sent (only in the
   `Authorization` header) and kept out of logs.
-- **The error log**: anything secret that isn't redacted.
+- **The error log and saved reports**: a sign-in token, server address or Windows user folder that isn't hidden.
 
 Bugs in mpv, FFmpeg or the other libraries built into libmpv are best reported to those projects; tell us too if
 Matinee's build needs an update.

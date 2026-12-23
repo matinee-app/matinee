@@ -1,5 +1,4 @@
 using System.Net;
-using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -34,7 +33,8 @@ public sealed record AppEnvironment(
     HttpMessageHandler ImageHandler,
     TimeProvider Time,
     Func<Action<string, Exception>, UpdateService?>? CreateUpdates = null,
-    IKeyNames? KeyNames = null)
+    IKeyNames? KeyNames = null,
+    ICrashEvents? CrashEvents = null)
 {
     /// <summary>Set to a folder, Matinee keeps everything there (sign-in, settings, caches, logs) instead of
     /// %LOCALAPPDATA%\Matinee: a throwaway instance next to the real one, such as the screenshot lab's.</summary>
@@ -43,11 +43,14 @@ public sealed record AppEnvironment(
     public static AppEnvironment ForCurrentUser()
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Matinee runs on Windows.");
-        var data = ResolveDataDirectory(Environment.GetEnvironmentVariable(DataDirectoryVariable),
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        var data = DataDirectoryOfCurrentUser();
         return new AppEnvironment(data, new DpapiSecretStore(data), CreateHandler(), CreateHandler(), TimeProvider.System,
-            log => UpdateServiceFactory.CreateForCurrentUser(data, TimeProvider.System, log), new WindowsKeyNames());
+            log => UpdateServiceFactory.CreateForCurrentUser(data, TimeProvider.System, log), new WindowsKeyNames(), new WindowsCrashEvents());
     }
+
+    internal static string DataDirectoryOfCurrentUser() =>
+        ResolveDataDirectory(Environment.GetEnvironmentVariable(DataDirectoryVariable),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
 
     /// <summary>The <see cref="DataDirectoryVariable"/> folder made full when it's set (blank counts as unset), else
     /// Matinee's folder in <paramref name="localAppData"/>.</summary>
@@ -92,7 +95,7 @@ public sealed class AppServices
     {
         Shortcuts = new ShortcutService(env.KeyNames);
         Environment = env;
-        Log = new ErrorLog(Path.Combine(env.DataDirectory, "logs"), env.Time);
+        Log = new ErrorLog(ErrorLog.DirectoryIn(env.DataDirectory), env.Time, mask: LogMask.ForCurrentUser());
         Profiles = new ProfileStore(env.DataDirectory);
         _sharedSettings = new SettingsStore(env.DataDirectory);
         Previews = new Playback.PreviewDiskCache(Path.Combine(env.DataDirectory, "trickplay"));
@@ -115,6 +118,10 @@ public sealed class AppServices
         Guard = new SessionGuard(() => { }, Secrets, signInId: "");
         Guard.Retire(); // nobody has signed in yet: nothing to guard
         Launcher = new PlayerLauncher(Root, CreatePlayer);
+        Crashes = new CrashWatch(ErrorLog.DirectoryIn(env.DataDirectory), System.Environment.ProcessPath ?? "",
+            System.Environment.ProcessId, AppInfo.Version, env.CrashEvents, env.Time, Log.Mask);
+        Help = new HelpDesk(() => Account?.ServerVersion, CreateReport, () => ReportPicker, uri => OpenUrl(uri),
+            Root.ShowNotice, LogError, env.Time);
         ImageLoader = new ImageLoader(() => _signedIn?.Images, new DiskImageCache(Path.Combine(env.DataDirectory, "images"), Images),
             new DisplayTrackedCache<string, Bitmap>(48L * 1024 * 1024, b => (long)b.PixelSize.Width * b.PixelSize.Height * 4));
         Updates = env.CreateUpdates?.Invoke(Log.Write);
@@ -165,6 +172,7 @@ public sealed class AppServices
         _signedIn?.RecentSearches.Flush(FlushTimeout);
         _signedIn?.HomeLayout.Flush(FlushTimeout);
         _signedIn?.RailLayout.Flush(FlushTimeout);
+        Log.Write("app", $"Closed ({(closingForSetup ? "by setup" : sessionEnding ? "Windows is ending the session" : "normally")}).");
         if (!sessionEnding && !closingForSetup) Updates?.InstallOnClose();
     }
 
@@ -210,12 +218,39 @@ public sealed class AppServices
     public IPlaybackLauncher Launcher { get; }
     public TimeProvider Time => Environment.Time;
 
+    /// <summary>Whether setup installed this copy; null when nobody has looked (tests).</summary>
+    public bool? IsInstalled { get; set; }
+
+    /// <summary>The system's Save as dialog, set by the app once the main window exists; null in tests.</summary>
+    public IReportFilePicker? ReportPicker { get; set; }
+
+    /// <summary>Opens a link in the browser; tests put their own here.</summary>
+    internal Func<Uri, bool> OpenUrl { get; set; } = Platform.Windows.BrowserLink.Open;
+
+    /// <summary>Crashes of this copy, the last one kept for a report.</summary>
+    internal CrashWatch Crashes { get; }
+
+    /// <summary>The Help card's links and report.</summary>
+    public HelpDesk Help { get; }
+
+    private ProblemReport CreateReport() => new(
+        new ReportFacts(AppInfo.Version, IsInstalled switch { true => "installed", false => "portable", null => null },
+            AppInfo.Windows(), AppInfo.Runtime, OperatingSystem.IsWindows() ? Platform.Windows.GraphicsCards.Names() : null,
+            Account?.ServerVersion),
+        Crashes.Latest, Log);
+
     private SignedIn? _signedIn;
 
     /// <summary>Null while signed out.</summary>
     internal SignedIn? SignedInState => _signedIn;
 
     private Task? _signingIn;
+
+    private bool _refreshServers; // not before the first frame, and not in a test that doesn't ask for it
+    private Task? _refreshing;
+
+    /// <summary>Test hook: the last switch's <see cref="RefreshServerAsync"/>, if any.</summary>
+    internal Task ServerRefreshed() => _refreshing ?? Task.CompletedTask;
 
     /// <summary>Test hook: the last sign-in's save, if any (it finishes after the shell opens).</summary>
     internal Task SignInSettled() => _signingIn ?? Task.CompletedTask;
@@ -242,6 +277,7 @@ public sealed class AppServices
     {
         LegacyMigration.RunIfNeeded(Environment.DataDirectory, Profiles, Secrets, e => Log.Write("profiles", e));
         var snapshot = Profiles.Load();
+        foreach (var account in snapshot.Profiles.SelectMany(p => p.Accounts)) Log.Mask.AddServer(account.ServerUri);
         if (snapshot.Profiles.Count >= 2)
         {
             // Who's watching? No profile is in use until one is picked (so none reads as "in use" in manage mode); the
@@ -335,6 +371,7 @@ public sealed class AppServices
     private void UseSession(ServerAccount account, JellyfinSession session)
     {
         EndSession();
+        Log.Mask.AddServer(account.ServerUri);
         var client = ClientFor(account.DeviceId);
         var folder = Profiles.AccountDirectory(account.Id);
         _signedIn = new SignedIn(account, session, new JellyfinServer(Api, session, client), client,
@@ -433,6 +470,7 @@ public sealed class AppServices
     private async Task OpenAndRememberAsync(ServerAccount account, string token)
     {
         OpenSession(account, token);
+        if (_refreshServers) (_refreshing = RefreshServerAsync()).Forget();
         try
         {
             await Profiles.MarkUsedAsync(account.Id, Time.GetUtcNow(), CancellationToken.None);
@@ -478,9 +516,7 @@ public sealed class AppServices
     private static JellyfinClientInfo ClientFor(string deviceId) =>
         new(System.Environment.MachineName, deviceId, AppVersion);
 
-    private static string AppVersion =>
-        typeof(AppServices).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
-        ?? "0.0.0";
+    private static string AppVersion => AppInfo.Version ?? "0.0.0";
 
     /// <summary>Login, prefilled with the current account's address. Every attempt on this screen sends the device id
     /// <see cref="LoginDevice"/> picks for its address and user, and the account keeps the id that was sent.</summary>
@@ -493,9 +529,10 @@ public sealed class AppServices
         var probe = new ServerProbe(Api, ClientFor(device.DeviceIdFor(prefilled?.ServerUri ?? AnyServer, null)));
         var login = new LoginViewModel(probe, (uri, userName) =>
             {
+                Log.Mask.AddServer(uri); // before anything about it can be logged
                 var deviceId = device.DeviceIdFor(uri, userName);
                 return new LoginAttempt(new JellyfinAuthenticator(Api, ClientFor(deviceId)), deviceId);
-            }, Time, request);
+            }, Time, request) { LogError = LogError };
         login.SignedIn += (session, server, deviceId) =>
         {
             // Cancelled while the sign-in was in flight: the screen it was for is gone.
@@ -520,7 +557,7 @@ public sealed class AppServices
     private async Task SignedInAsync(JellyfinSession session, PublicServerInfo server, string deviceId, string? profileId)
     {
         var candidate = new SignInCandidate(ServerTypes.Jellyfin, server.ServerId, server.ServerName, server.ServerUri,
-            session.UserId, session.UserName ?? "", deviceId);
+            session.UserId, session.UserName ?? "", deviceId, server.Version.ToString());
         var migrationFailed = false;
         LegacyMigration.RunIfNeeded(Environment.DataDirectory, Profiles, Secrets, e =>
         {
@@ -538,7 +575,7 @@ public sealed class AppServices
             plan = null;
         }
         var account = plan?.Account ?? new ServerAccount(StorageIds.New(), candidate.ServerType, candidate.ServerId,
-            candidate.ServerName, candidate.ServerUri, candidate.UserId, candidate.UserName, StorageIds.New(), candidate.DeviceId);
+            candidate.ServerName, candidate.ServerUri, candidate.UserId, candidate.UserName, StorageIds.New(), candidate.DeviceId, candidate.ServerVersion);
         if (plan is not null)
         {
             try
@@ -547,6 +584,7 @@ public sealed class AppServices
             }
             catch (Exception e) when (e is System.Security.Cryptography.CryptographicException or IOException or UnauthorizedAccessException)
             {
+                Log.Write("profiles", e);
                 // Signed in for this run; the next start asks to sign in again.
             }
         }
@@ -562,25 +600,31 @@ public sealed class AppServices
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            Log.Write("profiles", e);
             // The session works for this run; next start just asks to sign in again.
         }
     }
 
     /// <summary>
-    /// A migrated account has no server id yet. Asks its server for it (one request), and when the same session is still
-    /// the current one, saves it and moves the session's cache keys over to it. Every failure is logged and swallowed:
-    /// the account just keeps its address-based key until the next start.
+    /// Asks the current account's server for its id and version (one request), and when the same session is still the
+    /// current one, saves what is new: the version, for a problem report, and the id a migrated account doesn't have
+    /// yet, which moves the session's cache keys over to it. A known id is never replaced. Once this has been called,
+    /// every switch of account asks too. Every failure is logged and swallowed: what was known stays until the next start.
     /// </summary>
-    public async Task FillServerIdAsync()
+    public async Task RefreshServerAsync()
     {
-        if (_signedIn is not { Account.ServerId: null } signedIn) return;
+        _refreshServers = true;
+        if (_signedIn is not { } signedIn) return;
         try
         {
-            var id = await new ServerProbe(Api, signedIn.Client).GetServerIdAsync(signedIn.Account.ServerUri, CancellationToken.None);
-            if (id is null || !ReferenceEquals(_signedIn, signedIn)) return;
-            await Profiles.SetServerIdAsync(signedIn.Account.Id, id, CancellationToken.None);
+            var known = signedIn.Account;
+            var (id, version) = await new ServerProbe(Api, signedIn.Client).GetServerIdentityAsync(known.ServerUri, CancellationToken.None);
+            id = known.ServerId ?? id;
+            version ??= known.ServerVersion;
+            if ((id == known.ServerId && version == known.ServerVersion) || !ReferenceEquals(_signedIn, signedIn)) return;
+            await Profiles.SetServerIdentityAsync(known.Id, id, version, CancellationToken.None);
             if (!ReferenceEquals(_signedIn, signedIn)) return;
-            _signedIn = new SignedIn(signedIn.Account with { ServerId = id }, signedIn.Session, signedIn.Server, signedIn.Client,
+            _signedIn = new SignedIn(known with { ServerId = id, ServerVersion = version }, signedIn.Session, signedIn.Server, signedIn.Client,
                 signedIn.TrackMemory, signedIn.Grids, signedIn.RecentSearches, signedIn.HomeLayout,
                 signedIn.RailLayout);
         }
@@ -604,11 +648,12 @@ public sealed class AppServices
         var settings = Settings; // the whole video stays with the profile it started in
         var planner = new PlaybackPlanner(server, trackMemory, () => settings.Load().DefaultTracks, () => settings.Load().Versions);
         var player = new PlayerViewModel(request,
-            p => new PlaybackSession(p, server, planner, trackMemory, settings.Load, Time),
+            p => new PlaybackSession(p, server, planner, trackMemory, settings.Load, Time, logError: LogError),
             settings, Time, shortcuts: Shortcuts)
         {
             PlayerFactory = CreateMpvPlayer,
             KeepAwake = KeepAwake,
+            LogError = LogError,
             TrickplayFactory = (r, p) => CreatePreviews(server, serverKey, r, p),
         };
         player.Failed += message => Log.Write("playback", message);
@@ -697,7 +742,7 @@ public sealed class AppServices
             Accounts,
             Previews,
             Updates,
-            Platform.Windows.BrowserLink.Open,
+            uri => OpenUrl(uri),
             ProfileService,
             signedIn.RecentSearches,
             Root.PromptAsync,
@@ -708,7 +753,9 @@ public sealed class AppServices
             signedIn.RailLayout,
             Theme,
             on => UseGamepad?.Invoke(on),
-            PadNames));
+            PadNames,
+            LogError,
+            Help));
     }
 
     /// <summary>The seek-bar thumbnails Matinee makes, kept between plays (<c>trickplay\</c> in the data directory).</summary>
@@ -719,6 +766,39 @@ public sealed class AppServices
     {
         Log.Write("unhandled", error);
         Root.ShowNotice("Something went wrong.");
+    }
+
+    /// <summary>Tells the user once when this copy crashed since the last start. Called after the first frame; it reads
+    /// Windows' event log, so in the background.</summary>
+    internal async Task CheckForCrashAsync()
+    {
+        if (await Task.Run(Crashes.Check) is null) return;
+        if (CanShow()) ShowCrashNotice();
+        else Root.PropertyChanged += ShowLater;
+
+        // A video isn't interrupted, and picking a profile would take the notice away.
+        bool CanShow() => Root.Player is null && Root.Screen != RootScreen.Profiles;
+
+        void ShowLater(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is not (nameof(RootViewModel.Player) or nameof(RootViewModel.Screen)) || !CanShow()) return;
+            Root.PropertyChanged -= ShowLater;
+            ShowCrashNotice();
+        }
+    }
+
+    /// <summary>Its button opens Settings › About, for a report to attach; without a shell there are no Settings, so the
+    /// bug form itself.</summary>
+    private void ShowCrashNotice() => Root.ShowNotice("Matinee closed unexpectedly last time.", "Report", () =>
+    {
+        if (Root.Current is ShellViewModel shell) shell.ShowSettings(Features.Settings.SettingsCategory.About);
+        else Help.ReportProblem();
+    });
+
+    /// <summary>A failure the app deals with, for the log; expected ones (<see cref="ServerErrors.IsExpected"/>) are left out.</summary>
+    private void LogError(string area, Exception error)
+    {
+        if (!ServerErrors.IsExpected(error)) Log.Write(area, error);
     }
 
     /// <summary>Signs the current account out (<see cref="IAccounts.SignOutAsync"/>); nothing happens while signed out.</summary>
@@ -754,6 +834,7 @@ public sealed class AppServices
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
+                Log.Write("profiles", e);
                 // Signed out for this run regardless; a leftover file is tried again next sign-out.
             }
             if (!isCurrent) return;

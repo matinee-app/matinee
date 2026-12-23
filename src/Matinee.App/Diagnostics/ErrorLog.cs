@@ -1,17 +1,16 @@
 using System.Globalization;
 using System.Text;
-using Matinee.Mpv;
 
 namespace Matinee.App.Diagnostics;
 
 /// <summary>
 /// Unexpected errors, playback failures and mpv's warnings, in <c>{directory}/matinee.log</c>, for a bug report. Always
-/// on, local only (nothing is ever sent), every line redacted (<see cref="MpvLog.Redact"/>), and capped: past
+/// on, local only (nothing is ever sent), every line masked (<see cref="LogMask"/>), and capped: past
 /// <c>capacityBytes</c> the file becomes <c>matinee.1.log</c> (replacing the older one) and a new one starts. No handle
 /// stays open, so the user can open or delete it any time. Each category writes at most <see cref="EntriesPerMinute"/>
 /// entries a minute. Writing never throws: logging must not take the app down.
 /// </summary>
-public sealed class ErrorLog(string directory, TimeProvider time, long capacityBytes = 1024 * 1024)
+public sealed class ErrorLog(string directory, TimeProvider time, long capacityBytes = 1024 * 1024, LogMask? mask = null)
 {
     /// <summary>At most this many entries per category per minute: a damaged stream can make mpv repeat a warning many
     /// times a second, which would push real errors out of the log and keep mpv's event thread on the disk.</summary>
@@ -21,7 +20,14 @@ public sealed class ErrorLog(string directory, TimeProvider time, long capacityB
 
     public string FilePath { get; } = Path.Combine(directory, "matinee.log");
 
-    private string PreviousPath => Path.Combine(directory, "matinee.1.log");
+    /// <summary>What is hidden in every line.</summary>
+    public LogMask Mask { get; } = mask ?? new LogMask("");
+
+    /// <summary>The log's folder in a data folder.</summary>
+    public static string DirectoryIn(string dataDirectory) => Path.Combine(dataDirectory, "logs");
+
+    /// <summary>The file before it, once there is one.</summary>
+    public string PreviousPath => Path.Combine(directory, "matinee.1.log");
 
     // Per category: when its current one-minute window started, entries written in it, entries skipped in it.
     private readonly Dictionary<string, (DateTimeOffset Start, int Written, int Skipped)> _windows = [];
@@ -73,14 +79,14 @@ public sealed class ErrorLog(string directory, TimeProvider time, long capacityB
         }
     }
 
-    private static string Format(DateTimeOffset now, string category, string message)
+    private string Format(DateTimeOffset now, string category, string message)
     {
         var stamp = now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
         var entry = new StringBuilder();
         var first = true;
         foreach (var raw in message.Split('\n'))
         {
-            var line = MpvLog.Redact(raw.TrimEnd('\r'));
+            var line = Mask.Apply(raw.TrimEnd('\r'));
             entry.Append(first ? $"{stamp} [{category}] " : "  ").Append(line).Append(Environment.NewLine);
             first = false;
         }

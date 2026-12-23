@@ -36,6 +36,9 @@ public abstract partial class PageViewModel : ObservableObject
     /// <summary>The message shown above Retry when a load fails. Override for page-specific wording.</summary>
     protected virtual string DescribeError(Exception error) => "Something went wrong.";
 
+    /// <summary>The newest load failed and the page shows it: for the log, since the message doesn't say why.</summary>
+    protected virtual void OnLoadFailed(Exception error) { }
+
     internal void Open()
     {
         if (_opened) return;
@@ -80,7 +83,9 @@ public abstract partial class PageViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            if (generation == _loadGeneration) ErrorMessage = DescribeError(e);
+            if (generation != _loadGeneration) return;
+            ErrorMessage = DescribeError(e);
+            OnLoadFailed(e);
         }
         finally
         {

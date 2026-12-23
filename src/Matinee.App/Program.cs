@@ -8,6 +8,7 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        FatalErrors.Register();
         StartupTrace.Mark("main");
         StartupTrace.PerfProbeRequested = args.Contains("--perf-probe");
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

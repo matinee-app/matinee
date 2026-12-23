@@ -93,12 +93,13 @@ Matinee talks only to the server you sign in to, and to GitHub to check for upda
 
 ## Reporting a problem
 
-[Open an issue](https://github.com/matinee-app/matinee/issues/new/choose). The bug form asks for your Matinee, Windows and
-Jellyfin versions and what happened.
+In Matinee, **Settings → About → Report a problem** opens the bug form with your versions filled in, and **Suggest a
+feature** the one for ideas. You can also [open an issue](https://github.com/matinee-app/matinee/issues/new/choose)
+yourself.
 
-Errors are written to `%LOCALAPPDATA%\Matinee\logs\matinee.log` (with one previous file beside it, about 2 MB in all).
-Attaching it helps, but **look it over first**: tokens are removed, but it can still show your server's address, item
-ids and Windows paths containing your user name.
+**Save report…**, next to them, saves a text file with the versions, the last crash and the error log. Attaching it
+helps, but **look it over first**: your server's address, sign-in tokens and Windows user folder are hidden, but it can
+still show titles and item ids. If Matinee doesn't start, the log is in `%LOCALAPPDATA%\Matinee\logs`.
 
 Security problems: see [SECURITY.md](SECURITY.md) rather than opening a public issue.
 

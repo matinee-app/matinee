@@ -317,10 +317,12 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         }
         catch (Exception e) when (ServerErrors.IsUnreachable(e))
         {
+            _context.LogError?.Invoke("page", e);
             _context.Notify($"Can't reach {_context.ServerName}.");
         }
         catch (Exception e) when (ServerErrors.IsUnexpectedReply(e))
         {
+            _context.LogError?.Invoke("page", e);
             _context.Notify("Couldn't open the season: the server sent an unexpected reply.");
         }
     });
@@ -355,14 +357,17 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         }
         catch (Exception e) when (ServerErrors.IsUnreachable(e))
         {
+            _context.LogError?.Invoke("page", e);
             _context.Notify($"Can't reach {_context.ServerName}.");
         }
-        catch (InvalidDataException)
+        catch (InvalidDataException e)
         {
+            _context.LogError?.Invoke("playback", e);
             _context.Notify("This item has no playable file.");
         }
-        catch (System.Text.Json.JsonException)
+        catch (System.Text.Json.JsonException e)
         {
+            _context.LogError?.Invoke("playback", e);
             _context.Notify("Couldn't start playback: the server sent an unexpected reply.");
         }
     });
@@ -391,6 +396,7 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            _context.LogError?.Invoke("page", e);
             _context.Notify("Couldn't read your side rail layout.");
             return;
         }
@@ -398,12 +404,14 @@ public sealed partial class ShellViewModel : ObservableObject, IBackNavigable, I
         store.Save(RailLayout.Merge([.. entries], saved));
     }
 
-    /// <summary>Opens Settings › Side rail, also when Settings is open on another category.</summary>
-    private void CustomizeRail()
+    private void CustomizeRail() => ShowSettings(SettingsCategory.SideRail);
+
+    /// <summary>Opens Settings on a category, also when it is open on another one.</summary>
+    internal void ShowSettings(SettingsCategory category)
     {
-        _settingsMemory.Category = SettingsCategory.SideRail;
+        _settingsMemory.Category = category;
         SelectCommand.Execute(SettingsItem);
-        if (Pages.Current is SettingsViewModel settings) settings.Category = SettingsCategory.SideRail;
+        if (Pages.Current is SettingsViewModel settings) settings.Category = category;
     }
 
     private static string IconFor(MediaLibrary library) => library.Kind switch

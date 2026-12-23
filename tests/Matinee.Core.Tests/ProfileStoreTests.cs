@@ -267,7 +267,7 @@ public sealed class ProfileStoreTests : IDisposable
         Assert.Equal(JellyfinId, account.Id);
         Assert.Null(store.Load().LastProfileId);
 
-        await store.SetServerIdAsync(JellyfinId, "srv1", CancellationToken.None);
+        await store.SetServerIdentityAsync(JellyfinId, "srv1", null, CancellationToken.None);
 
         using var doc = JsonDocument.Parse(File.ReadAllText(FilePath));
         Assert.Equal("2", doc.RootElement.GetProperty("version").GetString());
@@ -413,7 +413,7 @@ public sealed class ProfileStoreTests : IDisposable
         var account = Assert.Single(Assert.Single(store.Load().Profiles).Accounts);
         Assert.Equal(JellyfinId, account.Id);
 
-        await store.SetServerIdAsync(JellyfinId, "srv9", CancellationToken.None);
+        await store.SetServerIdentityAsync(JellyfinId, "srv9", null, CancellationToken.None);
 
         var accounts = Accounts();
         Assert.Equal(2, accounts.GetArrayLength());
@@ -439,11 +439,28 @@ public sealed class ProfileStoreTests : IDisposable
 
         Assert.Equal(JellyfinId, Assert.Single(Assert.Single(store.Load().Profiles).Accounts).Id);
 
-        await store.SetServerIdAsync(JellyfinId, "srv9", CancellationToken.None);
+        await store.SetServerIdentityAsync(JellyfinId, "srv9", null, CancellationToken.None);
 
         var accounts = Accounts();
         Assert.Equal(5, accounts[0].GetProperty("userId").GetInt32());
         Assert.Equal("srv9", accounts[1].GetProperty("serverId").GetString());
+    }
+
+    [Theory]
+    [InlineData("\"10.10.3\"", "10.10.3")]
+    [InlineData("12", null)]
+    [InlineData("null", null)]
+    public async Task AServerVersionThatCantBeReadCountsAsUnknown(string json, string? expected)
+    {
+        WriteFile(FileWith(JellyfinAccountJson().Replace($"\"id\": \"{JellyfinId}\"", $"\"serverVersion\": {json}, \"id\": \"{JellyfinId}\"")));
+        var store = new ProfileStore(_dir);
+        Assert.Equal(expected, store.Load().Current!.Value.Account.ServerVersion);
+
+        await store.SetServerIdentityAsync(JellyfinId, "srv9", null, CancellationToken.None);
+        Assert.Equal(("srv9", expected), (store.Load().Current!.Value.Account.ServerId, store.Load().Current!.Value.Account.ServerVersion));
+
+        await store.SetServerIdentityAsync(JellyfinId, null, "10.11.4", CancellationToken.None);
+        Assert.Equal(("srv9", "10.11.4"), (store.Load().Current!.Value.Account.ServerId, store.Load().Current!.Value.Account.ServerVersion));
     }
 
     [Fact]
@@ -515,7 +532,7 @@ public sealed class ProfileStoreTests : IDisposable
 
         await Task.WhenAll(
             Task.Run(() => store.CommitSignInAsync(planB, T0, CancellationToken.None)),
-            Task.Run(() => store.SetServerIdAsync(a.Id, "srvX", CancellationToken.None)));
+            Task.Run(() => store.SetServerIdentityAsync(a.Id, "srvX", null, CancellationToken.None)));
 
         var snapshot = new ProfileStore(_dir).Load();
         var accounts = Assert.Single(snapshot.Profiles).Accounts;
@@ -548,7 +565,7 @@ public sealed class ProfileStoreTests : IDisposable
         var plan = store.ResolveSignIn(Candidate(serverId: null));
         Assert.Equal(first.Id, plan.Account.Id);
 
-        await store.SetServerIdAsync(first.Id, "srv1", CancellationToken.None);
+        await store.SetServerIdentityAsync(first.Id, "srv1", null, CancellationToken.None);
         await store.CommitSignInAsync(plan, T0, CancellationToken.None);
 
         Assert.Equal("srv1", Assert.Single(Assert.Single(store.Load().Profiles).Accounts).ServerId);

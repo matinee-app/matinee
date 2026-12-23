@@ -723,6 +723,23 @@
                 </StackPanel>
               </DockPanel>
             </Border>
+
+            <!-- Help -->
+            <Border Classes="settingsCard">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="title" Text="Help" />
+                <TextBlock TextWrapping="Wrap" Text="Something not working, or missing?" />
+                <WrapPanel ItemSpacing="12" LineSpacing="8" Margin="0,4,0,4">
+                  <Button x:Name="ReportProblemButton" Content="Report a problem" Command="{Binding ReportProblemCommand}" />
+                  <Button x:Name="SuggestFeatureButton" Content="Suggest a feature" Command="{Binding SuggestFeatureCommand}" />
+                  <Button x:Name="SaveReportButton" Content="Save report…" Command="{Binding SaveReportCommand}" />
+                </WrapPanel>
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="A report is only saved on your PC. Look it over, then attach it to your issue." />
+                <TextBlock Classes="caption" TextWrapping="Wrap"
+                           Text="Report a problem opens GitHub with your Matinee, Windows and Jellyfin versions filled in." />
+              </StackPanel>
+            </Border>
           </StackPanel>
         </Grid>
       </ScrollViewer>

@@ -119,6 +119,22 @@ public sealed class AccountsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task SwitchingAsksTheOtherServerForItsVersion()
+    {
+        var secrets = new InMemorySecretStore();
+        var (alex, bob) = await SeedTwoAsync(secrets);
+        var http = new StubHttpHandler().EnqueueOk("""{"Id":"srv-b","Version":"10.10.3"}""").EnqueueOk("""{"Id":"srv-a","Version":"10.11.4"}""");
+        var services = Create(secrets, http);
+        await services.RefreshServerAsync();
+
+        await services.Accounts.SwitchToAsync(alex.Id);
+        await services.ServerRefreshed();
+
+        var saved = services.Profiles.Load().Profiles[0].Accounts;
+        Assert.Equal(("10.11.4", "10.10.3"), (saved.Single(a => a.Id == alex.Id).ServerVersion, saved.Single(a => a.Id == bob.Id).ServerVersion));
+    }
+
+    [AvaloniaFact]
     public async Task SwitchingFlushesTheOldAccountsQueuedGridChoice()
     {
         var secrets = new InMemorySecretStore();

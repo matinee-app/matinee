@@ -22,14 +22,14 @@ public class LoginViewModelTests
         "srv-1", "Pi", new Uri(address), "user-1", "alex", "fedcba9876543210fedcba9876543210", "00112233445566778899aabbccddeeff");
 
     private LoginViewModel Create(string? message = null, string? lastServer = null, HttpMessageHandler? handler = null,
-        Action? cancel = null, Action? switchProfile = null)
+        Action? cancel = null, Action? switchProfile = null, Action<string, Exception>? logError = null)
     {
         var client = new HttpClient(handler ?? _http);
         var vm = new LoginViewModel(new ServerProbe(client, Client), (uri, user) =>
         {
             _attemptUsers.Add(user);
             return new LoginAttempt(new JellyfinAuthenticator(client, Client), Client.DeviceId);
-        }, _time, new LoginRequest(message, lastServer is null ? null : AccountAt(lastServer), cancel, switchProfile));
+        }, _time, new LoginRequest(message, lastServer is null ? null : AccountAt(lastServer), cancel, switchProfile)) { LogError = logError };
         vm.SignedIn += (session, server, deviceId) => _signedIn.Add((session, server, deviceId));
         return vm;
     }
@@ -68,7 +68,8 @@ public class LoginViewModelTests
         "This server runs Jellyfin 10.9.11. Matinee needs 10.10 or newer.")]
     public async Task ProbeFailuresShowTheirMessage(string address, string? reply, string message)
     {
-        var vm = Create();
+        var logged = new List<Exception>();
+        var vm = Create(logError: (_, e) => logged.Add(e));
         if (reply is null) _http.EnqueueException(new HttpRequestException("refused"));
         else _http.EnqueueOk(reply);
         vm.ServerAddress = address;
@@ -77,6 +78,7 @@ public class LoginViewModelTests
 
         Assert.Equal(LoginStep.Server, vm.Step);
         Assert.Equal(message, vm.ErrorMessage);
+        if (reply is null && address.Length > 0) Assert.Equal("refused", Assert.Single(logged).InnerException?.Message);
     }
 
     [Theory]

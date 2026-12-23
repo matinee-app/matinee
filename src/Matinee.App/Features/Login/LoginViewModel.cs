@@ -42,6 +42,9 @@ public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
         ServerAddress = request.Prefill?.ServerUri.ToString() ?? "";
     }
 
+    /// <summary>Logs a failure whose message doesn't say why (area, error).</summary>
+    public Action<string, Exception>? LogError { get; init; }
+
     /// <summary>Raised once, on a successful sign-in, with the device id the token was issued to.</summary>
     public event Action<JellyfinSession, PublicServerInfo, string>? SignedIn;
 
@@ -96,6 +99,7 @@ public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
         }
         catch (ServerProbeException e)
         {
+            if (e.InnerException is not null) LogError?.Invoke("login", e); // a certificate, a name that isn't known, a refusal
             ErrorMessage = e.Reason switch
             {
                 ProbeFailure.InvalidAddress => "That doesn't look like a server address.",
@@ -133,10 +137,12 @@ public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
         }
         catch (Exception e) when (ServerErrors.IsUnreachable(e))
         {
+            LogError?.Invoke("login", e);
             ErrorMessage = $"Can't reach {_server.ServerName}.";
         }
         catch (Exception e) when (ServerErrors.IsUnexpectedReply(e))
         {
+            LogError?.Invoke("login", e);
             ErrorMessage = "Sign-in failed: the server sent an unexpected reply.";
         }
     });
@@ -159,10 +165,12 @@ public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
         }
         catch (Exception e) when (ServerErrors.IsUnreachable(e))
         {
+            LogError?.Invoke("login", e);
             ErrorMessage = $"Can't reach {_server.ServerName}.";
         }
         catch (Exception e) when (ServerErrors.IsUnexpectedReply(e))
         {
+            LogError?.Invoke("login", e);
             ErrorMessage = "Quick Connect failed: the server sent an unexpected reply.";
         }
     });
@@ -300,8 +308,9 @@ public sealed partial class LoginViewModel : ObservableObject, IBackNavigable
             {
                 // A network blip or an HTTP timeout (not our own cancellation, handled above): keep polling.
             }
-            catch (Exception)
+            catch (Exception e)
             {
+                _owner.LogError?.Invoke("login", e);
                 _owner.StopQuickConnect();
                 _owner.Step = LoginStep.Credentials;
                 _owner.ErrorMessage = "Quick Connect stopped. Start it again.";

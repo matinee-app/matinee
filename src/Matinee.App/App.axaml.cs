@@ -21,6 +21,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var services = AppServices.Create(AppEnvironment.ForCurrentUser());
+            if (FatalErrors.Current is { } fatal) fatal.Log = services.Log;
             // Process-wide, so set here for the real app only: tests build many AppServices side by side.
             Images.RemoteImage.Loader = services.ImageLoader;
             // Before the window exists, so its first frame has the profile's colours.
@@ -40,6 +41,7 @@ public partial class App : Application
             var window = new MainWindow { UiState = services.UiState, DataContext = services.Root };
             desktop.MainWindow = window;
             services.FilePicker = new Features.Profiles.StoragePictureFilePicker(window);
+            services.ReportPicker = new StorageReportFilePicker(window);
             if (OperatingSystem.IsWindows())
             {
                 var mediaControls = new Platform.Windows.WindowsMediaControls(window, services.Log.Write);
@@ -69,7 +71,12 @@ public partial class App : Application
                 WatchTheKeyboardLayout(services);
                 // Held until the process ends: the uninstaller waits while it exists (see Matinee.iss). Only by an
                 // installed copy: a portable one is no business of the uninstaller's.
-                if (IsInstalled(services))
+                var isInstalled = IsInstalled(services);
+                services.IsInstalled = isInstalled;
+                // In the background: nothing waits for the log before the first frame.
+                Task.Run(() => services.Log.Write("app",
+                    $"Matinee {AppInfo.Version} started ({(isInstalled ? "installed" : "portable")}), {AppInfo.Windows()}, {AppInfo.Runtime}.")).Forget();
+                if (isInstalled)
                     _running = new Mutex(false, Matinee.Update.InstallerIdentity.RunningMutex);
             }
             StartupTrace.HomeInteractive += () => StartupTrace.WriteIfEnabled(services.Environment.DataDirectory);
@@ -81,7 +88,8 @@ public partial class App : Application
                 {
                     StartupTrace.Mark("first-frame");
                     // After the first frame, never before: it sends a request.
-                    Dispatcher.UIThread.Post(() => services.FillServerIdAsync().Forget(), DispatcherPriority.Background);
+                    Dispatcher.UIThread.Post(() => services.RefreshServerAsync().Forget(), DispatcherPriority.Background);
+                    Dispatcher.UIThread.Post(() => services.CheckForCrashAsync().Forget(), DispatcherPriority.Background);
                     Dispatcher.UIThread.Post(() => services.FillProfileColorsAsync().Forget(), DispatcherPriority.Background);
                     if (services.Settings.Load().UseGamepad) services.UseGamepad(true);
                 });

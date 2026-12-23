@@ -129,6 +129,9 @@ public sealed partial class PlayerViewModel : ObservableObject
     /// <summary>Keeps the PC awake while a video plays (not while loading, paused or closed).</summary>
     public Platform.IKeepAwake? KeepAwake { get; init; }
 
+    /// <summary>Logs why the player couldn't start (area, error).</summary>
+    public Action<string, Exception>? LogError { get; init; }
+
     partial void OnIsLoadingChanged(bool value)
     {
         UpdateKeepAwake();
@@ -156,6 +159,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException
                                       or Mpv.MpvException)
         {
+            LogError?.Invoke("playback", e);
             await (PendingClose = CloseCoreAsync(MissingPlayerMessage));
             return;
         }

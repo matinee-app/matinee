@@ -36,13 +36,14 @@ public sealed class LibraryViewTests : IDisposable
     public async Task FailedPageRefillsVisibleSlotsAfterRetryDelay()
     {
         var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var logged = new List<string>();
         var failSecondPage = true;
         _f.Server.LibraryPage = (_, _, start, count) =>
         {
             if (start == 100 && failSecondPage) throw new HttpRequestException("blip");
             return new PagedResult<MediaItem>(Enumerable.Range(start, Math.Min(count, 1000 - start)).Select(Item).ToList(), 1000);
         };
-        var vm = new LibraryViewModel(new MediaLibrary("lib", "Movies", LibraryKind.Movies), _f.Context with { Time = time }, new ShellViewModel(_f.Context));
+        var vm = new LibraryViewModel(new MediaLibrary("lib", "Movies", LibraryKind.Movies), _f.Context with { Time = time, LogError = (_, e) => logged.Add(e.Message) }, new ShellViewModel(_f.Context));
         await vm.OnNavigatedToAsync(CancellationToken.None);
         var failed = new TaskCompletionSource();
         vm.Items.PageFailed += (_, _) => failed.TrySetResult();
@@ -51,6 +52,11 @@ public sealed class LibraryViewTests : IDisposable
         var slot = row.Slots.First(s => s.Index >= 100); // realizing the row asks for page 1, which fails
         await failed.Task;
         Assert.Null(slot.Card);
+
+        failed = new TaskCompletionSource(); // it asks again by itself, and one outage is logged once
+        time.Advance(TimeSpan.FromSeconds(2));
+        await failed.Task.WaitAsync(Wait.DefaultTimeout);
+        Assert.Equal(["blip"], logged);
 
         failSecondPage = false;
         var loaded = new TaskCompletionSource();

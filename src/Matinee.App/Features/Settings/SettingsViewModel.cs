@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Matinee.App.Features.Shell;
@@ -69,11 +68,11 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>Settings › Home, for the signed-in account; its rows load the first time the category shows.</summary>
     public HomeLayoutSettings HomeLayout => field ??= new HomeLayoutSettings(context.HomeLayout, _libraries,
-        context.ServerName, context.Accounts?.Current?.UserName);
+        context.ServerName, context.Accounts?.Current?.UserName, context.LogError);
 
     /// <summary>Settings › Side rail: which libraries it shows, in order; loaded the first time the category shows.</summary>
     public RailLayoutSettings RailLayout => _railLayout ??= new RailLayoutSettings(context.RailLayout, _libraries,
-        context.ServerName, context.Accounts?.Current?.UserName);
+        context.ServerName, context.Accounts?.Current?.UserName, context.LogError);
 
     private RailLayoutSettings? _railLayout;
 
@@ -204,8 +203,13 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>The profile's signed-out accounts, after the signed-in ones: each can be signed back in to or removed.</summary>
     [ObservableProperty] public partial IReadOnlyList<SignedOutAccountRowViewModel> NotSignedInAccounts { get; private set; } = [];
 
-    public string VersionLabel { get; } = "Matinee " + (typeof(SettingsViewModel).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "");
+    public string VersionLabel { get; } = "Matinee " + Diagnostics.AppInfo.Version;
+
+    [RelayCommand] private void ReportProblem() => context.Help?.ReportProblem();
+
+    [RelayCommand] private void SuggestFeature() => context.Help?.SuggestFeature();
+
+    [RelayCommand] private Task SaveReportAsync() => context.Help?.SaveReportAsync() ?? Task.CompletedTask;
 
     /// <summary>False when this build doesn't check for updates (non-Windows, tests); the About page then has no button.</summary>
     public bool CanCheckForUpdates => context.Updates is not null;
@@ -414,6 +418,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            context.LogError?.Invoke("settings", e);
             context.Notify("Couldn't save the setting.");
         }
     }

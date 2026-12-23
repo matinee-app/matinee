@@ -19,9 +19,12 @@ public sealed partial class RailLayoutSettings : ObservableObject
     private readonly string _serverName;
     private IReadOnlyList<MediaLibrary> _available = [];
 
+    private readonly Action<string, Exception>? _logError;
+
     public RailLayoutSettings(RailLayoutStore? store, Func<CancellationToken, Task<IReadOnlyList<MediaLibrary>>> libraries,
-        string serverName, string? userName)
+        string serverName, string? userName, Action<string, Exception>? logError = null)
     {
+        _logError = logError;
         _store = store;
         _libraries = libraries;
         _serverName = serverName;
@@ -54,6 +57,7 @@ public sealed partial class RailLayoutSettings : ObservableObject
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
+            _logError?.Invoke("page", e);
             Fail(ServerErrors.IsUnreachable(e) ? $"Can't reach {_serverName}." : "Couldn't load your libraries.");
             return;
         }
@@ -63,6 +67,7 @@ public sealed partial class RailLayoutSettings : ObservableObject
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            _logError?.Invoke("page", e);
             Fail("Couldn't read your side rail layout.");
         }
     }

@@ -16,7 +16,8 @@ public sealed partial class HomeLayoutSettings(
     HomeLayoutStore? store,
     Func<CancellationToken, Task<IReadOnlyList<MediaLibrary>>> libraries,
     string serverName,
-    string? userName) : ObservableObject, IReorderSource
+    string? userName,
+    Action<string, Exception>? logError = null) : ObservableObject, IReorderSource
 {
     private IReadOnlyList<HomeRowSpec> _available = [];
 
@@ -38,6 +39,7 @@ public sealed partial class HomeLayoutSettings(
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
+            logError?.Invoke("page", e);
             _available = [];
             Rows.Clear();
             ErrorMessage = ServerErrors.IsUnreachable(e) ? $"Can't reach {serverName}." : "Couldn't load your libraries.";
@@ -50,6 +52,7 @@ public sealed partial class HomeLayoutSettings(
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            logError?.Invoke("page", e);
             _available = [];
             Rows.Clear();
             ErrorMessage = "Couldn't read your Home layout.";

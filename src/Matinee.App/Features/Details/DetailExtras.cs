@@ -26,7 +26,8 @@ internal static class DetailExtras
 
     /// <summary>Titles like <paramref name="itemId"/>, or null when the fetch failed. The row is extra, so any failure
     /// but cancelling or an expired login (which still reaches the session guard) just hides it.</summary>
-    public static async Task<IReadOnlyList<MediaItem>?> FetchSimilarAsync(IMediaServer server, string itemId, CancellationToken ct)
+    public static async Task<IReadOnlyList<MediaItem>?> FetchSimilarAsync(IMediaServer server, string itemId, CancellationToken ct,
+        Action<string, Exception>? logError = null)
     {
         try
         {
@@ -38,6 +39,7 @@ internal static class DetailExtras
         }
         catch (Exception e) when (e is not Jellyfin.AuthExpiredException)
         {
+            logError?.Invoke("page", e);
             return null;
         }
     }
@@ -81,14 +83,17 @@ internal static class DetailExtras
         }
         catch (Exception e) when (ServerErrors.IsUnreachable(e))
         {
+            context.LogError?.Invoke("playback", e);
             context.Notify($"Can't reach {context.ServerName}.");
         }
-        catch (InvalidDataException)
+        catch (InvalidDataException e)
         {
+            context.LogError?.Invoke("playback", e);
             context.Notify("The trailer has no playable file.");
         }
-        catch (System.Text.Json.JsonException)
+        catch (System.Text.Json.JsonException e)
         {
+            context.LogError?.Invoke("playback", e);
             context.Notify("Couldn't play the trailer: the server sent an unexpected reply.");
         }
     }

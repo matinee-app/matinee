@@ -47,7 +47,7 @@ public sealed record ProfileSnapshot(IReadOnlyList<Profile> Profiles, string? La
 
 /// <summary>What a successful sign-in learned. <see cref="DeviceId"/> is the one the token was issued to.</summary>
 public sealed record SignInCandidate(string ServerType, string? ServerId, string ServerName, Uri ServerUri,
-    string UserId, string UserName, string DeviceId);
+    string UserId, string UserName, string DeviceId, string? ServerVersion = null);
 
 /// <summary>Where a sign-in goes. <see cref="NewProfileName"/> and <see cref="NewProfileColor"/> are set when the profile
 /// doesn't exist yet.</summary>
@@ -134,7 +134,7 @@ public sealed class ProfileStore(string dataDirectory)
         var snapshot = ToSnapshot(AtomicJsonFile.ReadStrict(FilePath, ProfilesJsonContext.Default.ProfilesFile));
         var profile = profileId is null ? snapshot.CurrentProfile : snapshot.Profiles.FirstOrDefault(p => p.Id == profileId);
         var signedIn = new ServerAccount("", candidate.ServerType, candidate.ServerId, candidate.ServerName,
-            candidate.ServerUri, candidate.UserId, candidate.UserName, "", candidate.DeviceId);
+            candidate.ServerUri, candidate.UserId, candidate.UserName, "", candidate.DeviceId, candidate.ServerVersion);
         var existing = profile?.Accounts.FirstOrDefault(a => a.IsSameAccount(signedIn));
         var account = existing is null
             ? signedIn with { Id = StorageIds.New(), SignInId = StorageIds.New() }
@@ -145,6 +145,7 @@ public sealed class ProfileStore(string dataDirectory)
                 ServerUri = candidate.ServerUri,
                 UserName = candidate.UserName,
                 DeviceId = candidate.DeviceId,
+                ServerVersion = candidate.ServerVersion ?? existing.ServerVersion,
             };
         return profile is null
             ? new SignInPlan(profileId ?? StorageIds.New(),
@@ -288,12 +289,10 @@ public sealed class ProfileStore(string dataDirectory)
             return false;
         }, ct);
 
-    /// <summary>Fills in the server id of a usable account; nothing is written when there's no such account or the id
-    /// is already that.</summary>
-    public Task SetServerIdAsync(string accountId, string serverId, CancellationToken ct)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(serverId);
-        return UpdateAsync(file =>
+    /// <summary>Saves what the server of a usable account said about itself; null leaves what is there. Nothing is
+    /// written when there's no such account or nothing is new.</summary>
+    public Task SetServerIdentityAsync(string accountId, string? serverId, string? serverVersion, CancellationToken ct) =>
+        UpdateAsync(file =>
         {
             var profiles = file.Profiles ?? [];
             for (var p = 0; p < profiles.Count; p++)
@@ -302,15 +301,16 @@ public sealed class ProfileStore(string dataDirectory)
                 var a = accounts.FindIndex(e => UsableAccount(e)?.Id == accountId);
                 if (a < 0) continue;
                 var account = Parse(accounts[a], ProfilesJsonContext.Default.AccountFile)!;
-                if (account.ServerId == serverId) return false;
-                account.ServerId = serverId;
+                var known = account.ToAccount()!;
+                if ((serverId ?? known.ServerId) == known.ServerId && (serverVersion ?? known.ServerVersion) == known.ServerVersion) return false;
+                account.ServerId = serverId ?? account.ServerId;
+                account.SetServerVersion(serverVersion);
                 accounts[a] = Serialize(account, ProfilesJsonContext.Default.AccountFile);
                 profiles[p] = Serialize(profile, ProfilesJsonContext.Default.ProfileFile);
                 return true;
             }
             return false;
         }, ct);
-    }
 
     /// <summary>Writes a migrated account like <see cref="CommitSignInAsync"/>, synchronously (migration runs at
     /// startup, before anything else uses the store), but stamps no <c>lastUsed</c>.</summary>

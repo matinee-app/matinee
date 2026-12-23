@@ -286,8 +286,9 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         {
             options = await fetch(Lifetime);
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            Context.LogError?.Invoke("page", e);
             return; // a convenience: the grid itself shows any outage, and an expired login reaches the guard there
         }
         if (Lifetime.IsCancellationRequested) return;
@@ -450,9 +451,10 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         {
             await Context.Guard.RunAsync(() => Task.FromException(e));
         }
-        catch (Exception)
+        catch (Exception e)
         {
             // Nothing to show: the grid is still there to pick from by hand.
+            Context.LogError?.Invoke("page", e);
         }
     }
 
@@ -495,9 +497,10 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
                 ScrollToIndex?.Invoke(Math.Clamp(index, 0, Math.Max(0, source.Count - 1)));
             });
         }
-        catch (Exception)
+        catch (Exception e)
         {
             // Nothing to show: the grid is still there to scroll by hand.
+            Context.LogError?.Invoke("page", e);
         }
     }
 
@@ -533,13 +536,14 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
 
     /// <summary>A 401 goes to login (once, via the guard). Anything else: after the retry delay, ask again for the
     /// page's slots that are on screen, so a blip heals itself instead of leaving grey placeholders.</summary>
-    private void OnPageFailed(PagedItemSource source, int page, Exception error)
+    private void OnPageFailed(PagedItemSource source, int page, Exception error, bool isFirst)
     {
         if (error is Jellyfin.AuthExpiredException)
         {
             Context.Guard.RunAsync(() => Task.FromException(error)).Forget();
             return;
         }
+        if (isFirst) Context.LogError?.Invoke("page", error);
         ITimer? timer = null;
         timer = Context.Time.CreateTimer(_ =>
         {
@@ -615,11 +619,18 @@ public sealed partial class LibraryViewModel : ServerPageViewModel
         var query = Query;
         PagedItemSource? source = null;
         source = new PagedItemSource((start, count, c) => _fetch(query, start, count, c), time: Context.Time);
+        var failing = false; // pages ask again every few seconds: only the first failure of an outage is logged
         source.RangeLoaded += (start, count) => OnUi(() =>
         {
+            failing = false;
             if (source == Items) Fill(start, count);
         });
-        source.PageFailed += (page, error) => OnPageFailed(source, page, error);
+        source.PageFailed += (page, error) =>
+        {
+            var isFirst = !failing;
+            failing = true;
+            OnPageFailed(source, page, error, isFirst);
+        };
         return source;
     }
 
