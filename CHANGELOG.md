@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/matinee-app/matinee/compare/v0.28.1...v0.29.0) (2026-12-23)
+
+
+### Features
+
+* report a problem from Settings, and hear about a crash at the next start ([#178](https://github.com/matinee-app/matinee/issues/178)) ([2430609](https://github.com/matinee-app/matinee/commit/243060939ab16a4abcc09e5708f105ff6f2b56c7))
+
 ## [0.28.1](https://github.com/matinee-app/matinee/compare/v0.28.0...v0.28.1) (2026-12-23)
 
 
