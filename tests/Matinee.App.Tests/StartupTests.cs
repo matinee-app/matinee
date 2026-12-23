@@ -386,6 +386,34 @@ public sealed class StartupTests : IDisposable
         Assert.True(File.Exists(Path.Combine(services.Profiles.AccountDirectory(account.Id), "grid-state.json")));
     }
 
+    /// <summary>A setting changed just before setup (or the user) closes Matinee is still saved.</summary>
+    [Fact]
+    public async Task ExitWaitsForASettingsSaveUnderWay()
+    {
+        var services = Create(new InMemorySecretStore(), new StubHttpHandler());
+        services.FlushTimeout = Timeout.InfiniteTimeSpan; // however slow the write is
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Thread? exiting = null;
+        var exited = false;
+
+        // Held until the exit waits for it, or, were there no such wait, until the exit is over.
+        var save = Task.Run(() => services.Settings.UpdateAsync(settings =>
+        {
+            started.SetResult();
+            SpinWait.SpinUntil(() => Volatile.Read(ref exited)
+                || Volatile.Read(ref exiting)?.ThreadState.HasFlag(ThreadState.WaitSleepJoin) == true);
+            return settings with { Volume = 37 };
+        }, CancellationToken.None));
+        await started.Task;
+        Volatile.Write(ref exiting, Thread.CurrentThread);
+        services.OnExit(sessionEnding: false, closingForSetup: true);
+        var saved = services.Settings.Load().Volume;
+        Volatile.Write(ref exited, true);
+        await save;
+
+        Assert.Equal(37, saved);
+    }
+
     [Fact]
     public async Task SignOutStillSignsOutWhenTokenDeleteFails()
     {

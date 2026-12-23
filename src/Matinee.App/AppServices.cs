@@ -149,25 +149,9 @@ public sealed class AppServices
     /// <summary>Null where updating isn't supported (not Windows) and in tests that don't pass one.</summary>
     public UpdateService? Updates { get; }
 
-    /// <summary>Set by the app lifetime: closes the main window and ends the process.</summary>
-    public Action? Exit { get; set; }
-
     /// <summary>Starts the update schedule (first check 10 s later) unless automatic checks are off. Called once the
     /// window is up, never before the first frame.</summary>
     public void StartUpdates() => Updates?.Start(Updates.AutomaticChecks(Settings.Load().AutomaticUpdateChecks));
-
-    /// <summary>
-    /// Setup asked Matinee to close so it can update it: settings are written, then the app closes, unless the request
-    /// was called off meanwhile (<paramref name="stillWanted"/> false: Restart Manager cancelled it).
-    /// </summary>
-    public async Task CloseForSetupAsync(Func<bool>? stillWanted = null)
-    {
-        await Settings.FlushAsync(CancellationToken.None);
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (stillWanted?.Invoke() != false) Exit?.Invoke();
-        });
-    }
 
     /// <summary>
     /// The app is exiting. On a plain close the update downloaded this run is installed, unseen
@@ -176,7 +160,8 @@ public sealed class AppServices
     /// </summary>
     public void OnExit(bool sessionEnding, bool closingForSetup)
     {
-        _signedIn?.Grids.Flush(FlushTimeout); // a queued grid choice gets a moment to land before the process ends
+        Settings.FlushAsync(CancellationToken.None).Wait(FlushTimeout); // a save under way gets a moment to land before the process ends
+        _signedIn?.Grids.Flush(FlushTimeout);
         _signedIn?.RecentSearches.Flush(FlushTimeout);
         _signedIn?.HomeLayout.Flush(FlushTimeout);
         _signedIn?.RailLayout.Flush(FlushTimeout);

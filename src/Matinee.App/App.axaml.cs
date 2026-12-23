@@ -62,7 +62,6 @@ public partial class App : Application
                 else gamepads.Stop();
             };
             window.Closed += (_, _) => gamepads.Dispose();
-            services.Exit = () => desktop.Shutdown();
             if (OperatingSystem.IsWindows())
             {
                 Platform.Windows.FullscreenFit.Watch(window, () => services.Root.IsFullscreen);
@@ -124,11 +123,12 @@ public partial class App : Application
 
     /// <summary>
     /// Setup's close request (Restart Manager, on every top-level window: the main window and the player overlay, which
-    /// is a top-level window of its own) flushes settings and closes the app; on exit, the update downloaded this run is
-    /// installed unless setup asked for the close or Windows is ending the session. Avalonia also answers a session end
-    /// itself (its own window raises <c>ShutdownRequested</c>, then it shuts down), possibly before any of ours has seen
-    /// the message: an OS-started request, or a main-window close for the operating system, counts as the session
-    /// ending too (see <see cref="Platform.Windows.SessionWatcher.OnShutdownRequested"/> and
+    /// is a top-level window of its own) is only noted here: on exit, the update downloaded this run is installed unless
+    /// setup asked for the close or Windows is ending the session. Closing the app is Avalonia's part, for setup and a
+    /// session end alike: its own window gets the message too, raises <c>ShutdownRequested</c> and shuts down. Never
+    /// shut down from here as well: Avalonia throws when asked while a shutdown runs, and Matinee then crashes and may
+    /// still be there when setup gives up. Its window may get the message before any of ours: an OS-started request, or a
+    /// main-window close for the operating system, counts as the session ending too (see <see cref="Platform.Windows.SessionWatcher.OnShutdownRequested"/> and
     /// <see cref="Platform.Windows.SessionWatcher.OnWindowClosing"/>).
     /// </summary>
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
@@ -141,7 +141,6 @@ public partial class App : Application
         {
             if (sender is Avalonia.Controls.Window window && OperatingSystem.IsWindows()) watcher.Attach(window);
         });
-        watcher.SetupWantsClose += () => services.CloseForSetupAsync(() => watcher.ClosingForSetup).Forget();
         WatchMainWindow(watcher, window);
         desktop.ShutdownRequested += (_, _) =>
         {

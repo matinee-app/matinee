@@ -18,11 +18,9 @@ public sealed class SessionSignalTests
         Assert.Equal(expected, SessionSignals.Classify(msg, wParam, lParam));
 
     [Fact]
-    public void SetupCloseRequestIsHandledOnce()
+    public void ASetupCloseIsNotASessionEnd()
     {
         var watcher = new SessionWatcher();
-        var raised = 0;
-        watcher.SetupWantsClose += () => raised++;
 
         // Restart Manager asks every top-level window: the main window and the player overlay, query then end.
         for (var window = 0; window < 2; window++)
@@ -31,7 +29,6 @@ public sealed class SessionSignalTests
             watcher.OnMessage(EndSession, 1, CloseApp);
         }
 
-        Assert.Equal(1, raised);
         Assert.True(watcher.ClosingForSetup);
         Assert.False(watcher.SessionEnding);
     }
@@ -40,8 +37,6 @@ public sealed class SessionSignalTests
     public void ASessionEndIsNotASetupClose()
     {
         var watcher = new SessionWatcher();
-        var raised = 0;
-        watcher.SetupWantsClose += () => raised++;
 
         watcher.OnMessage(Close, 0, 0);
         Assert.False(watcher.SessionEnding);
@@ -49,7 +44,6 @@ public sealed class SessionSignalTests
         watcher.OnMessage(QueryEndSession, 0, Logoff);
         watcher.OnMessage(EndSession, 1, Logoff);
 
-        Assert.Equal(0, raised);
         Assert.True(watcher.SessionEnding);
         Assert.False(watcher.ClosingForSetup);
     }
@@ -81,14 +75,12 @@ public sealed class SessionSignalTests
 
     /// <summary>
     /// Restart Manager calls its request off (another app refused): Matinee stays, a later plain close installs, and
-    /// a new request is raised again.
+    /// a new request counts again.
     /// </summary>
     [Fact]
     public void ACancelledSetupCloseRequestIsForgotten()
     {
         var watcher = new SessionWatcher();
-        var raised = 0;
-        watcher.SetupWantsClose += () => raised++;
 
         watcher.OnMessage(QueryEndSession, 0, CloseApp);
         Assert.True(watcher.ClosingForSetup);
@@ -96,11 +88,9 @@ public sealed class SessionSignalTests
 
         Assert.False(watcher.ClosingForSetup);
         Assert.False(watcher.SessionEnding);
-        Assert.Equal(1, raised);
 
         watcher.OnMessage(QueryEndSession, 0, CloseApp);
         Assert.True(watcher.ClosingForSetup);
-        Assert.Equal(2, raised);
     }
 
     /// <summary>
