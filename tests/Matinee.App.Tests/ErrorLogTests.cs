@@ -35,6 +35,35 @@ public sealed class ErrorLogTests : IDisposable
         Assert.Contains("HttpRequestException", text);
     }
 
+    [Theory]
+    [InlineData("GET http://media.example.org:8096/Items failed", "GET http://<server>/Items failed")]
+    [InlineData("GET https://user:secret@10.0.0.5/web", "GET https://<server>/web")]
+    [InlineData("GET http://[fe80::1]:8096/Items", "GET http://<server>/Items")]
+    [InlineData("GET https://api.github.com/repos/a/b", "GET https://api.github.com/repos/a/b")]
+    [InlineData("No such host is known. (jelly.home:8096)", "No such host is known. (<server>)")]
+    [InlineData("refused (JELLY.home)", "refused (<server>)")]
+    [InlineData("refused ([fd00::7]:8096)", "refused (<server>)")]
+    [InlineData("No such host is known. (never-saved.example:443)", "No such host is known. (<server>)")]
+    [InlineData("500 for /my-films/Items", "500 for /<path>/Items")]
+    [InlineData("GET https://proxy.example/my-films/Items", "GET https://<server>/<path>/Items")]
+    [InlineData("at /srv/my-films/x", "at /srv/my-films/x")]
+    [InlineData("old.jelly.home.example", "old.jelly.home.example")]
+    [InlineData(@"at c:\users\Someone\AppData\x.log", @"at %USERPROFILE%\AppData\x.log")]
+    [InlineData("at file:///C:/Users/Someone/x.log", "at file:///%USERPROFILE%/x.log")]
+    [InlineData(@"at C:\Users\SomeoneElse\x.log", @"at C:\Users\SomeoneElse\x.log")]
+    public void ServersAndTheUserFolderAreMasked(string line, string expected)
+    {
+        var mask = new LogMask(@"C:\Users\Someone");
+        mask.AddServer(new Uri("http://jelly.home:8096/"));
+        mask.AddServer(new Uri("http://[fd00::7]:8096/"));
+        mask.AddServer(new Uri("https://proxy.example/my-films/"));
+        var log = new ErrorLog(_dir.Path, _time, mask: mask);
+
+        log.Write("t", line);
+
+        Assert.Equal("2026-11-19T12:00:00.000Z [t] " + expected + Environment.NewLine, File.ReadAllText(log.FilePath));
+    }
+
     [Fact]
     public void ExceptionIncludesTypeMessageInnerAndStack()
     {

@@ -24,10 +24,12 @@ public static class UserDataCommands
         }
         catch (Exception e) when (ServerErrors.IsUnreachable(e))
         {
+            context.LogError?.Invoke("page", e);
             context.Notify($"Can't reach {context.ServerName}.");
         }
         catch (Exception e) when (e is not Jellyfin.AuthExpiredException)
         {
+            context.LogError?.Invoke("page", e);
             context.Notify(played ? "Couldn't mark those episodes watched." : "Couldn't mark those episodes unwatched.");
         }
     });
@@ -40,10 +42,12 @@ public static class UserDataCommands
         }
         catch (Exception e) when (ServerErrors.IsUnreachable(e))
         {
+            context.LogError?.Invoke("page", e);
             context.Notify($"Can't reach {context.ServerName}.");
         }
         catch (Exception e) when (e is not Jellyfin.AuthExpiredException)
         {
+            context.LogError?.Invoke("page", e);
             context.Notify($"Couldn't update {item.Name}.");
         }
     });

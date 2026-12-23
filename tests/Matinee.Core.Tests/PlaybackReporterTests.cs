@@ -84,6 +84,25 @@ public class PlaybackReporterTests
     }
 
     [Fact]
+    public void AnOutageIsHandedOnOnceUntilAReportGetsThrough()
+    {
+        var errors = new List<Exception>();
+        var reporter = new PlaybackReporter(_server, _time, errors.Add);
+        reporter.Start(Snapshot);
+
+        _server.Throws[Progress] = new HttpRequestException("down");
+        reporter.ReportNow();
+        reporter.ReportNow();
+        Assert.Single(errors);
+
+        _server.Throws.Clear();
+        reporter.ReportNow();
+        _server.Throws[Progress] = new HttpRequestException("down again");
+        reporter.ReportNow();
+        Assert.Equal(["down", "down again"], errors.Select(e => e.Message));
+    }
+
+    [Fact]
     public async Task StopSendsStoppedOnceWithFinalPosition()
     {
         var reporter = Started();

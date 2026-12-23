@@ -13,6 +13,7 @@ namespace Matinee.App.Features.Shell;
 /// <summary>What the signed-in pages share. Built by <see cref="AppServices"/>; tests build it over a fake server.
 /// <see cref="Prompt"/> asks for one line of text over the window (title, placeholder, confirm label, text to start from):
 /// the trimmed text, or null when cancelled. <see cref="Confirm"/> asks a yes/no question (title, message, confirm label).
+/// <see cref="LogError"/> logs a failure the page shows or works around (area, error).
 /// <see cref="NotifyAction"/> is <see cref="Notify"/> with a button (message, button, what it does).</summary>
 public sealed record ShellContext(
     IMediaServer Server,
@@ -41,7 +42,9 @@ public sealed record ShellContext(
     RailLayoutStore? RailLayout = null,
     Theming.ThemeService? Theme = null,
     Action<bool>? UseGamepad = null,
-    Gamepads.PadNamesInUse? PadNames = null);
+    Gamepads.PadNamesInUse? PadNames = null,
+    Action<string, Exception>? LogError = null,
+    Diagnostics.HelpDesk? Help = null);
 
 /// <summary>A page that talks to the server: 401s go through the session guard, and network failures read
 /// "Can't reach {server}." above Retry.</summary>
@@ -86,6 +89,8 @@ public abstract class ServerPageViewModel : PageViewModel
     public sealed override Task OnNavigatedToAsync(CancellationToken ct) => Context.Guard.RunAsync(() => LoadAsync(ct));
 
     protected abstract Task LoadAsync(CancellationToken ct);
+
+    protected override void OnLoadFailed(Exception error) => Context.LogError?.Invoke("page", error);
 
     protected override string DescribeError(Exception error) => ServerErrors.IsUnreachable(error)
         ? $"Can't reach {Context.ServerName}."

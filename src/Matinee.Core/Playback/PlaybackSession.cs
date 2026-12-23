@@ -28,6 +28,7 @@ public sealed partial class PlaybackSession
     private readonly TrackMemoryStore _memory;
     private readonly Func<AppSettings> _settings;
     private readonly TimeProvider _time;
+    private readonly Action<string, Exception>? _logError;
 
     private PlaybackReporter? _reporter;
     private IReadOnlyList<SkipSegment>? _serverSegments;
@@ -51,7 +52,8 @@ public sealed partial class PlaybackSession
     private bool _userSeekLanded;
 
     public PlaybackSession(IPlayer player, IMediaServer server, PlaybackPlanner planner, TrackMemoryStore memory,
-        Func<AppSettings> settings, TimeProvider time, Action<Action>? post = null)
+        Func<AppSettings> settings, TimeProvider time, Action<Action>? post = null,
+        Action<string, Exception>? logError = null)
     {
         _player = player;
         _server = server;
@@ -59,6 +61,7 @@ public sealed partial class PlaybackSession
         _memory = memory;
         _settings = settings;
         _time = time;
+        _logError = logError;
         // Countdown ticks come from a timer thread: run them where the session lives (the UI thread in the app).
         _post = post ?? UiContext.Capture().AsPost();
         _player.StateChanged += OnStateChanged;
@@ -131,7 +134,7 @@ public sealed partial class PlaybackSession
         await _player.LoadAsync(PlayerMedia.From(request), ct);
         _lastPaused = _player.State.IsPaused;
 
-        _reporter = new PlaybackReporter(_server, _time);
+        _reporter = CreateReporter();
         _reporter.Start(Snapshot);
         // A slow segments fetch doesn't hold up Playing: they resolve when it completes, back on the session's thread.
         _ = ResolveWhenFetchedAsync(segments, generation);
@@ -165,6 +168,7 @@ public sealed partial class PlaybackSession
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
+            _logError?.Invoke("playback", e);
             return []; // Chapters still work.
         }
     }
@@ -179,8 +183,9 @@ public sealed partial class PlaybackSession
         {
             episodes = await _server.GetEpisodesAsync(seriesId, CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            _logError?.Invoke("playback", e);
             return Episodes; // keep the previous list
         }
         Post(() =>
@@ -191,6 +196,8 @@ public sealed partial class PlaybackSession
         });
         return episodes;
     }
+
+    private PlaybackReporter CreateReporter() => new(_server, _time, e => _logError?.Invoke("playback", e));
 
     private PlaybackReport Snapshot()
     {
@@ -227,7 +234,7 @@ public sealed partial class PlaybackSession
         StopCountdown();
         Next = null;
         _ended = false;
-        _reporter = new PlaybackReporter(_server, _time);
+        _reporter = CreateReporter();
         _reporter.Start(Snapshot);
         Changed?.Invoke();
     }
@@ -424,6 +431,7 @@ public sealed partial class PlaybackSession
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
+                _logError?.Invoke("playback", e);
                 if (!_stopped) Failed?.Invoke("Couldn't start the next episode.");
                 return;
             }

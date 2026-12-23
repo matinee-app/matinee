@@ -13,8 +13,9 @@ public static class ServerTypes
 /// <summary>One user on one server, kept inline in its profile in <c>profiles.json</c>. The token lives in an
 /// <see cref="ISecretStore"/> under <see cref="SignInId"/>; the account's own files under
 /// <see cref="ProfileStore.AccountDirectory"/>.</summary>
+/// <param name="ServerVersion">As the server last said, for a problem report; null when not known yet.</param>
 public sealed record ServerAccount(string Id, string ServerType, string? ServerId, string ServerName, Uri ServerUri,
-    string UserId, string UserName, string SignInId, string DeviceId)
+    string UserId, string UserName, string SignInId, string DeviceId, string? ServerVersion = null)
 {
     /// <summary><see cref="ServerId"/> when known, else <see cref="AddressKey"/> of <see cref="ServerUri"/>.</summary>
     public string ServerKey => ServerId ?? AddressKey(ServerUri);

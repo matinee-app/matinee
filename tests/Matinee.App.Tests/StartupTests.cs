@@ -248,6 +248,7 @@ public sealed class StartupTests : IDisposable
         var account = services.Profiles.Load().Current!.Value.Account;
         Assert.Equal((new Uri("http://jellyfin.example.com:8096/"), "Pi", "user-1", "alex"),
             (account.ServerUri, account.ServerName, account.UserId, account.UserName));
+        Assert.Equal("10.10.3", account.ServerVersion);
         Assert.Equal(account.SignInId, secrets.Tokens.Keys.Single());
         Assert.NotNull(services.Server);
     }
@@ -271,8 +272,83 @@ public sealed class StartupTests : IDisposable
         await services.SignInSettled();
     }
 
+    private void Crashed() =>
+        new Diagnostics.CrashRecord(_time.GetUtcNow(), 7, "0.28.1", Error: "boom").WriteTo(Path.Combine(_dir.Path, "logs"), Environment.ProcessPath!);
+
+    [AvaloniaFact]
+    public async Task AfterACrashANoticeLeadsToAboutOnce()
+    {
+        var secrets = new InMemorySecretStore();
+        await SeedAccountAsync(secrets, "user-1", "alex", "tok-abc");
+        Crashed();
+        var services = Create(secrets, new SilentHandler());
+
+        await services.CheckForCrashAsync();
+
+        Assert.Equal(("Matinee closed unexpectedly last time.", "Report"), (services.Root.Notice, services.Root.NoticeAction));
+        services.Root.RunNoticeActionCommand.Execute(null);
+        var shell = Assert.IsType<Features.Shell.ShellViewModel>(services.Root.Current);
+        Assert.Equal(Features.Settings.SettingsCategory.About, Assert.IsType<Features.Settings.SettingsViewModel>(shell.Pages.Current).Category);
+
+        var next = Create(secrets, new SilentHandler());
+        await next.CheckForCrashAsync();
+        Assert.Null(next.Root.Notice);
+    }
+
+    [AvaloniaFact]
+    public async Task TheCrashNoticeWaitsForThePlayerToClose()
+    {
+        using var fixture = new PlayerFixture();
+        var player = fixture.CreatePlayer(new Core.Playback.PlayRequest(PlayerFixture.Movie, ShellFixture.Source(PlayerFixture.Movie.Id),
+            new Core.TrackSelection(null, null), TimeSpan.Zero));
+        Crashed();
+        var services = Create(new InMemorySecretStore(), new StubHttpHandler());
+        services.Root.ShowPlayer(player);
+
+        await services.CheckForCrashAsync();
+        Assert.Null(services.Root.Notice);
+
+        await player.CloseAsync();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Report", services.Root.NoticeAction);
+    }
+
+    [AvaloniaFact]
+    public async Task TheCrashNoticeWaitsForAProfileToBePicked()
+    {
+        var secrets = new InMemorySecretStore();
+        await SeedAccountAsync(secrets, "user-1", "alex", "tok-abc");
+        Crashed();
+        var services = Create(secrets, new SilentHandler());
+        services.ShowPicker();
+
+        await services.CheckForCrashAsync();
+        Assert.Null(services.Root.Notice);
+
+        services.Root.ShowShell();
+        Assert.Equal("Report", services.Root.NoticeAction);
+    }
+
     [Fact]
-    public async Task FillServerIdSavesItAndSwitchesTheCacheKey()
+    public async Task AfterACrashWithNobodySignedInTheNoticeLeadsToTheBugForm()
+    {
+        Crashed();
+        var services = Create(new InMemorySecretStore(), new StubHttpHandler());
+        var opened = new List<Uri>();
+        services.OpenUrl = uri =>
+        {
+            opened.Add(uri);
+            return true;
+        };
+
+        await services.CheckForCrashAsync();
+        services.Root.RunNoticeActionCommand.Execute(null);
+
+        Assert.Contains("template=bug_report.yml", Assert.Single(opened).Query);
+    }
+
+    [Fact]
+    public async Task RefreshServerSavesItAndSwitchesTheCacheKey()
     {
         SeedLegacyAccount(_dir.Path);
         var http = new StubHttpHandler().EnqueueOk("""{"Id":"srv1","ServerName":"Pi","Version":"10.10.3"}""");
@@ -281,7 +357,7 @@ public sealed class StartupTests : IDisposable
         var imagesBefore = services.SignedInState!.Images.CacheKey;
         Assert.Null(services.Account.ServerId);
 
-        await services.FillServerIdAsync();
+        await services.RefreshServerAsync();
 
         Assert.Equal("srv1", services.Profiles.Load().Current!.Value.Account.ServerId);
         Assert.Equal("srv1", services.Account!.ServerId);
@@ -291,26 +367,35 @@ public sealed class StartupTests : IDisposable
     }
 
     [Fact]
-    public async Task FillServerIdIsANoOpWhenKnown()
+    public async Task AnUpdatedServersVersionIsSavedAtTheNextStart()
     {
         var secrets = new InMemorySecretStore();
         await SeedAccountAsync(secrets, "user-1", "alex", "tok-abc");
-        var http = new StubHttpHandler();
+        var http = new StubHttpHandler()
+            .EnqueueOk("""{"Id":"srv-other","ServerName":"Pi","Version":"10.11.4"}""")
+            .EnqueueOk("""{"Id":"srv-1","ServerName":"Pi","Version":"10.11.4"}""");
         var services = Create(secrets, http);
 
-        await services.FillServerIdAsync();
+        await services.RefreshServerAsync();
 
-        Assert.Empty(http.Requests);
+        var saved = services.Profiles.Load().Current!.Value.Account;
+        Assert.Equal(("srv-1", "10.11.4"), (saved.ServerId, saved.ServerVersion)); // a known id is never replaced
+        Assert.Equal("10.11.4", services.Account!.ServerVersion);
+
+        var file = Path.Combine(_dir.Path, "profiles.json");
+        File.AppendAllText(file, "\n\n"); // gone if it's written again
+        await services.RefreshServerAsync();
+        Assert.EndsWith("\n\n", File.ReadAllText(file));
     }
 
     [Fact]
-    public async Task FillServerIdFailureIsLoggedAndHarmless()
+    public async Task RefreshServerFailureIsLoggedAndHarmless()
     {
         SeedLegacyAccount(_dir.Path);
         var http = new StubHttpHandler().Enqueue(System.Net.HttpStatusCode.InternalServerError);
         var services = Create(new InMemorySecretStore("tok-abc"), http);
 
-        await services.FillServerIdAsync();
+        await services.RefreshServerAsync();
 
         Assert.Null(services.Account!.ServerId);
         Assert.Equal(RootScreen.Shell, services.Root.Screen);
@@ -318,7 +403,7 @@ public sealed class StartupTests : IDisposable
     }
 
     [Fact]
-    public async Task FillServerIdAfterSignOutWritesNothing()
+    public async Task RefreshServerAfterSignOutWritesNothing()
     {
         SeedLegacyAccount(_dir.Path);
         var http = new GatedHandler();
@@ -326,7 +411,7 @@ public sealed class StartupTests : IDisposable
         var profilesFile = Path.Combine(_dir.Path, "profiles.json");
         var before = File.ReadAllText(profilesFile);
 
-        var filling = services.FillServerIdAsync();
+        var filling = services.RefreshServerAsync();
         await http.Requested.Task;
         await services.SignOutAsync();
         http.Release.SetResult();

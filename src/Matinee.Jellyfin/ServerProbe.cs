@@ -7,7 +7,7 @@ public sealed record PublicServerInfo(Uri ServerUri, string ServerName, Version 
 
 public enum ProbeFailure { InvalidAddress, Unreachable, NotJellyfin, UnsupportedVersion }
 
-public sealed class ServerProbeException(ProbeFailure reason, string message) : Exception(message)
+public sealed class ServerProbeException(ProbeFailure reason, string message, Exception? cause = null) : Exception(message, cause)
 {
     public ProbeFailure Reason { get; } = reason;
 }
@@ -32,16 +32,18 @@ public sealed class ServerProbe(HttpClient http, JellyfinClientInfo client)
         }
 
         var answeredButNotJellyfin = false;
+        Exception? cause = null; // of the address as typed, not of the port tried after it
         foreach (var candidate in Candidates(input, typed))
         {
-            var (info, notJellyfin) = await TryCandidateAsync(candidate, ct).ConfigureAwait(false);
+            var (info, notJellyfin, error) = await TryCandidateAsync(candidate, ct).ConfigureAwait(false);
             if (info is not null) return info with { QuickConnectEnabled = await QuickConnectEnabledAsync(candidate, ct).ConfigureAwait(false) };
             answeredButNotJellyfin |= notJellyfin;
+            cause ??= error;
         }
 
         throw answeredButNotJellyfin
-            ? new ServerProbeException(ProbeFailure.NotJellyfin, "That address answered, but it isn't a Jellyfin server.")
-            : new ServerProbeException(ProbeFailure.Unreachable, "Can't reach that server.");
+            ? new ServerProbeException(ProbeFailure.NotJellyfin, "That address answered, but it isn't a Jellyfin server.", cause)
+            : new ServerProbeException(ProbeFailure.Unreachable, "Can't reach that server.", cause);
     }
 
     /// <summary>The address as typed; and when the user typed neither a scheme nor a port, Jellyfin's default port too.</summary>
@@ -55,8 +57,8 @@ public sealed class ServerProbe(HttpClient http, JellyfinClientInfo client)
             yield return new UriBuilder(typed) { Port = DefaultJellyfinPort }.Uri;
     }
 
-    /// <returns>The server info, or null plus whether something answered that isn't a (supported) Jellyfin.</returns>
-    private async Task<(PublicServerInfo? Info, bool NotJellyfin)> TryCandidateAsync(Uri server, CancellationToken ct)
+    /// <returns>The server info, or null plus whether something answered that isn't a (supported) Jellyfin, and what went wrong.</returns>
+    private async Task<(PublicServerInfo? Info, bool NotJellyfin, Exception? Error)> TryCandidateAsync(Uri server, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(CandidateTimeout);
@@ -72,28 +74,29 @@ public sealed class ServerProbe(HttpClient http, JellyfinClientInfo client)
         }
         catch (Exception e) when (e is HttpRequestException { StatusCode: not null } or AuthExpiredException or JsonException or InvalidDataException)
         {
-            return (null, true); // something answered with an HTTP status or a non-Jellyfin body
+            return (null, true, e); // something answered with an HTTP status or a non-Jellyfin body
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
         {
-            return (null, false); // connection failure or timeout
+            return (null, false, e); // connection failure or timeout
         }
 
-        if (!Version.TryParse(dto.Version, out var version)) return (null, true);
+        if (!Version.TryParse(dto.Version, out var version)) return (null, true, null);
         if (version < MinimumVersion)
             throw new ServerProbeException(ProbeFailure.UnsupportedVersion,
                 $"This server runs Jellyfin {dto.Version}. Matinee needs 10.10 or newer.");
 
         var name = string.IsNullOrWhiteSpace(dto.ServerName) ? server.Host : dto.ServerName;
-        return (new PublicServerInfo(server, name, version, false, BlankToNull(dto.Id)), false);
+        return (new PublicServerInfo(server, name, version, false, BlankToNull(dto.Id)), false, null);
     }
 
-    /// <summary>The server's id from System/Info/Public on exactly this address; null when blank. Failures throw like any Jellyfin call.</summary>
-    public async Task<string?> GetServerIdAsync(Uri server, CancellationToken ct)
+    /// <summary>The server's id and version from System/Info/Public on exactly this address; null for a blank id or a version
+    /// that isn't one. Failures throw like any Jellyfin call.</summary>
+    public async Task<(string? Id, string? Version)> GetServerIdentityAsync(Uri server, CancellationToken ct)
     {
         using var request = JellyfinHttp.Request(HttpMethod.Get, server, "System/Info/Public", client, null);
         var dto = await JellyfinHttp.SendAsync(http, request, JellyfinJsonContext.Default.PublicSystemInfoDto, ct).ConfigureAwait(false);
-        return BlankToNull(dto.Id);
+        return (BlankToNull(dto.Id), Version.TryParse(dto.Version, out var version) ? version.ToString() : null);
     }
 
     private static string? BlankToNull(string? id) => string.IsNullOrWhiteSpace(id) ? null : id;

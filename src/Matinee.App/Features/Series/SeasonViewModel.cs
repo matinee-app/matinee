@@ -231,6 +231,7 @@ public sealed partial class SeasonViewModel(
         }
         catch (Exception e) when (e is not Jellyfin.AuthExpiredException) // an expired login must still reach the session guard
         {
+            Context.LogError?.Invoke("page", e);
             if (generation == _generation) HideSiblingSeasons();
         }
     }

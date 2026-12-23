@@ -125,12 +125,14 @@ public sealed class HomeViewModelTests : IDisposable
     {
         _f.Server.Throws[call] = timeout ? new TaskCanceledException("timeout") : new HttpRequestException("No route to host");
         var shell = new ShellViewModel(_f.Context);
-        var home = new HomeViewModel(_f.Context, shell);
+        var logged = new List<(string, Exception)>();
+        var home = new HomeViewModel(_f.Context with { LogError = (area, e) => logged.Add((area, e)) }, shell);
         shell.Pages.Push(home);
         await home.CurrentLoad!;
 
         Assert.Equal("Can't reach Pi.", home.ErrorMessage);
         Assert.True(home.RetryCommand.CanExecute(null));
+        Assert.Equal([("page", _f.Server.Throws[call])], logged); // the message doesn't say why
     }
 
     [Fact]

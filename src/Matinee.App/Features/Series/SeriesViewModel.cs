@@ -98,7 +98,7 @@ public sealed partial class SeriesViewModel(MediaItem series, ShellContext conte
     /// started is ignored.</summary>
     private async Task FillSimilarAsync(int generation, CancellationToken ct)
     {
-        var items = await DetailExtras.FetchSimilarAsync(Server, Series.Id, ct);
+        var items = await DetailExtras.FetchSimilarAsync(Server, Series.Id, ct, Context.LogError);
         if (generation == _generation) HasSimilar = DetailExtras.ShowSimilar(Similar, items, this);
     }
 

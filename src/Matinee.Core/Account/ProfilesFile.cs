@@ -55,6 +55,8 @@ internal sealed class AccountFile
     public string? UserName { get; set; }
     public string? SignInId { get; set; }
     public string? DeviceId { get; set; }
+    /// <summary>Text; anything else is kept as read and counts as not known, rather than failing the account.</summary>
+    public JsonElement? ServerVersion { get; set; }
     /// <summary>When the account was last used, ISO 8601 (<c>"O"</c>). Text, so a value that isn't a time is kept as read.</summary>
     public string? LastUsed { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
@@ -68,7 +70,8 @@ internal sealed class AccountFile
         if (string.IsNullOrEmpty(UserId)) return null;
         if (!Uri.TryCreate(ServerUri, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return null;
         return new ServerAccount(Id!, ServerType, string.IsNullOrEmpty(ServerId) ? null : ServerId, ServerName ?? "", uri,
-            UserId, UserName ?? "", SignInId!, DeviceId!);
+            UserId, UserName ?? "", SignInId!, DeviceId!,
+            ServerVersion is { ValueKind: JsonValueKind.String } version ? version.GetString() : null);
     }
 
     /// <summary><see cref="LastUsed"/> as a time; null when missing or not a round-trip time.</summary>
@@ -76,6 +79,12 @@ internal sealed class AccountFile
         DateTimeOffset.TryParseExact(LastUsed, "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t) ? t : null;
 
     public void SetLastUsed(DateTimeOffset usedAt) => LastUsed = usedAt.ToString("O", CultureInfo.InvariantCulture);
+
+    /// <summary>Null leaves the version there is: not hearing it says nothing about it.</summary>
+    public void SetServerVersion(string? version)
+    {
+        if (version is not null) ServerVersion = JsonSerializer.SerializeToElement(version, ProfilesJsonContext.Default.String);
+    }
 
     /// <summary>Overwrites every account member with <paramref name="account"/>'s, keeping <see cref="LastUsed"/> and <see cref="Extra"/>.</summary>
     public AccountFile Set(ServerAccount account)
@@ -89,6 +98,7 @@ internal sealed class AccountFile
         UserName = account.UserName;
         SignInId = account.SignInId;
         DeviceId = account.DeviceId;
+        SetServerVersion(account.ServerVersion);
         return this;
     }
 }

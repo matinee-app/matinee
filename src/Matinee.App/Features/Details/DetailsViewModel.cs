@@ -247,7 +247,7 @@ public sealed partial class DetailsViewModel : ServerPageViewModel
     /// <summary>Like the season row: extra, so a failure just hides it, and a stale fill is ignored.</summary>
     private async Task FillSimilarAsync(ICardActions actions, int generation, CancellationToken ct)
     {
-        var items = await DetailExtras.FetchSimilarAsync(Server, Item.Id, ct);
+        var items = await DetailExtras.FetchSimilarAsync(Server, Item.Id, ct, Context.LogError);
         if (generation == _generation) HasSimilar = DetailExtras.ShowSimilar(Similar, items, actions);
     }
 
@@ -308,6 +308,7 @@ public sealed partial class DetailsViewModel : ServerPageViewModel
         }
         catch (Exception e) when (e is not Jellyfin.AuthExpiredException)
         {
+            Context.LogError?.Invoke("page", e);
             if (generation == _generation) HideSiblings();
         }
     }

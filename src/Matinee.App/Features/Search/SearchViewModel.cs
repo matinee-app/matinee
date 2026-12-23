@@ -203,9 +203,10 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
                 {
                     await Task.WhenAll(all);
                 }
-                catch (Exception) when (!ct.IsCancellationRequested && Array.Exists(all, t => t.IsCompletedSuccessfully)
+                catch (Exception e) when (!ct.IsCancellationRequested && Array.Exists(all, t => t.IsCompletedSuccessfully)
                     && all.Where(t => t.IsFaulted).All(t => IsPartialFailure(t.Exception!.InnerException!)))
                 {
+                    Context.LogError?.Invoke("page", e);
                     // some kinds failed: show the ones that loaded
                 }
                 if (ct.IsCancellationRequested) return;
@@ -218,6 +219,7 @@ public sealed partial class SearchViewModel(ShellContext context, ShellViewModel
         }
         catch (Exception e) when (ServerErrors.IsUnreachable(e))
         {
+            Context.LogError?.Invoke("page", e);
             Results.Clear();
             NoResults = false;
             SomeFailed = false;

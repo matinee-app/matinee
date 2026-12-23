@@ -47,7 +47,6 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Log
+      label: Report
       description: |
-        The error log is `%LOCALAPPDATA%\Matinee\logs\matinee.log`. **Look it over before pasting:** tokens are removed, but it can still show your server's address, item ids and Windows paths containing your user name. Remove anything you don't want public.
-      render: text
+        In Matinee, Settings → About → "Save report…" saves a text file: drag it here. **Look it over first:** your server's address, sign-in tokens and Windows user folder are hidden, but it can still show titles and item ids. If Matinee doesn't start, attach `%LOCALAPPDATA%\Matinee\logs\matinee.log` instead.

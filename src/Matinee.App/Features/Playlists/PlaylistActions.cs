@@ -61,9 +61,10 @@ public sealed class PlaylistActions(ShellContext context)
         {
             return await load;
         }
-        catch
+        catch (Exception e)
         {
             if (_playlists == load) _playlists = null;
+            context.LogError?.Invoke("playlists", e); // the card's menu can't show it
             throw;
         }
     }
@@ -84,8 +85,9 @@ public sealed class PlaylistActions(ShellContext context)
         {
             return _canEdit[playlistId] = await context.Server.CanEditPlaylistAsync(playlistId, CancellationToken.None);
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            context.LogError?.Invoke("playlists", e);
             return true; // an expired session reaches the guard through the page's own call
         }
     }
@@ -171,12 +173,14 @@ public sealed class PlaylistActions(ShellContext context)
             }
             catch (Exception e) when (e is HttpRequestException { StatusCode: not null } || ServerErrors.IsUnexpectedReply(e))
             {
+                context.LogError?.Invoke("playlists", e);
                 outcome = PlaylistOutcome.Refused;
                 Clear(); // the playlist may be gone, or no longer the user's to edit
                 context.Notify(failed);
             }
             catch (Exception e) when (ServerErrors.IsUnreachable(e) || e is IOException) // IOException: cut off mid-reply
             {
+                context.LogError?.Invoke("playlists", e);
                 context.Notify($"Can't reach {context.ServerName}.");
             }
         });

@@ -21,6 +21,7 @@ public static class CollectionLinks
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
+            context.LogError?.Invoke("page", e);
             target.Clear(); // the links are extra: without them the page still works
             changed();
             return false;

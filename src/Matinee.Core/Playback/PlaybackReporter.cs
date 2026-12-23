@@ -3,7 +3,8 @@ namespace Matinee.Core.Playback;
 /// <summary>
 /// Tells the server what's playing, so resume positions and watched status match the web UI: Playing once loaded,
 /// Progress every 10 s (and at once on pause, unpause or a track change), Stopped once at the end. Reports go out one
-/// at a time in order; a failed one is handed to <c>onError</c> and never interrupts playback.
+/// at a time in order; a failed one never interrupts playback. The first of a run of failures
+/// is handed to <c>onError</c>: an outage would otherwise repeat itself every few seconds.
 /// </summary>
 public sealed class PlaybackReporter(IMediaServer server, TimeProvider time, Action<Exception>? onError = null)
 {
@@ -15,6 +16,7 @@ public sealed class PlaybackReporter(IMediaServer server, TimeProvider time, Act
     private Func<PlaybackReport>? _snapshot;
     private ITimer? _timer;
     private Task? _stop;
+    private bool _failing; // only touched by the reports, which run one after another
 
     /// <summary>Queues Playing now, then Progress every <see cref="Interval"/>.</summary>
     public void Start(Func<PlaybackReport> snapshot)
@@ -99,10 +101,12 @@ public sealed class PlaybackReporter(IMediaServer server, TimeProvider time, Act
         try
         {
             await send(report, CancellationToken.None).ConfigureAwait(false);
+            _failing = false;
         }
         catch (Exception e)
         {
-            onError?.Invoke(e);
+            if (!_failing) onError?.Invoke(e);
+            _failing = true;
         }
     }
 }

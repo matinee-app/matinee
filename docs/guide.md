@@ -165,3 +165,14 @@ ships are removed, and nothing else in the folder is touched.
 
 The zip copy doesn't update itself, but it checks too: its banner says "Matinee x is available", and **Download** opens
 the release page so you can get the new zip.
+
+## Reporting a problem
+
+**Settings → About → Help** has what you need:
+
+- **Report a problem** opens the bug form on GitHub with your Matinee, Windows and Jellyfin versions filled in.
+- **Suggest a feature** opens the form for ideas.
+- **Save report…** saves a text file to attach: the versions, your graphics card, the last crash and the error log. Look
+  it over before you share it.
+
+If Matinee crashed, it says so once at the next start, with a button that takes you there.
