@@ -38,14 +38,13 @@ public static class SessionSignals
 
 /// <summary>
 /// Watches the app's top-level windows for the end of the session and for setup's close request. Restart Manager asks
-/// every top-level window (the main window, the player overlay), each with a query and then an end: the close request
-/// is raised once per process however many arrive. It only listens: Avalonia's own reply to each message stands.
+/// every top-level window (the main window, the player overlay), each with a query and then an end. It only listens:
+/// Avalonia's own reply to each message stands, and Avalonia closes the app.
 /// </summary>
 public sealed class SessionWatcher
 {
     private readonly ConditionalWeakTable<TopLevel, Win32Properties.CustomWndProcHookCallback> _hooks = [];
     private const uint WM_ENDSESSION = 0x16;
-    private int _setupRaised;
     private bool _endQueried;
     private bool _osShutdown;
     // The main window is closing for the operating system; it counts once that close has gone ahead (Closed).
@@ -62,12 +61,6 @@ public sealed class SessionWatcher
 
     /// <summary>Setup asked the app to close, so it can update it, and hasn't called that off since.</summary>
     public bool ClosingForSetup { get; private set; }
-
-    /// <summary>
-    /// Raised on the window's (UI) thread the first time setup asks the app to close: once per request however many
-    /// windows are asked, and again for a new request after one was called off.
-    /// </summary>
-    public event Action? SetupWantsClose;
 
     /// <summary>
     /// Raised when the end, or Restart Manager's request, is called off (<c>WM_ENDSESSION</c> FALSE): a main-window
@@ -97,7 +90,6 @@ public sealed class SessionWatcher
         {
             case SessionSignal.SetupWantsClose:
                 ClosingForSetup = true;
-                if (Interlocked.Exchange(ref _setupRaised, 1) == 0) SetupWantsClose?.Invoke();
                 break;
             case SessionSignal.SessionEnding:
                 _endQueried = true;
@@ -109,7 +101,6 @@ public sealed class SessionWatcher
                 _osShutdown = false;
                 _closingForOS = false;
                 ClosingForSetup = false;
-                Interlocked.Exchange(ref _setupRaised, 0);
                 EndCalledOff?.Invoke();
                 break;
         }

@@ -1018,24 +1018,6 @@ public sealed class UpdateServiceTests : IDisposable
         }
     }
 
-    /// <summary>Setup's close request, called off while settings were written (Restart Manager cancelled it): Matinee stays open.</summary>
-    [AvaloniaFact]
-    public async Task ACloseForSetupThatWasCalledOffLeavesMatineeOpen()
-    {
-        var http = new Jellyfin.Tests.StubHttpHandler();
-        var services = AppServices.Create(new AppEnvironment(_data, new InMemorySecretStore(), http, http, TimeProvider.System));
-        var exits = 0;
-        services.Exit = () => exits++;
-
-        await services.CloseForSetupAsync(() => false);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        Assert.Equal(0, exits);
-
-        await services.CloseForSetupAsync(() => true);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        Assert.Equal(1, exits);
-    }
-
     [Fact]
     public void CleanUpRemovesOnlyInstalledVersions()
     {
