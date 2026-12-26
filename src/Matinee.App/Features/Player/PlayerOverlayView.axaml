@@ -5,6 +5,7 @@
              xmlns:img="using:Matinee.App.Images"
              xmlns:s="using:Matinee.App.Shortcuts"
              xmlns:nav="using:Matinee.App.Focusing"
+             xmlns:controls="using:Matinee.App.Controls"
              x:Class="Matinee.App.Features.Player.PlayerOverlayView"
              x:DataType="p:PlayerViewModel"
              s:ShortcutTip.Source="{Binding Shortcuts}"
@@ -55,7 +56,8 @@
     <Style Selector="Button.player.pinned Path.icon">
       <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
     </Style>
-    <!-- Episode menu: seasons fold flat on the dark flyout; rows are a thumbnail beside code, name and overview. -->
+    <!-- Episode menu: seasons fold flat on the dark flyout; rows are a thumbnail beside code, name and overview.
+         The chapter menu's rows share the row style. -->
     <Style Selector="Expander.season">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
@@ -117,13 +119,21 @@
       <Setter Property="Padding" Value="12,6" />
       <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
     </Style>
-    <!-- The current episode: a faint accent tint (Accent #F0B44C at about 15%) as well as its "Now playing" tag. -->
+    <!-- The current episode or chapter: a faint accent tint (Accent #F0B44C at about 15%) as well as an episode's "Now playing" tag. -->
     <Style Selector="Button.episode.current">
       <Setter Property="Background" Value="#26F0B44C" />
       <Setter Property="nav:NavGroup.IsStart" Value="True" />
     </Style>
     <Style Selector="Button.episode.current:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#33F0B44C" />
+    </Style>
+    <!-- A chapter's name is cut off to keep one line a row. The mouse gets a tip with all of it, the keyboard the row itself. -->
+    <Style Selector="TextBlock.chapterName">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Button.episode:focus-visible TextBlock.chapterName">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="TextTrimming" Value="None" />
     </Style>
     <!-- The step number inside the seek icons, centred on the arrow's circle (12,12 of the 24x24 icon). -->
     <Style Selector="TextBlock.seekStep">
@@ -147,6 +157,9 @@
     </Style>
     <Style Selector="TextBlock.onVideo">
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.onVideo.quiet">
+      <Setter Property="Foreground" Value="{StaticResource OnVideoMutedBrush}" />
     </Style>
     <!-- An Arc, not a Path: it turns around the middle of its circle. A Path is only as big as the curve, and turns around that. -->
     <Style Selector="Arc.spinner">
@@ -358,7 +371,7 @@
             <SolidColorBrush x:Key="ProgressTrackBrush" Color="#40FFFFFF" />
           </p:SeekBar.Resources>
         </p:SeekBar>
-        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" nav:NavGroup.Kind="Cluster">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" nav:NavGroup.Kind="Cluster">
           <Button x:Name="PlayPauseButton" Grid.Column="0" Classes="player" Command="{Binding TogglePauseCommand}"
                   s:ShortcutTip.Actions="TogglePause" s:ShortcutTip.Tip="Play/pause">
             <Panel>
@@ -380,23 +393,26 @@
               <TextBlock Classes="seekStep" Text="{Binding SeekStepLabel}" />
             </Panel>
           </Button>
-          <Button Grid.Column="3" Classes="player" Command="{Binding PreviousChapterCommand}"
-                  s:ShortcutTip.Actions="PreviousChapter" s:ShortcutTip.Tip="Previous chapter"
-                  IsVisible="{Binding HasChapters}">
-            <Path Classes="icon" Data="{StaticResource IconChapterPrevious}" />
-          </Button>
-          <Button Grid.Column="4" Classes="player" Command="{Binding NextChapterCommand}"
-                  s:ShortcutTip.Actions="NextChapter" s:ShortcutTip.Tip="Next chapter"
-                  IsVisible="{Binding HasChapters}">
-            <Path Classes="icon" Data="{StaticResource IconChapterNext}" />
-          </Button>
-          <Button Grid.Column="5" Classes="player" Command="{Binding PlayNextEpisodeCommand}"
+          <!-- Hidden in the narrowest windows (see the code-behind): the chapter menu reaches every chapter. -->
+          <StackPanel x:Name="ChapterStepButtons" Grid.Column="3" Orientation="Horizontal">
+            <Button Classes="player" Command="{Binding PreviousChapterCommand}"
+                    s:ShortcutTip.Actions="PreviousChapter" s:ShortcutTip.Tip="Previous chapter"
+                    IsVisible="{Binding HasChapters}">
+              <Path Classes="icon" Data="{StaticResource IconChapterPrevious}" />
+            </Button>
+            <Button Classes="player" Command="{Binding NextChapterCommand}"
+                    s:ShortcutTip.Actions="NextChapter" s:ShortcutTip.Tip="Next chapter"
+                    IsVisible="{Binding HasChapters}">
+              <Path Classes="icon" Data="{StaticResource IconChapterNext}" />
+            </Button>
+          </StackPanel>
+          <Button Grid.Column="4" Classes="player" Command="{Binding PlayNextEpisodeCommand}"
                   s:ShortcutTip.Actions="NextEpisode" s:ShortcutTip.Tip="{Binding NextButtonTip}"
                   IsVisible="{Binding ShowsNextButton}">
             <Path Classes="icon" Data="{StaticResource IconNext}" />
           </Button>
           <!-- A click switches between the duration and the time left; the position stays. -->
-          <Button x:Name="ClockButton" Grid.Column="6" Classes="player" VerticalAlignment="Center" Margin="4,0" Command="{Binding ToggleClockCommand}"
+          <Button x:Name="ClockButton" Grid.Column="5" Classes="player" VerticalAlignment="Center" Margin="4,0" Command="{Binding ToggleClockCommand}"
                   ToolTip.Tip="{Binding ClockTip}" AutomationProperties.Name="{Binding ClockTip}">
             <StackPanel Orientation="Horizontal">
               <!-- One text, so the position and the duration share a baseline; tabular digits keep it from jittering. -->
@@ -406,7 +422,31 @@
               </Panel>
             </StackPanel>
           </Button>
-          <StackPanel Grid.Column="8" Orientation="Horizontal">
+          <StackPanel Grid.Column="7" Orientation="Horizontal">
+            <Button x:Name="ChaptersButton" Classes="player" ToolTip.Tip="Chapters" AutomationProperties.Name="Chapters" IsVisible="{Binding HasChapters}">
+              <Path Classes="icon" Data="{StaticResource IconBookmark}" />
+              <Button.Flyout>
+                <Flyout Placement="TopEdgeAlignedRight">
+                  <ScrollViewer x:Name="ChaptersScroll" MaxHeight="480" Width="360" HorizontalScrollBarVisibility="Disabled" nav:MenuFocus.IsMenu="True">
+                    <!-- Right gutter: as in the episode menu. -->
+                    <ItemsControl ItemsSource="{Binding ChapterMenu}" Margin="0,0,14,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="p:ChapterRow">
+                          <Button Classes="episode" Classes.current="{Binding IsCurrent}" Click="OnChapterClick"
+                                  AutomationProperties.Name="{Binding Name}"
+                                  ToolTip.Tip="{Binding Name}" controls:TrimmedTip.IsOn="True">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                              <TextBlock Classes="chapterName" Text="{Binding Name}" />
+                              <TextBlock Grid.Column="1" Foreground="{StaticResource OnVideoMutedBrush}" FontFeatures="+tnum" Text="{Binding Time}" />
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
             <Button x:Name="EpisodesButton" Classes="player" ToolTip.Tip="Episodes" AutomationProperties.Name="Episodes" IsVisible="{Binding IsEpisode}">
               <Path Classes="icon" Data="{StaticResource IconEpisodes}" />
               <Button.Flyout>
@@ -514,11 +554,11 @@
             </Button>
           </StackPanel>
           <!-- Night mode: levels loud and quiet passages; the moon turns the accent colour while on. -->
-          <Button x:Name="NightModeButton" Grid.Column="9" Classes="player" Classes.pinned="{Binding IsNightMode}"
+          <Button x:Name="NightModeButton" Grid.Column="8" Classes="player" Classes.pinned="{Binding IsNightMode}"
                   Command="{Binding ToggleNightModeCommand}" s:ShortcutTip.Actions="ToggleNightMode" s:ShortcutTip.Tip="Night mode">
             <Path Classes="icon" Data="{StaticResource IconNightMode}" />
           </Button>
-          <Button Grid.Column="10" Classes="player" Command="{Binding ToggleMuteCommand}"
+          <Button Grid.Column="9" Classes="player" Command="{Binding ToggleMuteCommand}"
                   s:ShortcutTip.Actions="ToggleMute" s:ShortcutTip.Tip="Mute">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconVolume}" IsVisible="{Binding !IsMuted}" />
@@ -527,11 +567,11 @@
           </Button>
           <!-- Above 100 is a software boost; the tick marks normal level. A drag sticks to it (Shift drags freely),
                a double-click resets to it, the wheel steps by 5: see the code-behind. -->
-          <Slider x:Name="VolumeSlider" Grid.Column="11" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}"
+          <Slider x:Name="VolumeSlider" Grid.Column="10" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}"
                   AutomationProperties.Name="Volume" VerticalAlignment="Center" Ticks="100" TickPlacement="BottomRight"
                   ToolTip.Tip="{Binding Volume, StringFormat={}{0}% · double-click for 100%}"
                   Value="{Binding Volume, Mode=TwoWay}" Margin="4,0,12,0" />
-          <Button Grid.Column="12" Classes="player" Command="{Binding ToggleFullscreenCommand}"
+          <Button Grid.Column="11" Classes="player" Command="{Binding ToggleFullscreenCommand}"
                   s:ShortcutTip.Actions="ToggleFullscreen" s:ShortcutTip.Tip="Fullscreen">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconFullscreen}" IsVisible="{Binding !IsFullscreen}" />
@@ -582,7 +622,7 @@
         </StackPanel>
       </StackPanel>
     </Border>
-    <!-- Seek-bar preview: thumbnail (when one is near) and the time, above the pointer; placed from code. -->
+    <!-- Seek-bar preview: thumbnail (when one is near), the chapter and the time, above the pointer; placed from code. -->
     <Border x:Name="PreviewBox" HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="240" IsHitTestVisible="False"
             IsVisible="{Binding PreviewVisible}">
       <StackPanel Spacing="6" HorizontalAlignment="Center">
@@ -591,7 +631,12 @@
           <Image Source="{Binding Preview}" Width="240" Stretch="Uniform" />
         </Border>
         <Border HorizontalAlignment="Center" Background="#99000000" CornerRadius="{DynamicResource ControlRadius}" Padding="10,4">
-          <TextBlock Classes="onVideo" Text="{Binding PreviewTime}" />
+          <StackPanel>
+            <TextBlock Classes="onVideo" HorizontalAlignment="Center" Text="{Binding PreviewChapter}" TextTrimming="CharacterEllipsis"
+                       IsVisible="{Binding PreviewChapter, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="onVideo" HorizontalAlignment="Center" FontFeatures="+tnum"
+                       Classes.quiet="{Binding PreviewChapter, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding PreviewTime}" />
+          </StackPanel>
         </Border>
       </StackPanel>
     </Border>

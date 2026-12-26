@@ -7,6 +7,7 @@
              xmlns:upd="using:Matinee.App.Updates"
              xmlns:prof="using:Matinee.App.Features.Profiles"
              xmlns:s="using:Matinee.App.Shortcuts"
+             xmlns:controls="using:Matinee.App.Controls"
              x:Class="Matinee.App.Features.Shell.ShellView"
              x:DataType="vm:ShellViewModel"
              s:ShortcutTip.Source="{Binding Shortcuts}">
@@ -17,7 +18,7 @@
       <Button Classes="rail" Classes.selected="{Binding IsSelected}" focus:NavGroup.IsStart="{Binding IsSelected}" ToolTip.Tip="{Binding Label}"
               Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).SelectCommand}"
               CommandParameter="{Binding}" ContextRequested="OnRailMenuRequested"
-              ToolTip.ToolTipOpening="OnRailTipOpening">
+              controls:TrimmedTip.IsOn="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).RailState.ShowsNames}">
         <Button.ContextMenu>
           <ContextMenu>
             <MenuItem Header="Hide from rail" Command="{Binding HideCommand}" />

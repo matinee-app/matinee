@@ -128,6 +128,12 @@ public sealed class PlayerFocusTests : IDisposable
 
         Assert.True(_f.Vm.IsFullscreen);
         Assert.Equal(("Playback info", true), (_f.Focused, _f.ShowsRing));
+
+        _f.Act(NavAction.Back, NavAction.Down);
+        _f.ActUntil(NavAction.Right, "Next chapter");
+        _f.Window.Width = 720;
+        PlayerOverlayFixture.Pump();
+        Assert.Equal(("Next episode", true), (_f.Focused, _f.ShowsRing));
     }
 
     /// <summary>The button is off while the next episode loads.</summary>

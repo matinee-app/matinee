@@ -43,15 +43,17 @@ public sealed class PlayerOverlayFixture : IDisposable
     public static MediaItem Ep(int season, int n) => new($"s{season}e{n}", $"Episode {season}.{n}", MediaItemKind.Episode, "series-1", "Show",
         season, n, TimeSpan.FromMinutes(24), null, false);
 
-    private static PlaybackSource Source(string id) => new(id, "ms", new Uri($"http://fake/{id}"), new Dictionary<string, string>(), null,
+    public static PlaybackSource Source(string id) => new(id, "ms", new Uri($"http://fake/{id}"), new Dictionary<string, string>(), null,
         TimeSpan.FromMinutes(24), [new AudioTrack(1, "jpn", "Japanese", true), new AudioTrack(2, "eng", "English", false)],
         [.. Enumerable.Range(3, 20).Select(i => new SubtitleTrack(i, "eng", $"Track {i}", false, false, false, null))],
         [new Chapter("One", TimeSpan.Zero), new Chapter("Two", TimeSpan.FromMinutes(10))]);
 
-    public async Task StartAsync(double width = 1280, double height = 720, string episode = "s1e2")
+    public async Task StartAsync(double width = 1280, double height = 720, string episode = "s1e2", IReadOnlyList<Chapter>? chapters = null)
     {
         var settings = new SettingsStore(_dir.Path);
-        Vm = new PlayerViewModel(new PlayRequest(Episodes.Single(e => e.Id == episode), Source(episode), new TrackSelection(1, 3), TimeSpan.Zero),
+        var source = Source(episode);
+        if (chapters is not null) source = source with { Chapters = chapters };
+        Vm = new PlayerViewModel(new PlayRequest(Episodes.Single(e => e.Id == episode), source, new TrackSelection(1, 3), TimeSpan.Zero),
             p => new PlaybackSession(p, Server, new PlaybackPlanner(Server, _memory, () => AppSettings.Default.DefaultTracks),
                 _memory, settings.Load, Time, a => a()),
             settings, Time, a => a(), Shortcuts) { FramesFolder = Path.Combine(_dir.Path, "frames") };

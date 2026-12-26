@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Matinee.App.Shortcuts;
 using Matinee.App.Features.Details;
 using Matinee.Core;
+using Matinee.Core.Playback;
 
 namespace Matinee.App.Features.Player;
 
@@ -15,8 +16,17 @@ public sealed partial class PlayerViewModel
     /// <summary>A chapter must start this far past the position to count as "next" (a seek still landing).</summary>
     private static readonly TimeSpan ChapterAhead = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>A seek to a chapter can land this little before its start, and is in that chapter all the same.</summary>
+    private static readonly TimeSpan ChapterLandsWithin = TimeSpan.FromMilliseconds(50);
+
     /// <summary>The file has two or more chapters: the chapter buttons show.</summary>
     [ObservableProperty] public partial bool HasChapters { get; private set; }
+
+    /// <summary>The chapters by start time; none when there are fewer than two.</summary>
+    [ObservableProperty] public partial IReadOnlyList<ChapterRow> ChapterMenu { get; private set; } = [];
+
+    /// <summary>The chapter under the pointer on the seek bar, if there is one.</summary>
+    [ObservableProperty] public partial string? PreviewChapter { get; private set; }
 
     /// <summary>The key map is shown over the video.</summary>
     [ObservableProperty] public partial bool IsKeyHelpOpen { get; set; }
@@ -66,6 +76,7 @@ public sealed partial class PlayerViewModel
         if (_session is null || IsConnectionLost) return;
         _pendingSeek = (position, _time.GetUtcNow());
         _session.Seek(position);
+        MarkCurrentChapter();
     }
 
     /// <summary>Where the chapter keys go from: a seek still landing, else the position.</summary>
@@ -102,13 +113,50 @@ public sealed partial class PlayerViewModel
         else UserSeek(TimeSpan.Zero);
     }
 
-    private void GoToChapter(List<Chapter> chapters, int index)
+    [RelayCommand]
+    private void GoToChapter(ChapterRow chapter) => GoToChapter(chapter.Start, chapter.Name);
+
+    private void GoToChapter(List<Chapter> chapters, int index) => GoToChapter(chapters[index].Start, ChapterRow.NameOf(chapters, index));
+
+    private void GoToChapter(TimeSpan start, string name)
     {
         if (IsConnectionLost) return;
-        UserSeek(chapters[index].Start);
-        var name = chapters[index].Name;
-        ShowNotice(string.IsNullOrWhiteSpace(name) ? $"Chapter {index + 1}" : name);
+        UserSeek(start);
+        ShowNotice(name);
     }
+
+    private IReadOnlyList<Chapter> _chapterMenuBuiltFrom = [];
+
+    private void ShowChapters(PlayRequest request, bool isNewItem)
+    {
+        List<Chapter> chapters = [.. request.Source.Chapters.OrderBy(c => c.Start)];
+        HasChapters = chapters.Count >= 2;
+        var isNewList = !chapters.SequenceEqual(_chapterMenuBuiltFrom); // the same ones can come in a new list
+        if (isNewList)
+        {
+            _chapterMenuBuiltFrom = chapters;
+            ChapterMenu = HasChapters ? [.. chapters.Select((c, i) => new ChapterRow(ChapterRow.NameOf(chapters, i), c.Start))] : [];
+            ShowPreviewChapter();
+        }
+        // The player still has the old video's position when a new one is shown, until it loads. From then on it reports.
+        if (isNewItem) MarkCurrentChapter(request.StartPosition);
+        else if (isNewList) MarkCurrentChapter();
+    }
+
+    private ChapterRow? ChapterAt(TimeSpan position) => ChapterMenu.LastOrDefault(c => c.Start <= position);
+
+    private void MarkCurrentChapter()
+    {
+        if (_player is { } p) MarkCurrentChapter(ChapterPosition(p.State) + ChapterLandsWithin);
+    }
+
+    private void MarkCurrentChapter(TimeSpan position)
+    {
+        var current = ChapterAt(position);
+        foreach (var chapter in ChapterMenu) chapter.IsCurrent = chapter == current;
+    }
+
+    private void ShowPreviewChapter() => PreviewChapter = _hoverPosition is { } position ? ChapterAt(position)?.Name : null;
 
     private void SeekPercent(int percent) => SeekTo(percent / 100.0);
 

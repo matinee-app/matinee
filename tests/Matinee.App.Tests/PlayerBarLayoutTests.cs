@@ -45,7 +45,7 @@ public sealed class PlayerBarLayoutTests : IDisposable
         var source = new PlaybackSource("e1", "ms", new Uri("http://fake/e1"), new Dictionary<string, string>(), null, TimeSpan.FromMinutes(90),
             [new AudioTrack(1, "eng", null, true)],
             [.. Enumerable.Range(2, 20).Select(i => new SubtitleTrack(i, "eng", $"Track {i}", false, false, false, null))],
-            [new Chapter("One", TimeSpan.Zero), new Chapter("Two", TimeSpan.FromMinutes(10))]);
+            [.. Enumerable.Range(0, 20).Select(i => new Chapter($"Chapter {i}", TimeSpan.FromMinutes(4 * i)))]);
         var vm = new PlayerViewModel(new PlayRequest(Ep(1), source, new TrackSelection(1, 2), TimeSpan.Zero),
             p => new PlaybackSession(p, _server, new PlaybackPlanner(_server, _memory, () => AppSettings.Default.DefaultTracks),
                 _memory, settings.Load, time, a => a()),
@@ -70,12 +70,16 @@ public sealed class PlayerBarLayoutTests : IDisposable
     }
 
     [AvaloniaTheory]
-    [InlineData(720, false, false)]
-    [InlineData(820, true, false)]
-    [InlineData(720, false, true)]
-    [InlineData(820, true, true)]
-    [InlineData(960, true, true)]
-    public async Task EveryButtonFitsAndTheVolumeSliderMakesRoom(double width, bool slider, bool timeLeft)
+    [InlineData(720, false, false, false)]
+    [InlineData(739, false, false, false)]
+    [InlineData(740, true, false, false)]
+    [InlineData(859, true, false, false)]
+    [InlineData(860, true, true, false)]
+    [InlineData(720, false, false, true)]
+    [InlineData(740, true, false, true)]
+    [InlineData(860, true, true, true)]
+    [InlineData(1000, true, true, true)]
+    public async Task EveryButtonFitsAndTheRestMakesRoom(double width, bool chapterSteps, bool slider, bool timeLeft)
     {
         var (window, view, vm) = await Show(width, 480);
         if (timeLeft) vm.ToggleClockCommand.Execute(null);
@@ -87,7 +91,7 @@ public sealed class PlayerBarLayoutTests : IDisposable
         Assert.Equal(slider, view.FindControl<Slider>("VolumeSlider")!.IsVisible);
         var buttons = view.FindControl<Control>("BottomContent")!.GetVisualDescendants().OfType<Button>()
             .Where(b => b.Classes.Contains("player") && b.IsEffectivelyVisible).ToList();
-        Assert.Equal(13, buttons.Count);
+        Assert.Equal(chapterSteps ? 14 : 12, buttons.Count);
         Assert.All(buttons, b =>
         {
             var left = b.TranslatePoint(default, view)!.Value.X;
@@ -100,6 +104,7 @@ public sealed class PlayerBarLayoutTests : IDisposable
     [AvaloniaTheory]
     [InlineData("EpisodesButton")]
     [InlineData("TracksButton")]
+    [InlineData("ChaptersButton")]
     public async Task TheMenusOpenUpwardsWithinASmallWindow(string name)
     {
         var (window, view, _) = await Show(720, 480);
