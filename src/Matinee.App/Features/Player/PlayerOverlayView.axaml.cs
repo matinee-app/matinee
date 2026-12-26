@@ -31,7 +31,10 @@ public partial class PlayerOverlayView : UserControl
     {
         InitializeComponent();
         _focus = new PlayerFocus(this);
-        PointerMoved += (_, _) => _vm?.OnPointerMoved();
+        PointerMoved += (_, e) =>
+        {
+            if (HasMoved(e)) _vm?.OnPointerMoved();
+        };
         VideoArea.DoubleTapped += (_, e) =>
         {
             _vm?.ToggleFullscreenCommand.Execute(null);
@@ -98,6 +101,23 @@ public partial class PlayerOverlayView : UserControl
                 && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null) SpeedFlyout.Hide();
         }, handledEventsToo: true);
         EpisodesScroll.AddHandler(GotFocusEvent, (_, e) => _episodesPlace = (e.Source as Control)?.DataContext, handledEventsToo: true);
+    }
+
+    // Screen pixels. A mouse at rest can tremble by one or two.
+    private const double Nudge = 4;
+
+    // Where the pointer was when it last counted as moved.
+    private PixelPoint? _pointer;
+
+    /// <summary>Not every move event is one: Windows also sends them to a mouse at rest, for instance when what is under it
+    /// changes, as when the controls hide. Counting those would bring the controls straight back, over and over. On the
+    /// screen, as the window can move under the mouse. Kept when the pointer leaves, since that may be Windows' doing too.</summary>
+    private bool HasMoved(PointerEventArgs e)
+    {
+        var now = this.PointToScreen(e.GetPosition(this));
+        if (_pointer is { } was && Point.Distance(was.ToPoint(1), now.ToPoint(1)) <= Nudge) return false;
+        _pointer = now;
+        return true;
     }
 
     // Whose row or header has the focus in the episode menu, or had it before the menu was built anew.
