@@ -220,15 +220,6 @@ public partial class ShellView : UserControl
         };
     }
 
-    /// <summary>An entry's tooltip is its name, so an open rail shows it only when the name beside the icon is cut
-    /// off.</summary>
-    private void OnRailTipOpening(object? sender, CancelRoutedEventArgs e)
-    {
-        if (sender is not Button button) return;
-        var name = button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("railName"));
-        if (DataContext is ShellViewModel { RailState.ShowsNames: true } && name is not null && !name.TextLayout.TextLines.Any(l => l.HasCollapsed)) e.Cancel = true;
-    }
-
     /// <summary>Home, Search and Settings always show, so they have no menu.</summary>
     private void OnRailMenuRequested(object? sender, ContextRequestedEventArgs e)
     {

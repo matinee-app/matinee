@@ -32,6 +32,7 @@
   <StreamGeometry x:Key="IconSeekForward">M19.5,12 A7.5,7.5 0 1 1 17,6.4 M20,3.5 V7.5 H16</StreamGeometry>
   <StreamGeometry x:Key="IconChapterPrevious">M6,6 V18 M18,6 L11,12 L18,18</StreamGeometry>
   <StreamGeometry x:Key="IconChapterNext">M18,6 V18 M6,6 L13,12 L6,18</StreamGeometry>
+  <StreamGeometry x:Key="IconBookmark">M7,4 H17 V20 L12,16 L7,20 Z</StreamGeometry>
   <StreamGeometry x:Key="IconKeyboard">M3,6.5 H21 V17.5 H3 Z M8,14 H16 M6.5,10 H7.5 M10.5,10 H11.5 M14.5,10 H15.5</StreamGeometry>
   <StreamGeometry x:Key="IconNext">M6,5.5 L15,12 L6,18.5 Z M18.5,5.5 V18.5</StreamGeometry>
   <StreamGeometry x:Key="IconPin">M9,3.5 H15 M10,3.5 V9.5 L7,14 H17 L14,9.5 V3.5 M12,14 V20.5</StreamGeometry>

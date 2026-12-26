@@ -21,6 +21,7 @@ public partial class PlayerOverlayView : UserControl
     // The episode the episode menu was last built around, to tell a list refresh from a new episode.
     private string? _menuCurrentId;
 
+    private Flyout ChaptersFlyout => (Flyout)ChaptersButton.Flyout!;
     private Flyout EpisodesFlyout => (Flyout)EpisodesButton.Flyout!;
     private Flyout TracksFlyout => (Flyout)TracksButton.Flyout!;
     private Flyout SpeedFlyout => (Flyout)SpeedButton.Flyout!;
@@ -42,7 +43,7 @@ public partial class PlayerOverlayView : UserControl
             bar.PointerEntered += (_, _) => SetOverControls(true);
             bar.PointerExited += (_, _) => SetOverControls(false);
         }
-        foreach (var flyout in new[] { EpisodesFlyout, TracksFlyout, SpeedFlyout, VideoFlyout })
+        foreach (var flyout in new[] { ChaptersFlyout, EpisodesFlyout, TracksFlyout, SpeedFlyout, VideoFlyout })
         {
             flyout.Opening += (_, _) =>
             {
@@ -51,13 +52,15 @@ public partial class PlayerOverlayView : UserControl
             flyout.Opened += (_, _) => SetMenuOpen(true);
             flyout.Closed += (_, _) => SetMenuOpen(false);
         }
-        // Below this the bar with every button (chapters, next, episodes) has no room for the slider. Mute, the wheel and
-        // the keys still set the volume.
+        // Below these the bar with every button (chapters, next, episodes) has no room for them. Mute, the wheel and the
+        // keys still set the volume; the chapter menu and the keys still go to another chapter.
         RootGrid.SizeChanged += (_, e) =>
         {
-            VolumeSlider.IsVisible = e.NewSize.Width >= 820;
-            EndsAt.IsVisible = e.NewSize.Width >= 960; // it widens the clock; the time left alone does not
+            ChapterStepButtons.IsVisible = e.NewSize.Width >= 740;
+            VolumeSlider.IsVisible = e.NewSize.Width >= 860;
+            EndsAt.IsVisible = e.NewSize.Width >= 1000; // it widens the clock; the time left alone does not
         };
+        ChaptersFlyout.Opening += (_, _) => ChaptersScroll.MaxHeight = Math.Min(480, RoomAbove(ChaptersButton));
         EpisodesFlyout.Opening += (_, _) => EpisodesScroll.MaxHeight = Math.Min(480, RoomAbove(EpisodesButton));
         TracksFlyout.Opening += (_, _) =>
         {
@@ -66,6 +69,16 @@ public partial class PlayerOverlayView : UserControl
         };
         // After layout, so the rows exist and have their places.
         EpisodesFlyout.Opened += (_, _) => Dispatcher.UIThread.Post(ScrollToCurrentEpisode, DispatcherPriority.Loaded);
+        ChaptersFlyout.Opened += (_, _) => Dispatcher.UIThread.Post(ScrollToCurrentChapter, DispatcherPriority.Loaded);
+        // A row can grow when the keyboard reaches it: once it has, all of it comes into view.
+        ChaptersScroll.AddHandler(GotFocusEvent, (_, e) =>
+        {
+            if (e.Source is not Control row) return;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (row.IsFocused) row.BringIntoView();
+            }, DispatcherPriority.Loaded);
+        }, handledEventsToo: true);
         WireVolumeSlider();
         RootGrid.PointerWheelChanged += OnWheel;
         // Saving closes the menu, so the notice that names the file shows over the picture.
@@ -91,7 +104,7 @@ public partial class PlayerOverlayView : UserControl
     // Whose row or header has the focus in the episode menu, or had it before the menu was built anew.
     private object? _episodesPlace;
 
-    private Flyout? OpenFlyout => Array.Find([EpisodesFlyout, TracksFlyout, SpeedFlyout, VideoFlyout], f => f.IsOpen);
+    private Flyout? OpenFlyout => Array.Find([ChaptersFlyout, EpisodesFlyout, TracksFlyout, SpeedFlyout, VideoFlyout], f => f.IsOpen);
 
     /// <summary>What is in the menu that is open.</summary>
     internal Control? OpenMenu => OpenFlyout?.Content as Control;
@@ -164,9 +177,36 @@ public partial class PlayerOverlayView : UserControl
         var all = EpisodesScroll.GetVisualDescendants().ToList();
         Visual? target = (Visual?)all.OfType<Button>().FirstOrDefault(b => b.DataContext is EpisodeEntry { IsCurrent: true })
             ?? all.OfType<Expander>().FirstOrDefault(x => x.DataContext is SeasonGroup g && g.Episodes.Any(e => e.IsCurrent));
-        if (target is null || EpisodesScroll.Content is not Visual content || target.TranslatePoint(default, content) is not { } top) return;
+        ScrollNearTop(EpisodesScroll, target);
+    }
+
+    private void ScrollToCurrentChapter() => ScrollNearTop(ChaptersScroll,
+        ChaptersScroll.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext is ChapterRow { IsCurrent: true }));
+
+    private static void ScrollNearTop(ScrollViewer menu, Visual? target)
+    {
+        if (target is null || menu.Content is not Visual content || target.TranslatePoint(default, content) is not { } top) return;
         const double above = 24;
-        EpisodesScroll.Offset = new Vector(0, Math.Max(0, top.Y - above));
+        menu.Offset = new Vector(0, Math.Max(0, top.Y - above));
+    }
+
+    /// <summary>Another video's chapters: to its current one, or out of the menu when it has none.</summary>
+    private void OnChapterMenuReplaced()
+    {
+        if (!ChaptersFlyout.IsOpen) return;
+        if (_vm is not { ChapterMenu.Count: > 0 })
+        {
+            ChaptersFlyout.Hide();
+            return;
+        }
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ChaptersFlyout.IsOpen) return;
+            ScrollToCurrentChapter();
+            if (!_focus.UsesKeyboard) return;
+            var all = FocusNavigator.Members(ChaptersScroll);
+            if ((all.Find(NavGroup.GetIsStart) ?? all.FirstOrDefault()) is { } row) FocusNavigator.Focus(row);
+        }, DispatcherPriority.Loaded);
     }
 
     /// <summary>The menu was rebuilt. While it's open, a new current episode (autoplay, Next) is scrolled to. A refreshed
@@ -229,8 +269,12 @@ public partial class PlayerOverlayView : UserControl
             case nameof(PlayerViewModel.EpisodeMenu):
                 OnEpisodeMenuRebuilt();
                 break;
+            case nameof(PlayerViewModel.ChapterMenu):
+                OnChapterMenuReplaced();
+                break;
             case nameof(PlayerViewModel.IsMenuOpen) when _vm is { IsMenuOpen: false }:
                 // Esc closes the menus through the view model.
+                ChaptersFlyout.Hide();
                 EpisodesFlyout.Hide();
                 TracksFlyout.Hide();
                 SpeedFlyout.Hide();
@@ -269,6 +313,14 @@ public partial class PlayerOverlayView : UserControl
         var left = barTopLeft.X + Math.Clamp(_vm.PreviewFraction * barWidth - width / 2, 0, Math.Max(0, barWidth - width));
         var bottom = RootGrid.Bounds.Height - barTopLeft.Y + 8;
         PreviewBox.Margin = new Thickness(left, 0, 0, bottom);
+    }
+
+    private void OnChapterClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ChapterRow chapter } || _vm is null) return;
+        _focus.Leave(); // to watch it
+        ChaptersFlyout.Hide();
+        _vm.GoToChapterCommand.Execute(chapter);
     }
 
     private void OnEpisodeClick(object? sender, RoutedEventArgs e)

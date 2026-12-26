@@ -153,7 +153,9 @@ public sealed class PlayerMoreControlsTests : IDisposable
     public async Task HasChaptersNeedsTwo()
     {
         Assert.True((await Started(Source("ep1", Chapters))).HasChapters);
-        Assert.False((await Started(Source("ep1", [new Chapter("Only", TimeSpan.Zero)]))).HasChapters);
+        var one = await Started(Source("ep1", [new Chapter("Only", TimeSpan.Zero)]));
+        one.OnSeekHover(0.5);
+        Assert.Equal((false, 0, null), (one.HasChapters, one.ChapterMenu.Count, one.PreviewChapter));
     }
 
     [Fact]
@@ -166,6 +168,90 @@ public sealed class PlayerMoreControlsTests : IDisposable
         vm.PreviousChapterCommand.Execute(null);
 
         Assert.Equal([TimeSpan.FromMinutes(5), TimeSpan.Zero], _player.Seeks);
+    }
+
+    private static string? CurrentChapter(PlayerViewModel vm) => vm.ChapterMenu.SingleOrDefault(c => c.IsCurrent)?.Name;
+
+    [Fact]
+    public async Task TheChapterMenuListsNamesAndTimesInOrder()
+    {
+        var vm = await Started(Source("ep1", [Chapters[2], Chapters[0], Chapters[1]]));
+
+        Assert.Equal([("Prologue", "0:00"), ("Part A", "5:00"), ("Chapter 3", "12:00")], vm.ChapterMenu.Select(c => (c.Name, c.Time)));
+    }
+
+    [Fact]
+    public async Task ThePickedChapterIsCurrentBeforeTheSeekLands()
+    {
+        var vm = await Started(Source("ep1", Chapters));
+        At(TimeSpan.FromMinutes(6));
+        Assert.Equal("Part A", CurrentChapter(vm));
+
+        vm.GoToChapterCommand.Execute(vm.ChapterMenu[1]); // the current one: back to its start
+        vm.GoToChapterCommand.Execute(vm.ChapterMenu[2]);
+
+        Assert.Equal([TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(12)], _player.Seeks);
+        Assert.Equal(("Chapter 3", "Chapter 3"), (vm.Notice, CurrentChapter(vm)));
+        At(TimeSpan.FromMinutes(6)); // mpv still reports the old position
+        Assert.Equal("Chapter 3", CurrentChapter(vm));
+        At(TimeSpan.FromMinutes(12) - TimeSpan.FromMilliseconds(5)); // it can land on the frame just before
+        Assert.Equal("Chapter 3", CurrentChapter(vm));
+    }
+
+    [Fact]
+    public async Task NoChapterIsNamedBeforeTheFirst()
+    {
+        var vm = await Started(Source("ep1", [new Chapter("Late", TimeSpan.FromMinutes(6)), new Chapter("Later", TimeSpan.FromMinutes(12))]));
+        At(TimeSpan.FromMinutes(1));
+
+        Assert.Null(CurrentChapter(vm));
+        vm.OnSeekHover(0.1);
+        Assert.Null(vm.PreviewChapter);
+        vm.OnSeekHover(0.25); // right at its start
+        Assert.Equal("Late", vm.PreviewChapter);
+        vm.OnSeekHover(null);
+        Assert.Null(vm.PreviewChapter);
+    }
+
+    /// <summary>A jump that hasn't landed belongs to the video it was made in, and so does the name in the preview.</summary>
+    [Fact]
+    public async Task AnotherVideoStartsWithItsOwnChapters()
+    {
+        var e2 = E1 with { Id = "ep2", EpisodeNumber = 2 };
+        _server.Episodes = _ => [E1, e2];
+        _server.Sources = id => Source(id, [new Chapter("First", TimeSpan.Zero), new Chapter("Second", TimeSpan.FromMinutes(10))]);
+        var vm = await Started(Source("ep1", Chapters));
+        vm.GoToChapterCommand.Execute(vm.ChapterMenu[2]);
+        vm.OnSeekHover(0.75);
+        string? whileLoading = null; // the player still has the old video's position
+        _player.LoadBehaviour = _ =>
+        {
+            whileLoading = CurrentChapter(vm);
+            return Task.CompletedTask;
+        };
+
+        await vm.PlayEpisodeCommand.ExecuteAsync(e2);
+        At(TimeSpan.FromSeconds(1));
+
+        Assert.Equal("First", whileLoading);
+        Assert.Equal(["First", "Second"], vm.ChapterMenu.Select(c => c.Name));
+        Assert.Equal(("First", "Second"), (CurrentChapter(vm), vm.PreviewChapter));
+    }
+
+    /// <summary>New rows would lose the open menu's focus.</summary>
+    [Fact]
+    public async Task TheSameChaptersKeepTheirRows()
+    {
+        var e2 = E1 with { Id = "ep2", EpisodeNumber = 2 };
+        _server.Episodes = _ => [E1, e2];
+        _server.Sources = id => Source(id, [.. Chapters]);
+        var vm = await Started(Source("ep1", Chapters));
+        var rows = vm.ChapterMenu;
+
+        await vm.PlayEpisodeCommand.ExecuteAsync(e2);
+
+        Assert.Equal("ep2", vm.CurrentItem.Id);
+        Assert.Same(rows, vm.ChapterMenu);
     }
 
     // ---- Percent seek ----

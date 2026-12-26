@@ -1,6 +1,10 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Matinee.App.Features.Player;
 using Matinee.App.Focusing;
 using Matinee.App.Shortcuts;
@@ -138,6 +142,74 @@ public sealed class PlayerMenuFocusTests : IDisposable
         _f.Vm.EpisodeMenu[0].IsExpanded = false;
         Open("Episodes");
         Assert.Equal(("Season 1", true), (_f.Focused, _f.ShowsRing));
+    }
+
+    [AvaloniaFact]
+    public async Task ChaptersOpenOnTheCurrentOneAndJumpOnlyWhenPicked()
+    {
+        await _f.StartAsync(chapters: [.. Enumerable.Range(0, 24).Select(i => new Chapter($"Part {i}", TimeSpan.FromMinutes(i)))]);
+        _f.At(TimeSpan.FromMinutes(20));
+        Open("Chapters");
+        Assert.Equal(("Part 20", true), (_f.Focused, _f.ShowsRing));
+        var row = _f.FocusedControl!;
+        var top = row.TranslatePoint(default, _f.View.ChaptersScroll)!.Value.Y;
+        Assert.InRange(top, 0, _f.View.ChaptersScroll.Bounds.Height - row.Bounds.Height);
+
+        _f.Act(NavAction.Up);
+        _f.At(TimeSpan.FromMinutes(21)); // plays on into the next one
+        PlayerOverlayFixture.Pump();
+        Assert.Equal(("Part 19", "Part 21"), (_f.Focused, _f.Vm.ChapterMenu.Single(c => c.IsCurrent).Name));
+        _f.Act(NavAction.Back);
+        Assert.Equal((false, "Chapters"), (_f.Vm.IsMenuOpen, _f.Focused));
+        Assert.Empty(_f.Player.Seeks);
+
+        _f.Act(NavAction.Select, NavAction.Up, NavAction.Select);
+        Assert.Equal([TimeSpan.FromMinutes(20)], _f.Player.Seeks);
+        Assert.Equal((false, null), (_f.Vm.IsMenuOpen, _f.Focused)); // back to watching
+    }
+
+    [AvaloniaFact]
+    public async Task ALongChapterNameIsCutOffUntilItIsPointedAtOrFocused()
+    {
+        var longName = string.Join(" ", Enumerable.Repeat("museum", 30));
+        await _f.StartAsync(height: 480, chapters: [.. Enumerable.Range(0, 24).Select(i => new Chapter(i == 23 ? longName : $"Part {i}", TimeSpan.FromSeconds(i)))]);
+        _f.At(TimeSpan.Zero);
+        Open("Chapters");
+        var scroll = _f.View.ChaptersScroll;
+        var rows = scroll.GetVisualDescendants().OfType<Button>().ToList();
+        bool HasTip(Button row)
+        {
+            var opening = new CancelRoutedEventArgs(ToolTip.ToolTipOpeningEvent);
+            row.RaiseEvent(opening);
+            return !opening.Cancel;
+        }
+
+        Assert.Equal(rows[1].Bounds.Height, rows[^1].Bounds.Height);
+        Assert.Equal((false, true), (HasTip(rows[1]), HasTip(rows[^1])));
+
+        _f.ActUntil(NavAction.Down, longName);
+        Assert.True(rows[^1].Bounds.Height > rows[1].Bounds.Height);
+        Assert.InRange(rows[^1].TranslatePoint(new Point(0, rows[^1].Bounds.Height), scroll)!.Value.Y, 0, scroll.Bounds.Height + 0.5);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheChapterMenuFollowsTheNextEpisode(bool hasChapters)
+    {
+        _f.Server.Sources = id => PlayerOverlayFixture.Source(id) with
+        {
+            Chapters = hasChapters ? [new Chapter("Cold open", TimeSpan.Zero), new Chapter("Title", TimeSpan.FromMinutes(2))] : [],
+        };
+        await _f.StartAsync();
+        Open("Chapters");
+        _f.Act(NavAction.Down);
+        Assert.Equal("Two", _f.Focused);
+
+        await _f.Vm.PlayNextEpisodeCommand.ExecuteAsync(null);
+        PlayerOverlayFixture.Pump();
+
+        Assert.Equal((hasChapters, hasChapters ? "Cold open" : "Episodes", true), (_f.Vm.IsMenuOpen, _f.Focused, _f.ShowsRing));
     }
 
     [AvaloniaFact]

@@ -44,7 +44,9 @@ Everything Matinee does, and every key and button. For what it is and how to ins
   - Click the clock to see the **time left and when the video ends**, instead of the duration.
   - "Skip intro" / "Skip credits" from Jellyfin's media segments or chapter names, or **skipped automatically** (a
     setting: intros, or intros and credits) with an undo for a few seconds.
-  - **Chapter** keys and buttons, number keys that jump to 0–90 %, and keys that cycle audio and subtitle tracks.
+  - **Chapters** by name and start time in a menu that jumps to any of them, their names in the progress bar's preview,
+    and keys and buttons for the previous and next one.
+  - Number keys that jump to 0–90 %, and keys that cycle audio and subtitle tracks.
   - Press **?** (or the keyboard button) for the list of keys over the video.
   - Audio and subtitle switching while playing, **remembered per show** (by language and track title, not track
     number) and picked again on the next episode.

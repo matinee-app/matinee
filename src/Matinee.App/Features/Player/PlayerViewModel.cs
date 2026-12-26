@@ -556,6 +556,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         BufferingLabel = IsConnectionLost ? null : Labels.Buffering(state.IsBuffering, state.BufferedAhead, state.DownloadSpeed);
         UpdateClock(state);
         UpdateMarks(state);
+        MarkCurrentChapter();
     }
 
     private TimeSpan? Duration(PlayerState state) => state.KnownDuration(Current.Source);
@@ -703,6 +704,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         if (current.Item.Id == _delayItemId) return;
         _delayItemId = current.Item.Id;
+        _pendingSeek = null; // it was in the old video
         SetSubtitleDelay(TimeSpan.Zero);
         SetAudioDelay(TimeSpan.Zero);
         RestartPreviews(current);
@@ -782,6 +784,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             PreviewVisible = false;
             _hoverPosition = null;
             _hoverSlot = null;
+            ShowPreviewChapter();
             _previews?.Hover(null);
             return;
         }
@@ -789,6 +792,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         _hoverPosition = position;
         PreviewFraction = f;
         PreviewTime = Labels.Position(position);
+        ShowPreviewChapter();
         PreviewVisible = true;
         if (_previews is null) return;
         _hoverSlot = _previews.Slots.Count > 0 ? _previews.Slots.IndexOf(position) : null;
@@ -855,7 +859,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         var item = request.Item;
         Volatile.Write(ref _infoSource, request.Source);
         CurrentItem = item;
-        HasChapters = request.Source.Chapters.Count >= 2;
+        ShowChapters(request, isNewItem: _optionsItemId != item.Id);
         IsEpisode = item.Kind == MediaItemKind.Episode;
         var queue = _session is null ? request.Queue : _session.Queue;
         ShowsNextButton = IsEpisode || queue is { Items.Count: > 1 } && queue.Contains(item.Id);
