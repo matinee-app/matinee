@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.1](https://github.com/matinee-app/matinee/compare/v0.30.0...v0.30.1) (2026-12-26)
+
+
+### Bug fixes
+
+* the player's controls stay hidden while the mouse is still ([#183](https://github.com/matinee-app/matinee/issues/183)) ([bcd20ba](https://github.com/matinee-app/matinee/commit/bcd20ba4283c9b313b5363aeaa4e5cc9954eaad1))
+
 ## [0.30.0](https://github.com/matinee-app/matinee/compare/v0.29.0...v0.30.0) (2026-12-26)
 
 
