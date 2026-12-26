@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.30.0](https://github.com/matinee-app/matinee/compare/v0.29.0...v0.30.0) (2026-12-26)
+
+
+### Features
+
+* night mode is now in the player's audio and subtitle menu ([#182](https://github.com/matinee-app/matinee/issues/182)) ([db6796d](https://github.com/matinee-app/matinee/commit/db6796db655598c88d0b24288be8fc45b29adaa8))
+* see a video's chapters by name and time, and jump to one ([#180](https://github.com/matinee-app/matinee/issues/180)) ([55947bb](https://github.com/matinee-app/matinee/commit/55947bbcc29dde9fd0b96c52c019ec6f34771bf4))
+
 ## [0.29.0](https://github.com/matinee-app/matinee/compare/v0.28.1...v0.29.0) (2026-12-23)
 
 
