@@ -53,12 +53,11 @@ public partial class PlayerOverlayView : UserControl
             flyout.Closed += (_, _) => SetMenuOpen(false);
         }
         // Below these the bar with every button (chapters, next, episodes) has no room for them. Mute, the wheel and the
-        // keys still set the volume; the chapter menu and the keys still go to another chapter.
+        // keys still set the volume.
         RootGrid.SizeChanged += (_, e) =>
         {
-            ChapterStepButtons.IsVisible = e.NewSize.Width >= 740;
-            VolumeSlider.IsVisible = e.NewSize.Width >= 860;
-            EndsAt.IsVisible = e.NewSize.Width >= 1000; // it widens the clock; the time left alone does not
+            VolumeSlider.IsVisible = e.NewSize.Width >= 820;
+            EndsAt.IsVisible = e.NewSize.Width >= 960; // it widens the clock; the time left alone does not
         };
         ChaptersFlyout.Opening += (_, _) => ChaptersScroll.MaxHeight = Math.Min(480, RoomAbove(ChaptersButton));
         EpisodesFlyout.Opening += (_, _) => EpisodesScroll.MaxHeight = Math.Min(480, RoomAbove(EpisodesButton));
