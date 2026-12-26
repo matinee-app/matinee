@@ -36,7 +36,8 @@ Everything Matinee does, and every key and button. For what it is and how to ins
   - **Choose the version** when an item has several (a 4K HDR remux and a 1080p copy, say), labelled by name,
     resolution, HDR, codec and size. Matinee never transcodes, so this is the fix when one copy won't play; the next
     episode plays the same kind of version.
-  - **Speed** from 0.5× to 2×, and **night mode**, which evens out loud and quiet passages.
+  - **Speed** from 0.5× to 2×, and **night mode**, which evens out loud and quiet passages (in the
+    audio and subtitle menu).
   - **Picture**: change the aspect ratio, fill the screen, deinterlace, or save the frame as a picture (into
     `Pictures\Matinee`).
   - Pause, seek, volume (boost up to 150 %; the slider sticks at 100 %, Shift drags freely, double-click resets to

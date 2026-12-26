@@ -82,7 +82,11 @@ public sealed class PlayerMenuFocusTests : IDisposable
         Assert.Equal(TimeSpan.FromMilliseconds(100), _f.Player.SubtitleDelay);
         _f.Act(NavAction.Down, NavAction.Select);
         Assert.True(_f.Player.SubtitleScale > 1);
-        _f.Act(NavAction.Left, NavAction.Left, NavAction.Left);
+        _f.ActUntil(NavAction.Left, "Night mode"); // beside the size
+        _f.Act(NavAction.Select);
+        Assert.Equal((true, "Night mode on"), (_f.Player.NightMode, _f.Vm.Notice));
+        Assert.Contains("pinned", _f.View.TracksButton.Classes); // it shows with the menu closed too
+        _f.Act(NavAction.Up);
         _f.ActUntil(NavAction.Left, _f.Vm.AudioDelay.DownTip);
         _f.Act(NavAction.Select);
         Assert.Equal(TimeSpan.FromMilliseconds(-100), _f.Player.AudioDelay);

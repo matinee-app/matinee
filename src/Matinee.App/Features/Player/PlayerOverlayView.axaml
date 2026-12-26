@@ -53,7 +53,8 @@
     <Style Selector="Button.player:disabled /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="Button.player.pinned Path.icon">
+    <!-- Its own icon only: what is in the button's menu counts as inside it. -->
+    <Style Selector="Button.player.pinned > Path.icon">
       <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
     </Style>
     <!-- Episode menu: seasons fold flat on the dark flyout; rows are a thumbnail beside code, name and overview.
@@ -371,7 +372,7 @@
             <SolidColorBrush x:Key="ProgressTrackBrush" Color="#40FFFFFF" />
           </p:SeekBar.Resources>
         </p:SeekBar>
-        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" nav:NavGroup.Kind="Cluster">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto" nav:NavGroup.Kind="Cluster">
           <Button x:Name="PlayPauseButton" Grid.Column="0" Classes="player" Command="{Binding TogglePauseCommand}"
                   s:ShortcutTip.Actions="TogglePause" s:ShortcutTip.Tip="Play/pause">
             <Panel>
@@ -393,8 +394,7 @@
               <TextBlock Classes="seekStep" Text="{Binding SeekStepLabel}" />
             </Panel>
           </Button>
-          <!-- Hidden in the narrowest windows (see the code-behind): the chapter menu reaches every chapter. -->
-          <StackPanel x:Name="ChapterStepButtons" Grid.Column="3" Orientation="Horizontal">
+          <StackPanel Grid.Column="3" Orientation="Horizontal">
             <Button Classes="player" Command="{Binding PreviousChapterCommand}"
                     s:ShortcutTip.Actions="PreviousChapter" s:ShortcutTip.Tip="Previous chapter"
                     IsVisible="{Binding HasChapters}">
@@ -502,7 +502,8 @@
                 </Flyout>
               </Button.Flyout>
             </Button>
-            <Button x:Name="TracksButton" Classes="player" ToolTip.Tip="Audio and subtitles" AutomationProperties.Name="Audio and subtitles">
+            <!-- Amber while night mode is on: its switch is in the menu. -->
+            <Button x:Name="TracksButton" Classes="player" Classes.pinned="{Binding IsNightMode}" ToolTip.Tip="Audio and subtitles" AutomationProperties.Name="Audio and subtitles">
               <Path Classes="icon" Data="{StaticResource IconSubtitles}" />
               <Button.Flyout>
                 <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="tracks">
@@ -525,6 +526,13 @@
                     <Border Grid.Row="2" Grid.ColumnSpan="2" Height="1" Margin="12,0" VerticalAlignment="Top" Background="#26FFFFFF" />
                     <StackPanel Grid.Row="2" Grid.Column="0" Classes="steps" nav:NavGroup.Kind="Cluster">
                       <ContentControl Content="{Binding AudioDelay}" ContentTemplate="{StaticResource StepRow}" />
+                      <!-- Levels loud and quiet passages. -->
+                      <Grid ColumnDefinitions="*,Auto" Height="40" Margin="12,0,4,0">
+                        <TextBlock Text="Night mode" VerticalAlignment="Center" />
+                        <ToggleSwitch x:Name="NightModeSwitch" Grid.Column="1" OnContent="" OffContent=""
+                                      s:ShortcutTip.Actions="ToggleNightMode" s:ShortcutTip.Tip="Night mode"
+                                      IsChecked="{Binding NightModeSwitch, Mode=TwoWay}" />
+                      </Grid>
                     </StackPanel>
                     <!-- Nothing to move or resize while subtitles are off. -->
                     <StackPanel x:Name="SubtitleSteps" Grid.Row="2" Grid.Column="1" Classes="steps" nav:NavGroup.Kind="Cluster"
@@ -553,12 +561,7 @@
               </Button.Flyout>
             </Button>
           </StackPanel>
-          <!-- Night mode: levels loud and quiet passages; the moon turns the accent colour while on. -->
-          <Button x:Name="NightModeButton" Grid.Column="8" Classes="player" Classes.pinned="{Binding IsNightMode}"
-                  Command="{Binding ToggleNightModeCommand}" s:ShortcutTip.Actions="ToggleNightMode" s:ShortcutTip.Tip="Night mode">
-            <Path Classes="icon" Data="{StaticResource IconNightMode}" />
-          </Button>
-          <Button Grid.Column="9" Classes="player" Command="{Binding ToggleMuteCommand}"
+          <Button Grid.Column="8" Classes="player" Command="{Binding ToggleMuteCommand}"
                   s:ShortcutTip.Actions="ToggleMute" s:ShortcutTip.Tip="Mute">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconVolume}" IsVisible="{Binding !IsMuted}" />
@@ -567,11 +570,11 @@
           </Button>
           <!-- Above 100 is a software boost; the tick marks normal level. A drag sticks to it (Shift drags freely),
                a double-click resets to it, the wheel steps by 5: see the code-behind. -->
-          <Slider x:Name="VolumeSlider" Grid.Column="10" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}"
+          <Slider x:Name="VolumeSlider" Grid.Column="9" Width="100" Minimum="0" Maximum="{x:Static p:PlayerViewModel.MaxVolume}"
                   AutomationProperties.Name="Volume" VerticalAlignment="Center" Ticks="100" TickPlacement="BottomRight"
                   ToolTip.Tip="{Binding Volume, StringFormat={}{0}% · double-click for 100%}"
                   Value="{Binding Volume, Mode=TwoWay}" Margin="4,0,12,0" />
-          <Button Grid.Column="11" Classes="player" Command="{Binding ToggleFullscreenCommand}"
+          <Button Grid.Column="10" Classes="player" Command="{Binding ToggleFullscreenCommand}"
                   s:ShortcutTip.Actions="ToggleFullscreen" s:ShortcutTip.Tip="Fullscreen">
             <Panel>
               <Path Classes="icon" Data="{StaticResource IconFullscreen}" IsVisible="{Binding !IsFullscreen}" />
