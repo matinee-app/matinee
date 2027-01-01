@@ -11,8 +11,8 @@ For [Jellyfin](https://jellyfin.org), on Windows 10 and 11.
 [![CI](https://github.com/matinee-app/matinee/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/matinee-app/matinee/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-**[Download](https://github.com/matinee-app/matinee/releases/latest)** · [Guide](docs/guide.md) ·
-[Changelog](CHANGELOG.md) · [Report a problem](#reporting-a-problem)
+**[Download](https://github.com/matinee-app/matinee/releases/latest)** · [Website](https://matinee-app.github.io) ·
+[Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [Report a problem](#reporting-a-problem)
 
 </div>
 
