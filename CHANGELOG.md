@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/matinee-app/matinee/compare/v0.30.1...v1.0.0) (2027-01-01)
+
+
+### Features
+
+* Matinee 1.0 ([#175](https://github.com/matinee-app/matinee/issues/175)) ([b8d13c3](https://github.com/matinee-app/matinee/commit/b8d13c3063c1ad80132bbcc4d05d701f6fc022f0))
+
 ## [0.30.1](https://github.com/matinee-app/matinee/compare/v0.30.0...v0.30.1) (2026-12-26)
 
 
