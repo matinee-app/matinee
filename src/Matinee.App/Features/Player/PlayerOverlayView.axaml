@@ -533,6 +533,16 @@
                                       s:ShortcutTip.Actions="ToggleNightMode" s:ShortcutTip.Tip="Night mode"
                                       IsChecked="{Binding NightModeSwitch, Mode=TwoWay}" />
                       </Grid>
+                      <!-- On is Stereo; the same setting as in Settings. The label's width is fixed, so its two texts move nothing. -->
+                      <Grid ColumnDefinitions="*,Auto,Auto" Height="40" Margin="12,0,4,0">
+                        <TextBlock Text="Speakers" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Width="76" Margin="0,0,12,0" TextAlignment="Right" Foreground="{StaticResource OnVideoMutedBrush}" VerticalAlignment="Center"
+                                   Text="{Binding SpeakersLabel}" />
+                        <ToggleSwitch x:Name="SpeakersSwitch" Grid.Column="2" OnContent="" OffContent=""
+                                      AutomationProperties.Name="Stereo speakers"
+                                      ToolTip.Tip="Stereo always mixes surround sound down to two speakers"
+                                      IsChecked="{Binding SpeakersSwitch, Mode=TwoWay}" />
+                      </Grid>
                     </StackPanel>
                     <!-- Nothing to move or resize while subtitles are off. -->
                     <StackPanel x:Name="SubtitleSteps" Grid.Row="2" Grid.Column="1" Classes="steps" nav:NavGroup.Kind="Cluster"

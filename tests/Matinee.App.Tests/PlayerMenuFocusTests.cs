@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Matinee.App.Features.Player;
 using Matinee.App.Focusing;
 using Matinee.App.Shortcuts;
+using Matinee.Core.Playback;
 using Matinee.Core;
 
 namespace Matinee.App.Tests;
@@ -86,7 +87,11 @@ public sealed class PlayerMenuFocusTests : IDisposable
         _f.Act(NavAction.Select);
         Assert.Equal((true, "Night mode on"), (_f.Player.NightMode, _f.Vm.Notice));
         Assert.Contains("pinned", _f.View.TracksButton.Classes); // it shows with the menu closed too
-        _f.Act(NavAction.Up);
+        _f.Act(NavAction.Down);
+        Assert.Equal("Stereo speakers", _f.Focused);
+        _f.Act(NavAction.Select);
+        Assert.Equal((SpeakerMode.Stereo, "Speakers: Stereo"), (_f.Player.Speakers, _f.Vm.Notice));
+        _f.Act(NavAction.Up, NavAction.Up);
         _f.ActUntil(NavAction.Left, _f.Vm.AudioDelay.DownTip);
         _f.Act(NavAction.Select);
         Assert.Equal(TimeSpan.FromMilliseconds(-100), _f.Player.AudioDelay);

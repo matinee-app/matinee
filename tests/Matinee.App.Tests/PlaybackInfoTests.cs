@@ -46,6 +46,16 @@ public class PlaybackInfoTests
         Assert.Equal(["Audio", "Audio filter", "Bitrate"], lines.Keys.SkipWhile(k => k != "Audio").Take(3));
     }
 
+    [Theory]
+    [InlineData("stereo", "5.1 → stereo")]
+    [InlineData("5.1", "5.1")] // surround sent as it is: the driver or the cable does any mixing
+    public void AudioOutputShowsWhatReachesTheDevice(string output, string expected)
+    {
+        Assert.DoesNotContain("Audio output", Lines(Hevc4K).Keys); // no device open
+
+        Assert.Equal(expected, Lines(Hevc4K with { AudioOutputLayout = output })["Audio output"]);
+    }
+
     [Fact]
     public void FullStatsReadAsLines()
     {

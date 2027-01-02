@@ -180,6 +180,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         var saved = _settings.Load();
         player.SetVolume(saved.Volume);
         ApplyNightMode(saved.NightMode);
+        ApplySpeakers(saved.Speakers);
         ApplyFillScreen(saved.FillScreen);
         ShowSubtitleSize(saved.SubtitleScale);
         PickTimeLeft(saved.ShowTimeLeft);
@@ -501,7 +502,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (_session is not null) StopReported = _session.StopAsync();
         if (_player is not null)
         {
-            await SavePlayerSettingsAsync(_player.State.Volume, IsNightMode, IsFillScreen, IsTimeLeftPicked, _pickedSubtitleScale);
+            await SavePlayerSettingsAsync(_player.State.Volume, IsNightMode, IsFillScreen, IsTimeLeftPicked, _pickedSubtitleScale, _pickedSpeakers);
             _player.StateChanged -= OnStateChanged;
             await _player.DisposeAsync();
         }
@@ -510,9 +511,10 @@ public sealed partial class PlayerViewModel : ObservableObject
         await StopReported;
     }
 
-    /// <summary>The volume, night mode, fill screen and clock, as they are now, and a subtitle size picked here, for the next
-    /// playback.</summary>
-    private async Task SavePlayerSettingsAsync(int volume, bool nightMode, bool fillScreen, bool timeLeft, double? subtitleScale)
+    /// <summary>The volume, night mode, fill screen and clock, as they are now, and a subtitle size and speakers picked here,
+    /// for the next playback.</summary>
+    private async Task SavePlayerSettingsAsync(int volume, bool nightMode, bool fillScreen, bool timeLeft, double? subtitleScale,
+        SpeakerMode? speakers)
     {
         try
         {
@@ -520,11 +522,12 @@ public sealed partial class PlayerViewModel : ObservableObject
             var current = _settings.Load();
             if (current.Volume != volume || current.NightMode != nightMode || current.FillScreen != fillScreen
                 || current.ShowTimeLeft != timeLeft
-                || (subtitleScale is { } picked && !current.SubtitleScale.Equals(picked)))
+                || (subtitleScale is { } picked && !current.SubtitleScale.Equals(picked))
+                || (speakers is { } mode && current.Speakers != mode))
                 await _settings.UpdateAsync(s => s with
                     {
                         Volume = volume, NightMode = nightMode, FillScreen = fillScreen, ShowTimeLeft = timeLeft,
-                        SubtitleScale = subtitleScale ?? s.SubtitleScale,
+                        SubtitleScale = subtitleScale ?? s.SubtitleScale, Speakers = speakers ?? s.Speakers,
                     },
                     CancellationToken.None);
         }

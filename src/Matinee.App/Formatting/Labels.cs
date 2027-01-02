@@ -178,6 +178,12 @@ public static class Labels
     /// <summary>For XAML: an auto-skip mode's label.</summary>
     public static Avalonia.Data.Converters.FuncValueConverter<Core.Settings.AutoSkipMode, string> AutoSkipModeLabel { get; } = new(AutoSkipMode);
 
+    public static string SpeakerMode(Core.Playback.SpeakerMode mode) =>
+        mode == Core.Playback.SpeakerMode.Stereo ? "Stereo" : "Automatic";
+
+    /// <summary>For XAML: a speaker mode's label.</summary>
+    public static Avalonia.Data.Converters.FuncValueConverter<Core.Playback.SpeakerMode, string> SpeakerModeLabel { get; } = new(SpeakerMode);
+
     /// <summary>"Any", "4K", "1080p", "720p".</summary>
     public static string MaxResolution(Core.Playback.MaxResolution max) => max switch
     {

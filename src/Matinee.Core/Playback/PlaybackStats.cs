@@ -27,6 +27,9 @@ public sealed record PlaybackStats
     public string? AudioCodec { get; init; }
     public int? AudioChannels { get; init; }
     public string? AudioLayout { get; init; }
+
+    /// <summary>The layout sent to the audio device, after any downmix; null without an open device.</summary>
+    public string? AudioOutputLayout { get; init; }
     public long? VideoBitrate { get; init; }
     public long? AudioBitrate { get; init; }
 }

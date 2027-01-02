@@ -18,6 +18,10 @@ public sealed record AppSettings
     /// <summary>mpv <c>hwdec</c>: <c>auto-safe</c> when on, <c>no</c> when off.</summary>
     public bool HardwareDecoding { get; init; } = true;
 
+    /// <summary>What the player mixes the sound for. Picked in the player (the audio and subtitle menu) or in Settings; it
+    /// belongs to the PC's speakers, so everyone on the PC shares it.</summary>
+    public Playback.SpeakerMode Speakers { get; init; } = Playback.SpeakerMode.Automatic;
+
     /// <summary>Thumbnails above the seek bar on hover (the server's trickplay images, or frames Matinee makes).</summary>
     public bool SeekBarPreviews { get; init; } = true;
 
@@ -95,6 +99,7 @@ public sealed record AppSettings
         && SeekStepSeconds == other.SeekStepSeconds
         && AutoplayNext == other.AutoplayNext
         && HardwareDecoding == other.HardwareDecoding
+        && Speakers == other.Speakers
         && SeekBarPreviews == other.SeekBarPreviews
         && SubtitleScale.Equals(other.SubtitleScale)
         && SubtitleStyle == other.SubtitleStyle
@@ -116,7 +121,7 @@ public sealed record AppSettings
         && SameShortcuts(this, other);
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, (AutomaticUpdateChecks, UseGamepad), MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, ShowTimeLeft, RailOpen, Theme, Shortcuts.Count));
+        HashCode.Combine(HashCode.Combine(DefaultTracks, SeekStepSeconds, AutoplayNext, HardwareDecoding, SeekBarPreviews, SubtitleScale, CacheMiB, Volume), PreviewStorageMiB, AutoSkip, (AutomaticUpdateChecks, UseGamepad, Speakers), MaxResolution, PreferSdr, HashCode.Combine(NightMode, FillScreen, ShowTimeLeft, RailOpen, Theme, Shortcuts.Count));
 }
 
 /// <summary>The app's colours: the operating system's choice of light or dark, or a theme of the profile's own. Saved by

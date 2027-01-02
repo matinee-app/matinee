@@ -141,6 +141,7 @@ internal sealed class SettingsFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? SeekStepSeconds { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AutoplayNext { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? HardwareDecoding { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Playback.SpeakerMode? Speakers { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? SeekBarPreviews { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? SubtitleScale { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public SubtitleStyleFile? SubtitleStyle { get; set; }
@@ -180,6 +181,7 @@ internal sealed class SettingsFile
             DefaultTracks = s.DefaultTracks == d.DefaultTracks ? null : s.DefaultTracks,
             SeekStepSeconds = s.SeekStepSeconds == d.SeekStepSeconds ? null : s.SeekStepSeconds,
             AutoplayNext = s.AutoplayNext == d.AutoplayNext ? null : s.AutoplayNext,
+            Speakers = s.Speakers == d.Speakers ? null : s.Speakers,
             HardwareDecoding = s.HardwareDecoding == d.HardwareDecoding ? null : s.HardwareDecoding,
             SeekBarPreviews = s.SeekBarPreviews == d.SeekBarPreviews ? null : s.SeekBarPreviews,
             SubtitleScale = s.SubtitleScale.Equals(d.SubtitleScale) ? null : s.SubtitleScale,
@@ -213,6 +215,7 @@ internal sealed class SettingsFile
                 : d.DefaultTracks,
             SeekStepSeconds = Math.Clamp(SeekStepSeconds ?? d.SeekStepSeconds, SettingsLimits.MinSeekStep, SettingsLimits.MaxSeekStep),
             AutoplayNext = AutoplayNext ?? d.AutoplayNext,
+            Speakers = Speakers is { } speakers && Enum.IsDefined(speakers) ? speakers : d.Speakers,
             HardwareDecoding = HardwareDecoding ?? d.HardwareDecoding,
             SeekBarPreviews = SeekBarPreviews ?? d.SeekBarPreviews,
             SubtitleScale = Math.Clamp(SubtitleScale is { } scale && double.IsFinite(scale) ? scale : d.SubtitleScale,

@@ -27,6 +27,7 @@ public sealed class SettingsStoreTests : IDisposable
     {
         DefaultTracks = new TrackPreference("hun", SubtitleMode.ForcedOnly, "eng"),
         SeekStepSeconds = 30, AutoplayNext = false, HardwareDecoding = false, SeekBarPreviews = false,
+        Speakers = Playback.SpeakerMode.Stereo,
         SubtitleScale = 1.25, SubtitleStyle = SubtitleStyle.Default with { Position = 90 },
         CacheMiB = 500, PreviewStorageMiB = 500, Volume = 140, NightMode = true, FillScreen = true, ShowTimeLeft = true, RailOpen = false,
         IntroKeywords = ["op"], OutroKeywords = ["ed"], AutoSkip = AutoSkipMode.IntroAndCredits,

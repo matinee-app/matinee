@@ -9,7 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Matinee.App.Tests;
 
-/// <summary>Night mode in the player view model: the key, the profile's setting.</summary>
+/// <summary>The sound settings of the player view model: night mode (the key, the profile's setting) and the speakers.</summary>
 public sealed class PlayerNightModeTests : IDisposable
 {
     private readonly TempDir _dir = new();
@@ -101,5 +101,31 @@ public sealed class PlayerNightModeTests : IDisposable
         await vm.CloseAsync();
 
         Assert.False(_settings.Load().NightMode);
+    }
+
+    [Fact]
+    public async Task SpeakersStartAsSavedAndAPickAppliesAtOnceAndIsSaved()
+    {
+        await _settings.SaveAsync(AppSettings.Default with { Speakers = SpeakerMode.Stereo }, CancellationToken.None);
+        var vm = await Started();
+        Assert.Equal((SpeakerMode.Stereo, "Stereo"), (_player.Speakers, vm.SpeakersLabel));
+
+        vm.SpeakersSwitch = false;
+        Assert.Equal((SpeakerMode.Automatic, "Automatic"), (_player.Speakers, vm.SpeakersLabel));
+
+        await vm.CloseAsync();
+        Assert.Equal(SpeakerMode.Automatic, _settings.Load().Speakers);
+    }
+
+    [Fact]
+    public async Task ClosingKeepsSpeakersChangedElsewhereUnlessPickedHere()
+    {
+        var vm = await Started();
+        await _settings.UpdateAsync(s => s with { Speakers = SpeakerMode.Stereo }, CancellationToken.None);
+        vm.HandleKey(Key.N, KeyModifiers.None); // something to save
+
+        await vm.CloseAsync();
+
+        Assert.Equal((SpeakerMode.Stereo, true), (_settings.Load().Speakers, _settings.Load().NightMode));
     }
 }

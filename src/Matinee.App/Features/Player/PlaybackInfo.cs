@@ -47,6 +47,9 @@ public static class PlaybackInfo
                 : $"{stats.DroppedFrames ?? 0} dropped · {stats.DecoderDroppedFrames ?? 0} dropped by decoder · {stats.DelayedFrames ?? 0} delayed"),
             new("Audio", Join(AudioCodec(stats.AudioCodec), stats.AudioLayout is { Length: > 0 } layout ? layout : null,
                 stats.AudioChannels is { } ch and > 0 ? $"{ch} ch" : null)),
+            .. (stats.AudioOutputLayout is { Length: > 0 } output
+                ? [new InfoLine("Audio output", stats.AudioLayout is { Length: > 0 } from && from != output ? $"{from} → {output}" : output)]
+                : Array.Empty<InfoLine>()),
             .. (nightMode ? [new InfoLine("Audio filter", "Night mode")] : Array.Empty<InfoLine>()),
             new("Bitrate", Bitrate(stats, source)),
             new("Cache", Cache(state)),

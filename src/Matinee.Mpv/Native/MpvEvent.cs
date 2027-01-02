@@ -11,6 +11,7 @@ public enum MpvEventId
     StartFile = 6,
     EndFile = 7,
     FileLoaded = 8,
+    AudioReconfig = 18,
     PlaybackRestart = 21,
     PropertyChange = 22,
 }

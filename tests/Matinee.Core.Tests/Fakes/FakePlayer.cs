@@ -70,6 +70,10 @@ public sealed class FakePlayer : IPlayer
         NightModeSets++;
     }
 
+    public SpeakerMode Speakers { get; private set; }
+
+    public void SetSpeakers(SpeakerMode speakers) => Speakers = speakers;
+
     public string? AspectOverride { get; private set; }
     public bool FillScreen { get; private set; }
     public bool Deinterlace { get; private set; }
