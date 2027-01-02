@@ -17,7 +17,7 @@
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
 
     <!-- The build tool -->
-    <PackageVersion Include="SharpCompress" Version="0.50.12" />
+    <PackageVersion Include="SharpCompress" Version="0.51.0" />
 
     <!-- Tests -->
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.2" />
