@@ -66,7 +66,7 @@ public partial class PlayerOverlayView : UserControl
         EpisodesFlyout.Opening += (_, _) => EpisodesScroll.MaxHeight = Math.Min(480, RoomAbove(EpisodesButton));
         TracksFlyout.Opening += (_, _) =>
         {
-            const double headingAndRows = 130;
+            const double headingAndRows = 170;
             AudioList.MaxHeight = SubtitleList.MaxHeight = Math.Min(360, RoomAbove(TracksButton) - headingAndRows);
         };
         // After layout, so the rows exist and have their places.

@@ -258,6 +258,19 @@
                   </StackPanel>
                   <ToggleSwitch Grid.Column="1" IsChecked="{Binding HardwareDecoding}" OnContent="" OffContent="" />
                 </Grid>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Speakers" />
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="Pick Stereo if voices are missing or too quiet in films with surround sound." />
+                  </StackPanel>
+                  <ComboBox x:Name="SpeakersBox" Grid.Column="1" Width="140" ItemsSource="{Binding SpeakerModes}" SelectedItem="{Binding Speakers}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="playback:SpeakerMode">
+                        <TextBlock Text="{Binding Converter={x:Static fmt:Labels.SpeakerModeLabel}}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
               </StackPanel>
             </Border>
 

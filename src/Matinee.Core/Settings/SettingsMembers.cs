@@ -29,6 +29,7 @@ internal static class SettingsMembers
     /// <summary>Whether <paramref name="a"/> and <paramref name="b"/> agree on every application member.</summary>
     public static bool SameApplication(AppSettings a, AppSettings b) =>
         a.HardwareDecoding == b.HardwareDecoding
+        && a.Speakers == b.Speakers
         && a.IntroKeywords.SequenceEqual(b.IntroKeywords)
         && a.OutroKeywords.SequenceEqual(b.OutroKeywords)
         && a.CacheMiB == b.CacheMiB
@@ -61,6 +62,7 @@ internal static class SettingsMembers
             Theme = p.Theme ?? s.Theme,
             Shortcuts = p.Shortcuts ?? s.Shortcuts,
             HardwareDecoding = s.HardwareDecoding,
+            Speakers = s.Speakers,
             IntroKeywords = s.IntroKeywords,
             OutroKeywords = s.OutroKeywords,
             CacheMiB = s.CacheMiB,
@@ -77,6 +79,7 @@ internal static class SettingsMembers
         var s = shared ?? new SettingsFile();
         var from = SettingsFile.From(updated);
         s.HardwareDecoding = from.HardwareDecoding;
+        s.Speakers = from.Speakers;
         s.IntroKeywords = from.IntroKeywords;
         s.OutroKeywords = from.OutroKeywords;
         s.CacheMiB = from.CacheMiB;

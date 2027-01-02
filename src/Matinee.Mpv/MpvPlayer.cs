@@ -219,16 +219,70 @@ public sealed class MpvPlayer : IPlayer
 
     /// <summary>Night mode's audio filters, in order. A fast compressor (from -28 dB at 6:1, 2 ms attack, 200 ms release,
     /// +6 dB makeup) holds down short bangs that a window-based leveller lets through. Then dynaudnorm (75 ms frames, a
-    /// 25-frame window of about 2 s, up to 20× gain, peaks at 0.55, which leaves headroom for the boost above 100 %)
+    /// 25-frame window of about 2 s, up to 20× gain, peaks at 0.55, which leaves headroom for a boost to about 120 %: mpv's volume is cubic)
     /// lifts quiet stretches. Measured on test audio: a dialogue-to-bang gap of 26 dB becomes about 2 dB (dynaudnorm
     /// alone: 10 dB, and the bangs barely quieter). Labelled, so they read as night mode in <c>af</c>.</summary>
     internal const string NightModeFilter =
         "@nightcomp:acompressor=threshold=-28dB:ratio=6:attack=2:release=200:makeup=2," +
         "@night:dynaudnorm=f=75:g=25:p=0.55:m=20";
 
-    /// <summary>Sets the whole <c>af</c> list (Matinee sets no other filter), so turning it on twice adds it once. mpv
-    /// keeps <c>af</c> across files.</summary>
-    public void SetNightMode(bool on) => TrySetProperty("af", on ? NightModeFilter : "");
+    // Guards the three below and the mpv options made from them: the event thread changes them too.
+    private readonly Lock _audioGate = new();
+    private bool _nightMode;
+    private SpeakerMode _speakers;
+    // The layout night mode mixes down to before it levels; null leaves the channels as they are.
+    private string? _nightMix;
+
+    /// <summary>mpv keeps the filters across files.</summary>
+    public void SetNightMode(bool on)
+    {
+        lock (_audioGate)
+        {
+            if (Volatile.Read(ref _disposed) != 0) return;
+            _nightMode = on;
+            _nightMix = _speakers == SpeakerMode.Stereo ? "stereo" : on ? DeviceMix() : null;
+            ApplyNightMode();
+        }
+    }
+
+    /// <summary>Sets the whole <c>af</c> list (Matinee sets no other filter). mpv mixes surround down after its filters, and
+    /// there the channels add up: levelled to 0.55 each, they reached 1.33. So when there are fewer speakers than channels,
+    /// the mix comes first and night mode levels its result.</summary>
+    private void ApplyNightMode() => TrySetProperty("af",
+        !_nightMode ? "" : _nightMix is { } mix ? $"@nightmix:format=channels={mix},{NightModeFilter}" : NightModeFilter);
+
+    /// <summary>The layout the open device takes, when that is fewer channels than the file has; otherwise null.</summary>
+    private string? DeviceMix() =>
+        _mpv.GetInt64("audio-out-params/channel-count") is { } speakers && _mpv.GetInt64("audio-params/channel-count") > speakers
+            ? _mpv.GetString("audio-out-params/channels")
+            : null;
+
+    /// <summary>What a device takes is known only once it's open. The mix, once set, stays until night mode or the speakers
+    /// are set again: with it, the device is only ever offered that layout.</summary>
+    private void OnAudioReconfig()
+    {
+        lock (_audioGate)
+        {
+            if (!_nightMode || _nightMix is not null) return;
+            _nightMix = DeviceMix();
+            if (_nightMix is not null) ApplyNightMode();
+        }
+    }
+
+    /// <summary>mpv <c>audio-channels</c>. With its default, <c>auto-safe</c>, mpv offers Windows the file's own layout and
+    /// mixes down only when that is refused. Some drivers accept surround for two speakers, and then the mix is theirs.</summary>
+    public void SetSpeakers(SpeakerMode speakers)
+    {
+        // Together under the gate: setting audio-channels closes the device, so the event thread can't take the layout of
+        // the old mode for what the device takes.
+        lock (_audioGate)
+        {
+            _speakers = speakers;
+            _nightMix = speakers == SpeakerMode.Stereo ? "stereo" : null;
+            if (_nightMode) ApplyNightMode();
+            TrySetProperty("audio-channels", speakers == SpeakerMode.Stereo ? "stereo" : "auto-safe");
+        }
+    }
 
     public void SetAspectOverride(string? ratio) => TrySetProperty("video-aspect-override", ratio ?? "no"); // "no": the file's own (-1 is deprecated)
 
@@ -312,6 +366,7 @@ public sealed class MpvPlayer : IPlayer
                 AudioCodec = _mpv.GetString("audio-codec-name"),
                 AudioChannels = Int("audio-params/channel-count"),
                 AudioLayout = _mpv.GetString("audio-params/hr-channels"),
+                AudioOutputLayout = _mpv.GetString("audio-out-params/hr-channels"),
                 VideoBitrate = _mpv.GetInt64("video-bitrate"),
                 AudioBitrate = _mpv.GetInt64("audio-bitrate"),
             };
@@ -368,6 +423,9 @@ public sealed class MpvPlayer : IPlayer
                     break;
                 case MpvEventId.PlaybackRestart:
                     OnPlaybackRestart();
+                    break;
+                case MpvEventId.AudioReconfig:
+                    OnAudioReconfig();
                     break;
                 case MpvEventId.EndFile when e.EndReason == MpvEndFileReason.Error:
                     OnEndFileError(e.Error, e.PlaylistEntryId);

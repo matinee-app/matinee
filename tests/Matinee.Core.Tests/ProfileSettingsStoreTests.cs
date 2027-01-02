@@ -1,3 +1,4 @@
+using Matinee.Core.Playback;
 using Matinee.Core.Settings;
 
 namespace Matinee.Core.Tests;
@@ -52,9 +53,9 @@ public sealed class ProfileSettingsStoreTests : IDisposable
     {
         await ShareAsync(s => s with { Volume = 80 });
 
-        await Bound("a").UpdateAsync(s => s with { CacheMiB = 500 }, CancellationToken.None);
+        await Bound("a").UpdateAsync(s => s with { CacheMiB = 500, Speakers = SpeakerMode.Stereo }, CancellationToken.None);
 
-        Assert.Equal(500, Bound("b").Load().CacheMiB);
+        Assert.Equal((500, SpeakerMode.Stereo), (Bound("b").Load().CacheMiB, Bound("b").Load().Speakers));
         Assert.Equal((500, 80), (_root.Load().CacheMiB, _root.Load().Volume));
         Assert.False(File.Exists(ProfilePath("a")));
     }

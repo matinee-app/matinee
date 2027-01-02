@@ -36,8 +36,11 @@ Everything Matinee does, and every key and button. For what it is and how to ins
   - **Choose the version** when an item has several (a 4K HDR remux and a 1080p copy, say), labelled by name,
     resolution, HDR, codec and size. Matinee never transcodes, so this is the fix when one copy won't play; the next
     episode plays the same kind of version.
-  - **Speed** from 0.5× to 2×, and **night mode**, which evens out loud and quiet passages (in the
-    audio and subtitle menu).
+  - **Speed** from 0.5× to 2×, and **night mode**, which evens out loud and quiet passages, surround sound on two speakers
+    included (in the audio and subtitle menu).
+  - **Surround sound on two speakers** is mixed down to stereo. If voices are missing or too quiet (some sound drivers and
+    virtual cables take surround sound and mix it badly), set **Speakers** to Stereo in the audio and subtitle menu or in
+    Settings → Player: Matinee then always does the mixing. The choice is for everyone on the PC.
   - **Picture**: change the aspect ratio, fill the screen, deinterlace, or save the frame as a picture (into
     `Pictures\Matinee`).
   - Pause, seek, volume (boost up to 150 %; the slider sticks at 100 %, Shift drags freely, double-click resets to
@@ -61,14 +64,15 @@ Everything Matinee does, and every key and button. For what it is and how to ins
   - Subtitle and audio delay for an out-of-sync file, and the subtitle size, in the audio and subtitles menu while
     the video plays (the delays have keys too).
   - **Playback info** (I, or the info button): container, codecs, resolution, HDR, frame rate, whether hardware
-    decoding is on, dropped and delayed frames, audio channels, bitrate, cache and the version playing. Handy for
+    decoding is on, dropped and delayed frames, audio channels and what
+    is sent to the speakers, bitrate, cache and the version playing. Handy for
     telling whether your PC keeps up, and worth a screenshot in a bug report.
   - Windows doesn't sleep while a video plays.
   - **Windows media controls**: the media flyout and the lock screen show the title, the show and episode, and its
     picture, with play/pause, next episode and stop (Bluetooth headset buttons work through them too); the taskbar
     thumbnail has play/pause and next-episode buttons.
 - **Settings**, in categories: light or dark theme (following Windows until you choose), seek step, autoplay, hardware
-  decoding, preview storage, default audio and subtitle languages, subtitle size and style (font, colours, outline,
+  decoding, speakers, preview storage, default audio and subtitle languages, subtitle size and style (font, colours, outline,
   shadow, background box, position, with a preview that stays in view as you change them; styled ASS subtitles keep
   their own look unless you choose otherwise), keyboard shortcuts, network cache, automatic skipping, the chapter names
   that count as intros and credits.

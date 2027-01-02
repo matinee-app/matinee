@@ -55,6 +55,8 @@ public sealed class SettingsPageTests : IDisposable
     {
         ["hardware decoding"] = new(s => s with { HardwareDecoding = true }, p => p.HardwareDecoding, true,
             p => p.HardwareDecoding = false, s => s.HardwareDecoding, false),
+        ["speakers"] = new(s => s with { Speakers = SpeakerMode.Stereo }, p => p.Speakers, SpeakerMode.Stereo,
+            p => p.Speakers = SpeakerMode.Automatic, s => s.Speakers, SpeakerMode.Automatic),
         ["seek bar previews"] = new(s => s with { SeekBarPreviews = true }, p => p.SeekBarPreviews, true,
             p => p.SeekBarPreviews = false, s => s.SeekBarPreviews, false),
         ["cache"] = new(s => s with { CacheMiB = 300 }, p => p.CacheMiB, 300,

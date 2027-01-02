@@ -94,6 +94,10 @@ public interface IPlayer : IAsyncDisposable
     /// starts with it off.</summary>
     void SetNightMode(bool on);
 
+    /// <summary>What the sound is mixed for, also while playing. Kept across files: a new player starts with
+    /// <see cref="SpeakerMode.Automatic"/>.</summary>
+    void SetSpeakers(SpeakerMode speakers);
+
     /// <summary>mpv <c>video-aspect-override</c>: a ratio such as "2.35:1", or null for the file's own. Kept across files.</summary>
     void SetAspectOverride(string? ratio);
 

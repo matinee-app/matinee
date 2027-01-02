@@ -7,6 +7,7 @@ using Matinee.App.Navigation;
 using Matinee.App.Shortcuts;
 using Matinee.App.Theming;
 using Matinee.Core;
+using Matinee.Core.Playback;
 using Matinee.Core.Segments;
 using Matinee.Core.Settings;
 using Matinee.Update;
@@ -146,6 +147,10 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty] public partial int SeekStepSeconds { get; set; }
     [ObservableProperty] public partial bool AutoplayNext { get; set; }
     [ObservableProperty] public partial bool HardwareDecoding { get; set; }
+
+    [ObservableProperty] public partial SpeakerMode Speakers { get; set; }
+
+    public IReadOnlyList<SpeakerMode> SpeakerModes { get; } = [SpeakerMode.Automatic, SpeakerMode.Stereo];
     [ObservableProperty] public partial bool SeekBarPreviews { get; set; }
     [ObservableProperty] public partial IReadOnlyList<LanguageOption> AudioLanguages { get; private set; } = [];
     [ObservableProperty] public partial LanguageOption? AudioLanguage { get; set; }
@@ -277,6 +282,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             SeekStepSeconds = s.SeekStepSeconds;
             AutoplayNext = s.AutoplayNext;
             HardwareDecoding = s.HardwareDecoding;
+            Speakers = s.Speakers;
             SeekBarPreviews = s.SeekBarPreviews;
             AudioLanguages = Languages(FileDefault, s.DefaultTracks.AudioLanguage);
             AudioLanguage = Pick(AudioLanguages, s.DefaultTracks.AudioLanguage);
@@ -324,6 +330,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnSeekStepSecondsChanged(int value) => Save(s => s with { SeekStepSeconds = value });
     partial void OnAutoplayNextChanged(bool value) => Save(s => s with { AutoplayNext = value });
+    partial void OnSpeakersChanged(SpeakerMode value) => Save(s => s with { Speakers = value });
     partial void OnHardwareDecodingChanged(bool value) => Save(s => s with { HardwareDecoding = value });
     partial void OnSeekBarPreviewsChanged(bool value) => Save(s => s with { SeekBarPreviews = value });
     partial void OnCacheMiBChanged(int value) => Save(s => s with { CacheMiB = value });
