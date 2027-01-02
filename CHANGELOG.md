@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/matinee-app/matinee/compare/v1.0.0...v1.1.0) (2027-01-02)
+
+
+### Features
+
+* a Speakers setting for surround sound on two speakers, and night mode no longer distorts it ([#189](https://github.com/matinee-app/matinee/issues/189)) ([bbd51d9](https://github.com/matinee-app/matinee/commit/bbd51d95fb51c512307b98b332d5cfc5ac5fead5))
+
 ## [1.0.0](https://github.com/matinee-app/matinee/compare/v0.30.1...v1.0.0) (2027-01-01)
 
 
